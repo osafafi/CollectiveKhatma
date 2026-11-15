@@ -7,6 +7,7 @@ import { formatPercent } from '@/components/primitives';
 import { strings } from '@/content/strings.ar';
 import { toWesternDigits } from '@/content/quran/symbols';
 import type { Assignment, Khatma, Person, RoundChunk } from '@/domain/types';
+import { localDateIso } from '@/domain/wird';
 import {
   renderWithAppProviders,
   type RenderWithAppProvidersOptions,
@@ -237,15 +238,23 @@ describe('member personal and settings routes', () => {
     const now = new Date();
     const thisMonth = (day: number): number =>
       new Date(now.getFullYear(), now.getMonth(), day, 12).getTime();
+    const assignedRound = (day: number, pages: number[]): RoundChunk => ({
+      ...round(1, pages),
+      date: localDateIso(new Date(thisMonth(day))),
+    });
     const harness = renderMember({
       route: '/personal',
       data: {
         roster: [amina],
         khatmas: [active, firstCompleted, secondCompleted],
         assignments: {
-          [active.id]: [assignment([round(1, [1, 2])], { 1: thisMonth(5) })],
-          [firstCompleted.id]: [assignment([round(1, [3, 4, 5])], { 1: thisMonth(6) })],
-          [secondCompleted.id]: [assignment([round(1, [6])], { 1: thisMonth(8) })],
+          [active.id]: [assignment([assignedRound(4, [1, 2])], { 1: thisMonth(5) })],
+          [firstCompleted.id]: [
+            assignment([assignedRound(5, [3, 4, 5])], { 1: thisMonth(7) }),
+          ],
+          [secondCompleted.id]: [
+            assignment([assignedRound(7, [6])], { 1: thisMonth(7) }),
+          ],
         },
       },
     });

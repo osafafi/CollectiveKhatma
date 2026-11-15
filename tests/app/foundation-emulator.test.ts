@@ -467,7 +467,8 @@ emulatorDescribe('Firestore emulator cross-client validation', () => {
         .doc(personId)
         .update({ missedStreak: 2 });
       await updatePerson(personId, { holdPages: true });
-      await markRoundDone(khatmaId, personId, 2);
+      const tappedAt = Date.now() - 86_400_000;
+      await markRoundDone(khatmaId, personId, 2, [khatmaId], tappedAt);
       await vi.waitFor(
         () => {
           for (const client of [adminClient, memberClient]) {
@@ -476,7 +477,10 @@ emulatorDescribe('Firestore emulator cross-client validation', () => {
               khatmaId!,
               personId!,
             );
-            expect(assignment?.doneByRound[2]).toEqual(expect.any(Number));
+            expect(assignment?.doneByRound[2]).toBe(tappedAt);
+            expect(
+              assignment?.rounds.find((chunk) => chunk.round === 2)?.completedAt,
+            ).toBe(tappedAt);
             expect(assignment?.missedStreak).toBe(0);
             expect(
               selectPersonById(client.store.getState(), personId!)?.completedPages,

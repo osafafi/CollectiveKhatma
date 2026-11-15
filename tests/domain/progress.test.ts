@@ -270,7 +270,7 @@ describe('memberReadingInsights', () => {
           chunk(5, '2026-07-04', [8]),
         ],
         doneByRound: {
-          1: atLocalNoon(2026, 6, 30),
+          1: atLocalNoon(2026, 7, 1),
           2: atLocalNoon(2026, 7, 1),
           3: atLocalNoon(2026, 7, 1),
           4: atLocalNoon(2026, 7, 2),
@@ -305,7 +305,7 @@ describe('memberReadingInsights', () => {
       nextKhatmaPercent: 1,
       topReaderPercent: 50,
       completedKhatmas: 2,
-      pagesReadThisMonth: 7,
+      pagesReadThisMonth: 8,
       longestDailyStreak: 3,
       completedWirdDays: 0,
     });
@@ -378,7 +378,7 @@ describe('memberReadingInsights', () => {
     });
   });
 
-  it('credits repeated Quran Wird pages and lets a custom-dua Wird extend the streak', () => {
+  it('credits Wirds on their saved calendar days even if the viewing timezone differs', () => {
     const result = memberReadingInsights({
       memberId: 'selected',
       roster: [member('selected', [])],
@@ -388,7 +388,7 @@ describe('memberReadingInsights', () => {
         {
           id: 'day-1',
           memberId: 'selected',
-          date: '2026-07-01',
+          date: '2026-06-30',
           completedAt: atLocalNoon(2026, 7, 1),
           contentKind: 'quran',
           pages: [1, 2, 3],
@@ -396,16 +396,16 @@ describe('memberReadingInsights', () => {
         {
           id: 'day-2',
           memberId: 'selected',
-          date: '2026-07-02',
-          completedAt: atLocalNoon(2026, 7, 2),
+          date: '2026-07-01',
+          completedAt: atLocalNoon(2026, 7, 1),
           contentKind: 'quran',
           pages: [1, 2, 3],
         },
         {
           id: 'day-3',
           memberId: 'selected',
-          date: '2026-07-03',
-          completedAt: atLocalNoon(2026, 7, 3),
+          date: '2026-07-02',
+          completedAt: atLocalNoon(2026, 7, 2),
           contentKind: 'dua',
           pages: [],
         },
@@ -415,7 +415,7 @@ describe('memberReadingInsights', () => {
 
     expect(result).toMatchObject({
       lifetimePagesRead: 6,
-      pagesReadThisMonth: 6,
+      pagesReadThisMonth: 3,
       longestDailyStreak: 3,
       completedWirdDays: 3,
     });
@@ -494,7 +494,7 @@ describe('memberReliabilityScores', () => {
   it('weights completed-day streak at 70% and delivered pages/day at 30%', () => {
     const rounds = Array.from({ length: 3 }, (_, index) => ({
       ...chunk(index + 1, `2026-08-0${index + 1}`, [index * 5 + 1, index * 5 + 2]),
-      completedAt: atLocalNoon(2026, 8, index + 1),
+      completedAt: atLocalNoon(2026, 8, index === 0 ? 1 : 3),
       status: 'completed' as const,
     }));
     const assignments: Assignment[] = [
@@ -504,7 +504,7 @@ describe('memberReliabilityScores', () => {
         rounds: [
           {
             ...chunk(1, '2026-08-02', [20, 21, 22, 23]),
-            completedAt: atLocalNoon(2026, 8, 2),
+            completedAt: atLocalNoon(2026, 8, 3),
             status: 'completed',
           },
         ],

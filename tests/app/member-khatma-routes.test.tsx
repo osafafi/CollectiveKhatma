@@ -632,10 +632,13 @@ describe('member khatma routes', () => {
 
     await harness.user.click(finish);
     expect(finish).toBeDisabled();
-    expect(markRoundDone).toHaveBeenCalledWith(active.id, amina.id, 1, [
+    expect(markRoundDone).toHaveBeenCalledWith(
       active.id,
-      overlap.id,
-    ]);
+      amina.id,
+      1,
+      [active.id, overlap.id],
+      expect.any(Number),
+    );
 
     await act(async () => pending.resolve());
     expect(

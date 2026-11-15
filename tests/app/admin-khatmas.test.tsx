@@ -173,10 +173,44 @@ describe('admin Khatmas list/create', () => {
     expect(within(links[0]!).getByText('0٪')).toBeVisible();
   });
 
-  it('shows the empty copy when there are no khatmas', () => {
+  it('shows separate empty states for khatmas and Wirds', () => {
     renderKhatmas({ roster: [amina], khatmas: [] });
     const list = document.querySelector('[data-route="khatmas"]') as HTMLElement;
-    expect(within(list).getByText(strings.admin.noActive)).toBeVisible();
+    expect(within(list).getByText(strings.admin.emptyKhatmasList)).toBeVisible();
+    expect(within(list).getByText(strings.admin.emptyWirdsList)).toBeVisible();
+  });
+
+  it('groups khatmas and Wirds in independently collapsible sections', async () => {
+    const khatma = makeKhatma('khatma', { seriesName: 'ختمة العائلة' });
+    const wird = makeKhatma('wird', {
+      kind: 'wird',
+      seriesName: 'ورد الصباح والمساء',
+      completionCount: 13,
+    });
+    const { user } = renderKhatmas({ roster: [amina], khatmas: [wird, khatma] });
+    const khatmas = screen.getByRole('heading', {
+      name: strings.admin.khatmasListHeading,
+    });
+    const wirds = screen.getByRole('heading', { name: strings.admin.wirdsListHeading });
+    const khatmaSection = khatmas.closest('details')!;
+    const wirdSection = wirds.closest('details')!;
+    expect(within(khatmaSection).getAllByRole('link')).toHaveLength(1);
+    expect(within(khatmaSection).getByRole('link')).toHaveTextContent(khatma.seriesName);
+    const wirdLink = within(wirdSection).getByRole('link');
+    expect(wirdLink).toHaveTextContent(wird.seriesName);
+    expect(within(wirdLink).getByText(`${wird.seriesName} 1`)).toHaveStyle({
+      whiteSpace: 'nowrap',
+    });
+    const status = within(wirdLink)
+      .getByText(strings.admin.statusActive)
+      .closest('.MuiChip-root')!;
+    expect(status.parentElement).toHaveStyle({ flexDirection: 'column' });
+
+    await user.click(wirds);
+    expect(wirdSection).not.toHaveAttribute('open');
+    expect(khatmaSection).toHaveAttribute('open');
+    await user.click(wirds);
+    expect(wirdSection).toHaveAttribute('open');
   });
 
   it('gates the create form behind a button and keeps the draft across cancel', async () => {
@@ -302,6 +336,11 @@ describe('admin Khatmas list/create', () => {
         name: strings.admin.typeWird,
       }),
     );
+    expect(
+      screen.getByRole('region', { name: strings.admin.createWirdHeading }),
+    ).toHaveStyle({
+      borderColor: '#2872a3',
+    });
     await user.type(
       screen.getByLabelText(strings.admin.wirdNamePlaceholder),
       'ورد الملك',

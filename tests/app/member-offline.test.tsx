@@ -289,7 +289,13 @@ describe('finishing a round while offline', () => {
     goOnline();
 
     await waitFor(() =>
-      expect(markRoundDone).toHaveBeenCalledWith(khatma.id, amina.id, 1, [khatma.id]),
+      expect(markRoundDone).toHaveBeenCalledWith(
+        khatma.id,
+        amina.id,
+        1,
+        [khatma.id],
+        expect.any(Number),
+      ),
     );
     await waitFor(() =>
       expect(localStorage.getItem('khatma.pendingFinishes')).toBeNull(),
@@ -328,7 +334,13 @@ describe('finishing a round while offline', () => {
       await screen.findByRole('button', { name: strings.member.finishedToday }),
     );
 
-    expect(markRoundDone).toHaveBeenCalledWith(khatma.id, amina.id, 1, [khatma.id]);
+    expect(markRoundDone).toHaveBeenCalledWith(
+      khatma.id,
+      amina.id,
+      1,
+      [khatma.id],
+      expect.any(Number),
+    );
     expect(localStorage.getItem('khatma.pendingFinishes')).toBeNull();
     expect(
       await screen.findByText((content) => content.includes(strings.member.doneToday)),

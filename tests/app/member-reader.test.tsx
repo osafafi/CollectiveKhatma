@@ -327,7 +327,13 @@ describe('member assigned reader', () => {
     await harness.user.click(
       screen.getByRole('button', { name: strings.member.finishedToday }),
     );
-    expect(markRoundDone).toHaveBeenCalledWith(khatma.id, amina.id, 1, [khatma.id]);
+    expect(markRoundDone).toHaveBeenCalledWith(
+      khatma.id,
+      amina.id,
+      1,
+      [khatma.id],
+      expect.any(Number),
+    );
     expect(
       screen.getByText((content) => content.includes(strings.member.doneToday)),
     ).toBeVisible();
@@ -472,7 +478,13 @@ describe('member assigned reader', () => {
     expect(
       await screen.findByText((content) => content.includes(strings.member.doneToday)),
     ).toBeVisible();
-    expect(markRoundDone).toHaveBeenCalledWith(khatma.id, amina.id, 1, [khatma.id]);
+    expect(markRoundDone).toHaveBeenCalledWith(
+      khatma.id,
+      amina.id,
+      1,
+      [khatma.id],
+      expect.any(Number),
+    );
     expect(localStorage.getItem(storedPageKey)).toBeNull();
     relaunched.unmount();
 

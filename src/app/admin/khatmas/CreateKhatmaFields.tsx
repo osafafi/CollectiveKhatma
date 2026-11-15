@@ -42,6 +42,7 @@ export function CreateKhatmaFields({
   onCreate,
   onCancel,
 }: CreateKhatmaFieldsProps) {
+  const wird = draft.kind === 'wird';
   const selected = roster.filter((person) => draft.memberIds.has(person.id));
   const matchingSeries = findSeriesByName(khatmas, draft.seriesName, draft.kind);
   const matchingImageName = matchingSeries
@@ -97,11 +98,9 @@ export function CreateKhatmaFields({
 
   return (
     <SurfaceCard
-      title={
-        draft.kind === 'wird'
-          ? strings.admin.createWirdHeading
-          : strings.admin.createHeading
-      }
+      title={wird ? strings.admin.createWirdHeading : strings.admin.createHeading}
+      tone={wird ? 'wird' : 'default'}
+      sx={wird ? (theme) => ({ '& h2': { color: theme.custom.wirdInk } }) : undefined}
     >
       <Stack spacing={3}>
         <AppSelectField
@@ -257,10 +256,21 @@ export function CreateKhatmaFields({
           useFlexGap
           sx={{ alignItems: 'center', flexWrap: 'wrap' }}
         >
-          <AppButton disabled={busy} onClick={onCreate}>
-            {draft.kind === 'wird'
-              ? strings.admin.createWirdButton
-              : strings.admin.createButton}
+          <AppButton
+            disabled={busy}
+            onClick={onCreate}
+            sx={
+              wird
+                ? (theme) => ({
+                    '&:not(.Mui-disabled)': {
+                      background: theme.custom.wirdHeroGrad,
+                      color: theme.custom.heroInk,
+                    },
+                  })
+                : undefined
+            }
+          >
+            {wird ? strings.admin.createWirdButton : strings.admin.createButton}
           </AppButton>
           <AppButton variant="text" quiet color="inherit" onClick={onCancel}>
             {strings.admin.cancel}

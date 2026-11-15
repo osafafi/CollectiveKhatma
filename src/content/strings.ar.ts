@@ -436,6 +436,10 @@ export const strings = {
 
     // Khatmas list + per-khatma page
     khatmasHeading: 'كل الختمات والأوراد',
+    khatmasListHeading: 'الختمات',
+    wirdsListHeading: 'الأوراد اليومية',
+    emptyKhatmasList: 'لا توجد ختمات بعد.',
+    emptyWirdsList: 'لا توجد أوراد يومية بعد.',
     khatmaDetailTitle: 'تفاصيل الختمة',
     wirdDetailTitle: 'تفاصيل الورد',
     statusActive: 'جارية',

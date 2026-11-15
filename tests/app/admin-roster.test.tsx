@@ -1,9 +1,16 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { AdminExperience } from '@/app/admin/AdminApp';
 import { writeOperations, type WriteOperations } from '@/app/operations';
 import { strings } from '@/content/strings.ar';
-import type { Assignment, Khatma, Person, RoundChunk } from '@/domain/types';
+import type {
+  Assignment,
+  Khatma,
+  Person,
+  RoundChunk,
+  WirdCompletion,
+} from '@/domain/types';
+import { localDateIso } from '@/domain/wird';
 import {
   renderWithAppProviders,
   type RenderWithAppProvidersOptions,
@@ -135,7 +142,7 @@ describe('admin Roster', () => {
       status: 'completed',
       completedAt,
       round,
-      date: '2026-08-01',
+      date: localDateIso(new Date(completedAt)),
       pages,
       loosePages: [...pages],
       redistributedPages: [],
@@ -196,6 +203,62 @@ describe('admin Roster', () => {
       screen.getByLabelText(`${strings.admin.reliabilityScore}: 0.8 / 10`),
     ).toHaveAttribute('data-grade-tone', 'bad');
     expect(harness.subscriptions.assignment(khatma.id).counts().active).toBe(1);
+  });
+
+  it('credits archived and live Wird days to the reader who completed them', () => {
+    const wird: Khatma = {
+      id: 'wird',
+      kind: 'wird',
+      seriesId: 'series',
+      seriesName: 'Wird',
+      seriesNumber: 1,
+      totalPages: 10,
+      scope: { kind: 'juz', juzIds: [1] },
+      memberIds: [amina.id],
+      capacities: {},
+      duaReciterId: '',
+      status: 'active',
+      remainingPages: [],
+      roundCount: 0,
+      createdAt: 1,
+    };
+    const archived: Khatma = {
+      ...wird,
+      id: 'archived',
+      status: 'archived',
+      memberIds: [maryam.id],
+      pastMemberIds: [amina.id],
+    };
+    const completion: WirdCompletion = {
+      id: 'day-1',
+      memberId: amina.id,
+      date: '2026-08-01',
+      completedAt: new Date(2026, 7, 1, 12).getTime(),
+      contentKind: 'quran',
+      pages: Array.from({ length: 10 }, (_, index) => index + 1),
+    };
+    const { subscriptions } = renderWithAppProviders(<AdminExperience />, {
+      route: '/roster',
+      data: {
+        roster: [amina, maryam],
+        khatmas: [wird, archived],
+        wirdCompletions: { [wird.id]: [], [archived.id]: [completion] },
+      },
+      operations: mockRosterOperations(),
+    });
+
+    const score = (name: string, grade: number) =>
+      within(screen.getByText(name).closest('li')!).getByLabelText(
+        `${strings.admin.reliabilityScore}: ${grade} / 10`,
+      );
+    expect(score(amina.name, 3.2)).toBeVisible();
+    expect(score(maryam.name, 0)).toBeVisible();
+    act(() =>
+      subscriptions
+        .wirdCompletion(wird.id)
+        .emit([{ ...completion, id: 'day-2', date: '2026-08-02' }]),
+    );
+    expect(score(amina.name, 3.5)).toBeVisible();
   });
 
   it('filters by name substring as-you-type and keeps the search caret focused (P4)', async () => {

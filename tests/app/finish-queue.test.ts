@@ -57,16 +57,32 @@ describe('finish queue', () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
-  it('sends every queued tap and empties itself', async () => {
+  it('replays each khatma finish with its own tap time and empties the queue', async () => {
     const markRoundDone = vi.fn<MarkRoundDone>().mockResolvedValue(undefined);
-    queueFinish(entry);
-    queueFinish({ ...entry, round: 4 });
+    const firstTap = Date.UTC(2026, 10, 12);
+    const secondTap = Date.UTC(2026, 10, 13);
+    queueFinish({ ...entry, queuedAt: firstTap });
+    queueFinish({ ...entry, round: 4, queuedAt: secondTap });
 
     const result = await replayFinishQueue(markRoundDone);
 
     expect(result.sent).toBe(2);
-    expect(markRoundDone).toHaveBeenNthCalledWith(1, 'k1', 'p1', 3, ['k1', 'k2']);
-    expect(markRoundDone).toHaveBeenNthCalledWith(2, 'k1', 'p1', 4, ['k1', 'k2']);
+    expect(markRoundDone).toHaveBeenNthCalledWith(
+      1,
+      'k1',
+      'p1',
+      3,
+      ['k1', 'k2'],
+      firstTap,
+    );
+    expect(markRoundDone).toHaveBeenNthCalledWith(
+      2,
+      'k1',
+      'p1',
+      4,
+      ['k1', 'k2'],
+      secondTap,
+    );
     expect(getQueuedFinishes()).toHaveLength(0);
   });
 

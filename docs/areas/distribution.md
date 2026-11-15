@@ -39,9 +39,10 @@ Hard rules:
 - Loose-page distribution advances from the oldest remaining pages as a front
   block. It does not skip a page inside the block just because the selected
   reader completed that page in an earlier khatma.
-- New-round previews prioritize ready readers by the existing admin reliability
-  grade (70% reading streak, 30% pages per reading day), using completed history
-  across all khatmas. Higher grades receive older khatma pools first; lower grades
+- New-round previews prioritize ready readers by a khatma-history reliability
+  grade (70% reading streak, 30% pages per credited day), using completed history
+  across all khatmas and crediting each completed round on its assigned date.
+  Higher grades receive older khatma pools first; lower grades
   receive the following pools as the older ones drain. Equal grades prefer fewer
   front-block gaps, then rotated roster order. Previously read pages have zero
   weight in this mode. Pending-page blocking and warning updates still apply.

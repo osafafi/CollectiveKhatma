@@ -1,7 +1,7 @@
 /** Pure progress / insight calculations (REQUIREMENTS §6, §8). */
 
 import type { Assignment, Khatma, Person, RoundChunk, WirdCompletion } from './types';
-import { isKhatma } from './wird';
+import { isKhatma, parseCalendarDate } from './wird';
 import { isChunkCompleted, isChunkReleased } from './chunkStatus';
 
 export { isChunkCompleted, isChunkReleased } from './chunkStatus';
@@ -37,9 +37,9 @@ export interface MemberReadingInsights {
   topReaderPercent: number;
   /** Completed khatmas in which the selected member still appears as a participant. */
   completedKhatmas: number;
-  /** Pages credited by done timestamps in the reference time's local calendar month. */
+  /** Pages completed in the reference time's local calendar month. */
   pagesReadThisMonth: number;
-  /** Longest run of consecutive local calendar days containing a credited completion. */
+  /** Longest run of consecutive assignment or Wird days that were completed. */
   longestDailyStreak: number;
   /** Accepted daily Wird completions, including custom du'a days. */
   completedWirdDays: number;
@@ -60,9 +60,16 @@ export interface MemberReadingInsightsInput {
 const DAY_MS = 24 * 60 * 60 * 1_000;
 
 interface CompletedReadingRecord {
-  completedDate: Date;
-  day: number;
+  creditedDay: number;
+  completedDay: number | undefined;
   pages: number;
+}
+
+function localCalendarDay(timestamp: number | undefined): number | undefined {
+  if (typeof timestamp !== 'number' || !Number.isFinite(timestamp)) return undefined;
+  const date = new Date(timestamp);
+  const time = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  return Number.isFinite(time) ? time / DAY_MS : undefined;
 }
 
 function completedReadingRecords(
@@ -73,27 +80,21 @@ function completedReadingRecords(
   for (const assignment of assignments) {
     if (assignment.memberId !== memberId) continue;
     for (const chunk of assignment.rounds) {
-      const completedAt = chunk.completedAt ?? assignment.doneByRound?.[chunk.round];
       if (
         isChunkReleased(chunk) ||
-        chunk.pages.length === 0 ||
-        completedAt === undefined ||
-        !Number.isFinite(completedAt)
+        chunk.status === 'pending' ||
+        chunk.pages.length === 0
       ) {
         continue;
       }
-      const completedDate = new Date(completedAt);
-      if (Number.isNaN(completedDate.getTime())) continue;
-      records.push({
-        completedDate,
-        day:
-          Date.UTC(
-            completedDate.getFullYear(),
-            completedDate.getMonth(),
-            completedDate.getDate(),
-          ) / DAY_MS,
-        pages: chunk.pages.length,
-      });
+      const completedAt = chunk.completedAt ?? assignment.doneByRound?.[chunk.round];
+      const completedDay = localCalendarDay(completedAt);
+      if (chunk.status !== 'completed' && completedDay === undefined) continue;
+      const assignedDate = parseCalendarDate(chunk.date);
+      const creditedDay =
+        assignedDate === undefined ? completedDay : assignedDate / DAY_MS;
+      if (creditedDay === undefined) continue;
+      records.push({ creditedDay, completedDay, pages: chunk.pages.length });
     }
   }
   return records;
@@ -104,23 +105,15 @@ function wirdReadingRecords(
   completions: readonly WirdCompletion[],
 ): CompletedReadingRecord[] {
   return completions.flatMap((completion) => {
-    if (completion.memberId !== memberId || !Number.isFinite(completion.completedAt)) {
-      return [];
-    }
-    const completedDate = new Date(completion.completedAt);
-    if (Number.isNaN(completedDate.getTime())) return [];
-    return [
-      {
-        completedDate,
-        day:
-          Date.UTC(
-            completedDate.getFullYear(),
-            completedDate.getMonth(),
-            completedDate.getDate(),
-          ) / DAY_MS,
-        pages: completion.pages.length,
-      },
-    ];
+    if (completion.memberId !== memberId) return [];
+    const recordedDate = parseCalendarDate(completion.date);
+    const day =
+      recordedDate === undefined
+        ? localCalendarDay(completion.completedAt)
+        : recordedDate / DAY_MS;
+    return day === undefined
+      ? []
+      : [{ creditedDay: day, completedDay: day, pages: completion.pages.length }];
   });
 }
 
@@ -161,6 +154,8 @@ export function memberReadingInsights({
   const referenceDate = new Date(referenceTime);
   const referenceYear = referenceDate.getFullYear();
   const referenceMonth = referenceDate.getMonth();
+  const monthStart = Date.UTC(referenceYear, referenceMonth, 1) / DAY_MS;
+  const nextMonthStart = Date.UTC(referenceYear, referenceMonth + 1, 1) / DAY_MS;
   const readingDays = new Set<number>();
   let pagesReadThisMonth = 0;
   let historyPages = 0;
@@ -170,14 +165,16 @@ export function memberReadingInsights({
     ...wirdReadingRecords(memberId, wirdCompletions),
   ];
   for (const record of records) {
+    const { completedDay } = record;
     if (
-      record.completedDate.getFullYear() === referenceYear &&
-      record.completedDate.getMonth() === referenceMonth
+      completedDay !== undefined &&
+      completedDay >= monthStart &&
+      completedDay < nextMonthStart
     ) {
       pagesReadThisMonth += record.pages;
     }
     historyPages += record.pages;
-    readingDays.add(record.day);
+    readingDays.add(record.creditedDay);
   }
   const longestDailyStreak = longestStreak(readingDays);
   const lifetimePagesRead = Math.max(historyPages, completedPageCount);
@@ -255,8 +252,8 @@ export interface MemberReliabilityScore {
 /**
  * Admin reliability grade from delivered reading history: 70% longest daily
  * streak (full credit at 30 days) and 30% average completed pages per reading
- * day across khatmas (full credit at 10 pages/day). Pending and released pages
- * never earn credit.
+ * day (full credit at 10 pages/day). Callers can supply daily Wird history in
+ * addition to assignments. Pending and released pages never earn credit.
  */
 export function memberReliabilityScores(
   roster: readonly Pick<Person, 'id'>[],
@@ -269,7 +266,7 @@ export function memberReliabilityScores(
         ...completedReadingRecords(person.id, assignments),
         ...wirdReadingRecords(person.id, wirdCompletions),
       ];
-      const readingDays = new Set(records.map((record) => record.day));
+      const readingDays = new Set(records.map((record) => record.creditedDay));
       const streak = longestStreak(readingDays);
       const averagePages =
         readingDays.size === 0

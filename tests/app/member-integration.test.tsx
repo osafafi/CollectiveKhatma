@@ -191,7 +191,13 @@ describe('member application integration', () => {
     await harness.user.click(
       screen.getByRole('button', { name: strings.member.finishedToday }),
     );
-    expect(markRoundDone).toHaveBeenCalledWith(khatma.id, amina.id, 1, [khatma.id]);
+    expect(markRoundDone).toHaveBeenCalledWith(
+      khatma.id,
+      amina.id,
+      1,
+      [khatma.id],
+      expect.any(Number),
+    );
     expect(
       screen.getByText((content) => content.includes(strings.member.doneToday)),
     ).toBeVisible();

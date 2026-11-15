@@ -89,7 +89,8 @@ Hard rules:
   `online` does not fire when the browser never noticed the drop. Until it
   lands the member sees `queuedFinish`, deliberately not the success banner:
   nothing has reached the group yet. A tap whose pages were released while the
-  member was away is dropped rather than retried.
+  member was away is dropped rather than retried. Replay uses the saved tap time
+  and credits pending rounds through the one the member tapped.
 - Released chunk cannot be marked done.
 - Both completion buttons use `useFinishWithDailyDua`, which delegates to
   `useFinishRound`. An accepted or locally queued tap opens `DailyDuaProvider`'s
@@ -145,14 +146,17 @@ Hard rules:
   far end. The ring and big number show progress toward the next khatma (rounded
   down, so 603 pages never reads 100%). The top-reader percentage still ranks
   the roster by unique pages. The tiles show completed group khatmas still
-  listing the member, pages credited in the current local calendar month, and
-  the longest run of local calendar days with a completed round. Released/empty
-  rounds do not count, and multiple completions on one date count as one streak
-  day.
+  listing the member, pages completed in the current local calendar month, and
+  the longest run of consecutive credited reading dates. For the streak, a
+  completed khatma round credits its assigned date, with the finish date as a
+  fallback for older records missing a valid assigned date. Pending, released,
+  and empty rounds do not count, and completions on one credited date count as
+  one streak day. Monthly khatma pages use the finish timestamp.
 - Quran Wird pages count on every daily completion, including rereads, toward
   lifetime/monthly pages, full-khatma equivalents, shields, and accomplishments.
   Custom-du'a completions add zero pages but do count as a reading day for the
-  streak. The fourth statistic tile shows total completed Wird days.
+  streak. Wirds use their saved local calendar day for both streak and monthly
+  statistics. The fourth statistic tile shows total completed Wird days.
 - Achievement shields (`KhatmaShields.tsx`, rule `khatmaShieldProgress`): bronze
   at 1 full khatma, silver at 5, gold at 10. The track between shields fills
   with partial khatmas; the line below names the next shield and the whole

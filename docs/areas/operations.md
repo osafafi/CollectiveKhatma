@@ -37,6 +37,10 @@ optional rollover pair. Khatmas mirror `currentDistributionRunId` and
 timestamps; readers remain backward-compatible with legacy `released` and
 `doneByRound` data.
 
+Member finish taps pass their captured timestamp to the assignment transaction,
+including during offline queue replay. Both `completedAt` and `doneByRound` use
+that timestamp. Only pending chunks through the tapped round are marked done.
+
 Distribution confirmation rereads the preview's supplied `historyKhatmaIds`
 (global khatma metadata and participating readers' historical assignments) inside
 the transaction. Reliability grades are derived, never persisted. Member khatma

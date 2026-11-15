@@ -15,6 +15,16 @@ export function localDateIso(date: Date = new Date()): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+/** UTC midnight used to compare date-only keys without shifting their calendar day. */
+export function parseCalendarDate(value: string): number | undefined {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+  const parsed = Date.parse(`${value}T00:00:00Z`);
+  if (!Number.isFinite(parsed) || new Date(parsed).toISOString().slice(0, 10) !== value) {
+    return undefined;
+  }
+  return parsed;
+}
+
 export function wirdCompletedOn(
   completions: readonly WirdCompletion[],
   memberId: string,

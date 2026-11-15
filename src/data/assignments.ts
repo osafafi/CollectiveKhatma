@@ -74,7 +74,7 @@ export class ReleasedChunkError extends Error {
 /**
  * One-tap "I finished my pages" (REQUIREMENTS §6). Atomically, in one
  * transaction:
- *  - stamps every pending round done together (one round in the normal case),
+ *  - stamps pending rounds through the tapped round with the tap time,
  *  - resets the member's warning on every supplied active khatma in the series,
  *  - unions those pages into the person's lifetime `completedPages` on
  *    `roster/{memberId}`, which drives the personal insight.
@@ -87,6 +87,7 @@ export function markRoundDone(
   memberId: string,
   round: number,
   activeSeriesKhatmaIds: readonly string[] = [khatmaId],
+  completedAt = Date.now(),
 ): Promise<void> {
   const warningKhatmaIds = [...new Set([khatmaId, ...activeSeriesKhatmaIds])];
   const assignmentRefs = warningKhatmaIds.map((id) => assignmentDoc(id, memberId));
@@ -106,8 +107,9 @@ export function markRoundDone(
     if (isChunkCompleted(data, chunk)) return; // already done — idempotent
     if (isChunkReleased(chunk)) throw new ReleasedChunkError();
 
-    const pending = pendingChunks(data);
-    const completedAt = Date.now();
+    const pending = pendingChunks(data).filter(
+      (pendingChunk) => pendingChunk.round <= round,
+    );
     const pendingIds = new Set(pending.map((pendingChunk) => pendingChunk.id));
     const pendingRounds = new Set(pending.map((pendingChunk) => pendingChunk.round));
     const rounds = data.rounds.map((existingChunk) =>

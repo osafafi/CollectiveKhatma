@@ -10,6 +10,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import type { Khatma, PageScope, WirdCompletion } from '@/domain/types';
+import { parseCalendarDate } from '@/domain/wird';
 import { db } from './firebase';
 import { khatmasCol } from './khatmas';
 
@@ -41,12 +42,6 @@ export interface CompleteWirdDayInput {
   completedAt: number;
   contentKind: 'quran' | 'dua';
   pages: number[];
-}
-
-function validIsoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const parsed = Date.parse(`${value}T00:00:00Z`);
-  return Number.isFinite(parsed) && new Date(parsed).toISOString().slice(0, 10) === value;
 }
 
 function normalizedContent(input: WirdContentInput): WirdContentInput {
@@ -170,7 +165,10 @@ export function subscribeWirdCompletions(
 
 /** Idempotently credit one local-calendar day using the content seen at tap time. */
 export function completeWirdDay(input: CompleteWirdDayInput): Promise<void> {
-  if (!validIsoDate(input.date) || !Number.isFinite(input.completedAt)) {
+  if (
+    parseCalendarDate(input.date) === undefined ||
+    !Number.isFinite(input.completedAt)
+  ) {
     return Promise.reject(new Error('completeWirdDay: invalid completion date'));
   }
   const pages = [...new Set(input.pages)]

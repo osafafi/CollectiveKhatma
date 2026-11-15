@@ -74,6 +74,13 @@ Hard rules:
 - Completed khatmas stay for series history.
 - The admin Khatmas list shows all active rounds. For a series with no active
   round, it shows only the latest completed round as the history entry point.
+- Khatmas and daily Wirds have separate, independently collapsible sections.
+  Both start open and show their entry counts when collapsed. Wird rows reserve
+  the left side for a vertical stack of status and completed-day count, leaving
+  a single line for the name.
+- One create button opens the shared form above the lists. The selected type
+  sets the form title and submit label. Choosing Wird applies the blue Wird
+  palette to the create card and submit button.
 - N and N+1 may both be active during rollover.
 - Image is a filename from `public/khatma-images/`; missing means placeholder.
 

@@ -79,7 +79,14 @@ export function useFinishRound(target: FinishRoundTarget): FinishRoundResult {
 
   const { execute } = operation;
   const run = useCallback((): void => {
-    const entry = { khatmaId, memberId, round, activeSeriesKhatmaIds };
+    const completedAt = Date.now();
+    const entry = {
+      khatmaId,
+      memberId,
+      round,
+      activeSeriesKhatmaIds,
+      queuedAt: completedAt,
+    };
     // Read at click time rather than subscribing: this is a decision made once,
     // per tap, and `src/app/operations` has no business depending on a hook
     // that belongs to the member feature.
@@ -89,7 +96,7 @@ export function useFinishRound(target: FinishRoundTarget): FinishRoundResult {
       return;
     }
     void Promise.race([
-      execute(khatmaId, memberId, round, activeSeriesKhatmaIds),
+      execute(khatmaId, memberId, round, activeSeriesKhatmaIds, completedAt),
       timeout(UNREACHABLE_AFTER_MS),
     ]).then((settled) => {
       if (settled === TIMED_OUT) {

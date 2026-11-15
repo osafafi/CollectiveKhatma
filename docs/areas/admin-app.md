@@ -55,8 +55,9 @@ Hard rules:
   avatar/name, and exact page ranges. Released chunks appear in neither list.
 - Admin assignment subscriptions cover active khatmas plus open detail. While
   the roster route or a Home dashboard with active series is mounted, it additionally
-  retains completed-khatma histories to derive the same reliability grades for the
-  roster and distribution preview, then releases those listeners on navigation.
+  retains completed-khatma histories for reliability grading, then releases those
+  listeners on navigation. The roster also retains archived Wird logs and waits
+  for assignment and Wird histories before displaying its grades.
 - The khatma detail ends with two collapsed cards: the `سجل القراءة` card
   (`KhatmaReadingLogCard`): one line per completed chunk with member name,
   round, exact page ranges, and the local done time as `DD/MM/YY @ HH:MM AM/PM`
@@ -72,8 +73,10 @@ Hard rules:
   badge counts unread messages; the top drawer lists every message and supports
   read/unread, clipboard copy, and confirmed deletion. Drawer height is controlled
   by `ADMIN_FEEDBACK_DRAWER_HEIGHT_PERCENT` (default 70).
-- The Khatmas list hides completed rounds already represented by a later or
-  active round, retaining only the last round of a fully ended series.
+- The Khatmas route starts with a shared create action, then shows independently
+  collapsible Khatma and Wird lists. The Khatma list hides completed rounds
+  already represented by a later or active round, retaining only the last round
+  of a fully ended series.
 - The shell hero owns the route title as the page `h1` (pages dropped their own
   heading; the khatma detail keeps its series-name `h1`) and hosts the feedback
   bell in its action slot.

@@ -57,6 +57,7 @@ export type MarkRoundDone = (
   memberId: string,
   round: number,
   activeSeriesKhatmaIds: readonly string[],
+  completedAt: number,
 ) => Promise<void>;
 
 export type CompleteWirdDay = (input: {
@@ -185,6 +186,7 @@ export async function replayFinishQueue(
                 entry.memberId,
                 entry.round,
                 entry.activeSeriesKhatmaIds,
+                entry.queuedAt,
               );
         const sent = await Promise.race([write.then(() => true), timeout(timeoutMs)]);
         if (!sent) {

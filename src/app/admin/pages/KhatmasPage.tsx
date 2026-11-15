@@ -14,8 +14,8 @@ export function AdminKhatmasPage() {
       data-react-surface="admin"
       data-route="khatmas"
     >
-      <KhatmasList khatmas={khatmas} />
       <CreateKhatmaForm khatmas={khatmas} />
+      <KhatmasList khatmas={khatmas} />
     </Stack>
   );
 }

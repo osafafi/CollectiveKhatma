@@ -18,6 +18,8 @@ import {
   selectAssignmentsListener,
   selectKhatmas,
   selectRoster,
+  selectWirdCompletions,
+  selectWirdCompletionsListener,
   useAppSelector,
   useAssignmentsSubscription,
 } from '@/app/store';
@@ -34,7 +36,7 @@ import { toWesternDigits } from '@/content/quran/symbols';
 import { memberReliabilityScores, type MemberReliabilityScore } from '@/domain/progress';
 import { isNameUnique, normalizeName } from '@/domain/validation';
 import type { Person } from '@/domain/types';
-import { isKhatma } from '@/domain/wird';
+import { isKhatma, isWird } from '@/domain/wird';
 
 /**
  * Admin Roster `#/roster` (current UI contract): search-as-you-type over the member
@@ -58,13 +60,21 @@ export function AdminRosterPage() {
         .flatMap((khatma) => selectAssignmentsForKhatma(state, khatma.id)),
     shallowEqual,
   );
+  const wirdCompletions = useAppSelector(
+    (state) =>
+      khatmas.filter(isWird).flatMap((wird) => selectWirdCompletions(state, wird.id)),
+    shallowEqual,
+  );
   const scoresReady = useAppSelector((state) =>
-    khatmas
-      .filter(isKhatma)
-      .every((khatma) => selectAssignmentsListener(state, khatma.id)?.status === 'ready'),
+    khatmas.every((series) => {
+      const listener = isWird(series)
+        ? selectWirdCompletionsListener(state, series.id)
+        : selectAssignmentsListener(state, series.id);
+      return listener?.status === 'ready';
+    }),
   );
   const reliabilityScores = scoresReady
-    ? memberReliabilityScores(roster, assignments)
+    ? memberReliabilityScores(roster, assignments, wirdCompletions)
     : {};
   const [search, setSearch] = useState('');
   const query = search.trim();
