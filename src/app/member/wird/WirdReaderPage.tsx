@@ -19,6 +19,7 @@ import { seriesTitle } from '@/domain/series';
 import type { Khatma, WirdCompletion } from '@/domain/types';
 import { wirdCompletedOn } from '@/domain/wird';
 import { startMushafPrefetch } from '../install/mushafPrefetch';
+import { markAssignedPageRead } from '../readingPlace';
 import {
   QuranPageContent,
   ReaderBackground,
@@ -110,6 +111,10 @@ function WirdQuranReader({
   const go = (nextIndex: number) => {
     const clamped = clampIndex(nextIndex, pages.length);
     if (clamped === index) return;
+    // Moving on marks the page left behind as read for the page tiles.
+    if (clamped > index && !storedDone) {
+      markAssignedPageRead(wird.id, memberId, page, pages);
+    }
     setIndex(clamped);
     navigate(
       { name: 'khatmaRead', id: wird.id, page: pages[clamped] },
@@ -137,6 +142,7 @@ function WirdQuranReader({
       <ReaderBackground />
       <Box>
         <WirdReaderHeader wird={wird} memberName={memberName} />
+        <RecitationDock {...recitation.dock} />
         <QuranPageContent
           loaded={loaded}
           showSurahName
@@ -163,7 +169,6 @@ function WirdQuranReader({
         storedDone={storedDone}
         showReadButton={false}
       />
-      <RecitationDock {...recitation.dock} />
     </Stack>
   );
 }

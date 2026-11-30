@@ -12,9 +12,12 @@ import { strings } from '@/content/strings.ar';
 import { toWesternDigits } from '@/content/quran/symbols';
 import { currentChunk } from '@/domain/progress';
 import { seriesTitle } from '@/domain/series';
+import type { ReadingPlace } from '@/domain/readingPlace';
 import type { Khatma, RoundChunk } from '@/domain/types';
 import { AssignedPageTiles } from './khatma/AssignedPageTiles';
 import { pagesCount } from './khatma/formatting';
+import { ReadPagesButton } from './khatma/ReadPagesButton';
+import { useReadingPlace } from './readingPlace';
 import { useMemberIdentity } from './memberIdentityContext';
 import { isKhatma, isWird, wirdCompletedOn } from '@/domain/wird';
 import { useLocalDate } from './useLocalDate';
@@ -67,10 +70,16 @@ export function PendingAssignmentsCard() {
       ) : (
         <Stack spacing={3}>
           {pending.map(({ khatma, chunk }) => (
-            <PendingAssignmentEntry key={khatma.id} khatma={khatma} chunk={chunk} />
+            <PendingAssignmentEntry
+              key={khatma.id}
+              khatma={khatma}
+              chunk={chunk}
+              memberId={memberId}
+              paused={paused}
+            />
           ))}
           {pendingWirds.map((wird) => (
-            <PendingWirdEntry key={wird.id} wird={wird} />
+            <PendingWirdEntry key={wird.id} wird={wird} memberId={memberId} />
           ))}
         </Stack>
       )}
@@ -78,16 +87,18 @@ export function PendingAssignmentsCard() {
   );
 }
 
-function PendingWirdEntry({ wird }: { wird: Khatma }) {
+function PendingWirdEntry({ wird, memberId }: { wird: Khatma; memberId: string }) {
   const title = seriesTitle(wird, toWesternDigits);
-  const pages = wird.scope.kind === 'dua' ? [] : wird.remainingPages;
+  const pages = wird.scope.kind === 'dua' ? NO_PAGES : wird.remainingPages;
+  // Listed only while today's Wird is still open, so it is never finished here.
+  const place = useReadingPlace(wird.id, memberId, pages, false);
   return (
     <SurfaceCard
       href={memberHash.khatmaRead(wird.id)}
       linkLabel={`${strings.member.openWird}: ${title}`}
       actions={
         pages.length > 0 ? (
-          <AssignedPageTiles khatmaId={wird.id} pages={pages} />
+          <EntryActions seriesId={wird.id} pages={pages} place={place} />
         ) : undefined
       }
       tone="gold"
@@ -129,17 +140,24 @@ function PendingWirdEntry({ wird }: { wird: Khatma }) {
 function PendingAssignmentEntry({
   khatma,
   chunk,
+  memberId,
+  paused,
 }: {
   khatma: Khatma;
   chunk: RoundChunk;
+  memberId: string;
+  paused: boolean;
 }) {
   const title = seriesTitle(khatma, toWesternDigits);
+  // Only pending chunks are listed, so the round is never finished here; a
+  // paused member cannot open their pages, so nothing offers to resume them.
+  const place = useReadingPlace(khatma.id, memberId, chunk.pages, paused);
 
   return (
     <SurfaceCard
       href={memberHash.khatmaRead(khatma.id)}
       linkLabel={`${strings.reader.readMyPages}: ${title}`}
-      actions={<AssignedPageTiles khatmaId={khatma.id} pages={chunk.pages} />}
+      actions={<EntryActions seriesId={khatma.id} pages={chunk.pages} place={place} />}
       sx={{ height: '100%' }}
     >
       <Stack direction="row" spacing={3} sx={{ alignItems: 'center' }}>
@@ -166,5 +184,30 @@ function PendingAssignmentEntry({
         </Stack>
       </Stack>
     </SurfaceCard>
+  );
+}
+
+const NO_PAGES: readonly number[] = [];
+
+/**
+ * Below an entry's card link: once the member has started, a resume button
+ * naming the page they stopped on; then the page tiles showing what they read.
+ */
+function EntryActions({
+  seriesId,
+  pages,
+  place,
+}: {
+  seriesId: string;
+  pages: readonly number[];
+  place: ReadingPlace;
+}) {
+  return (
+    <Stack spacing={2}>
+      {place.resumePage !== undefined ? (
+        <ReadPagesButton seriesId={seriesId} resumePage={place.resumePage} />
+      ) : null}
+      <AssignedPageTiles khatmaId={seriesId} pages={pages} place={place} />
+    </Stack>
   );
 }

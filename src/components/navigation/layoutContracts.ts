@@ -24,23 +24,17 @@ export const appNavLayout = {
 } as const;
 
 /**
- * The floating recitation dock: above the mobile tab bar (same dynamic-viewport
- * anchor, never `bottom: 0`), at the bottom of the content column beside the
- * desktop rail. `clearance` is the in-flow space readers keep free beneath it.
+ * The recitation dock: a zero-height sticky layer at the top of the reading
+ * area. Its control floats at the top-left (RTL inline end) — away from the
+ * page nav and the tab bar at the bottom, where the play button used to catch
+ * taps meant for the next page. At rest it hangs flush under the reader's
+ * header, beside the surah tab; once stuck it rides `top` below the screen
+ * edge. It never takes room in the flow.
  */
 export const recitationDockLayout = {
-  mobile: {
-    insetInline: 0,
-    top: '100dvh',
-    transform: `translateY(calc(-100% - ${appNavLayout.mobile.barBlockSize} - ${appNavLayout.mobile.borderTopWidth} - env(safe-area-inset-bottom) - 12px))`,
-  },
-  desktop: {
-    insetInlineStart: appNavLayout.desktop.railWidth,
-    insetInlineEnd: 0,
-    transform: 'translateY(calc(-100% - 24px))',
-  },
-  maxWidth: appNavLayout.mobile.maxListWidth,
-  clearance: { xs: '5rem', lg: '6rem' },
+  top: 'calc(env(safe-area-inset-top, 0px) + 8px)',
+  buttonSize: 48,
+  barMinHeight: 64,
 } as const;
 
 /** Responsive shell contracts shared by the implementation and layout tests. */

@@ -16,4 +16,9 @@ export interface ShellTab<R> {
   readonly to: R;
   /** Whether this tab owns the current route (a tab may own nested routes). */
   readonly isActive: (route: R) => boolean;
+  /**
+   * A tinted tab that must not pass for its neighbours: gold ink, and a gold
+   * pill behind the icon even while idle.
+   */
+  readonly tone?: 'gold';
 }

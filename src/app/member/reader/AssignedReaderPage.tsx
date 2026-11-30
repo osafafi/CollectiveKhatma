@@ -29,6 +29,7 @@ import { isRoundDone, latestReadableChunk } from '@/domain/progress';
 import { activeKhatmaIdsInSeries, seriesTitle } from '@/domain/series';
 import type { RoundChunk } from '@/domain/types';
 import { startMushafPrefetch } from '../install/mushafPrefetch';
+import { markAssignedPageRead } from '../readingPlace';
 import { useMemberIdentity } from '../memberIdentityContext';
 import { useOnlineStatus } from '../useOnlineStatus';
 import { isWird } from '@/domain/wird';
@@ -175,6 +176,12 @@ function AssignedReaderCore({
   const go = (nextIndex: number): void => {
     const clamped = clampIndex(nextIndex, pages.length);
     if (clamped === index) return;
+    // Moving on — by the next button or the recitation turning the page —
+    // marks the page left behind as read, so the page tiles elsewhere can
+    // grey it out. Going back reads nothing.
+    if (clamped > index && !finished) {
+      markAssignedPageRead(khatmaId, memberId, page, pages);
+    }
     setIndex(clamped);
     // Replace rather than push: the hash keeps naming the open page for a
     // reload, while Back still leaves the reader in one step.
@@ -187,6 +194,7 @@ function AssignedReaderCore({
 
   // Keep the member's place on this device until the round is finished, so a
   // tab switch or a closed app does not send them back to the first page.
+  // Finishing forgets the read pages too.
   useEffect(() => {
     if (finished) forgetAssignedReaderPage(khatmaId, memberId);
     else rememberAssignedReaderPage(khatmaId, memberId, page);
@@ -226,6 +234,7 @@ function AssignedReaderCore({
           imageName={imageName}
           pageCount={pages.length}
         />
+        <RecitationDock {...recitation.dock} />
         <QuranPageContent
           loaded={loaded}
           showSurahName
@@ -245,7 +254,6 @@ function AssignedReaderCore({
       </StickyChrome>
 
       <FinishFooter finish={finish} storedDone={storedDone} />
-      <RecitationDock {...recitation.dock} />
     </Stack>
   );
 }

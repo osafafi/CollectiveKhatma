@@ -6,8 +6,11 @@ import { strings } from '@/content/strings.ar';
 import { OfflineBanner } from './OfflineBanner';
 
 /**
- * Member tab list with the established hashes, labels, and order.
- * The khatmas tab owns the khatma landing and reader sub-routes.
+ * Member tab list with the established hashes and labels. The khatmas tab owns
+ * the khatma landing and reader sub-routes. The free-browse mushaf sits last —
+ * the far left of the RTL bar, the bottom of the desktop rail — and is tinted
+ * gold, away from the khatmas tab, so a member reading their pages does not
+ * land in it by accident or miss that they have.
  */
 const MEMBER_TABS: ReadonlyArray<ShellTab<MemberRoute>> = [
   {
@@ -16,12 +19,6 @@ const MEMBER_TABS: ReadonlyArray<ShellTab<MemberRoute>> = [
     to: { name: 'khatmas' },
     isActive: (r) =>
       r.name === 'khatmas' || r.name === 'khatma' || r.name === 'khatmaRead',
-  },
-  {
-    iconName: 'quran',
-    label: strings.nav.quran,
-    to: { name: 'quran' },
-    isActive: (r) => r.name === 'quran',
   },
   {
     iconName: 'personal',
@@ -34,6 +31,13 @@ const MEMBER_TABS: ReadonlyArray<ShellTab<MemberRoute>> = [
     label: strings.nav.settings,
     to: { name: 'settings' },
     isActive: (r) => r.name === 'settings',
+  },
+  {
+    iconName: 'quran',
+    label: strings.nav.quran,
+    to: { name: 'quran' },
+    isActive: (r) => r.name === 'quran',
+    tone: 'gold',
   },
 ];
 

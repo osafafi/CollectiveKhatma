@@ -190,6 +190,12 @@ export const strings = {
     // its page number.
     assignedPages: 'الصفحات المعيّنة',
     readPage: 'اقرأ صفحة',
+    // Appended to a tile's link name: a page the member turned past, and the
+    // page they last had open on this device.
+    pageAlreadyRead: 'قرأتها',
+    stoppedHere: 'توقفت هنا',
+    // Resume button, before the page number.
+    resumeFromPage: 'تابع القراءة من صفحة',
     noPagesToday: 'لا توجد صفحات مطلوبة منك حاليًا',
     // Shown instead of an endless spinner when the assigned pages never arrive:
     // offline with an empty cache, or a failed subscription.

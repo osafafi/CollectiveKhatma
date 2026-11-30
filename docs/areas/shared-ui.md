@@ -61,18 +61,22 @@ Component recipes:
   are contrast guarded in both modes. `DonutChart` = the progress ring (ringIn,
   cellRem track) and accepts an optional short center caption; `SegmentBar`
   neutral tone = cellRem; `AppNav` renders the 56×32 active pill on the bottom
-  bar and the desktop rail. On mobile, the bar is fixed to the dynamic
+  bar and the desktop rail. A `ShellTab` with `tone: 'gold'` keeps `goldInk`
+  text and a `goldSoft` pill in both states and marks its active state with a
+  2px `gold` ring around the pill. On mobile, the bar is fixed to the dynamic
   viewport's lower edge using `top: 100dvh` plus a self-height translation; do
   not replace that with `bottom: 0`, which can drift after toolbar or keyboard
   viewport changes in iOS 26 WebKit. The bar's list height is pinned to
   `appNavLayout.mobile.barBlockSize` (its natural 4.5rem) so other fixed layers
   can stack above it.
   `RecitationDock` (`src/components/recitation/`) is the reader's floating
-  player: a round gradient play button that becomes a card bar. It uses
-  `recitationDockLayout` — the same `top: 100dvh` anchor lifted past the tab
-  bar, its border, the safe area and a 12px gap on mobile; beside the 96px rail
-  and 24px up on desktop — and renders an in-flow spacer so page content and the
-  finish button stay reachable. Verse buttons follow the page nav's book order
+  player: a 48px round gradient play button that becomes a card bar, both at
+  the inline end (top-left in RTL). It is a zero-height sticky layer
+  (`recitationDockLayout.top`: 8px below the safe area), so it floats over the
+  page instead of pushing it down and never sits near the page nav or the tab
+  bar; the reader decides where in the flow it rests. The visible control
+  carries `data-recitation-dock` so scrolling code can measure what it covers.
+  Verse buttons follow the page nav's book order
   (previous on the right) with mirrored skip icons. `QariPicker`,
   `VerseOverlapControl` (the advanced per-voice overlap slider with its test and
   reset), and `RecitationUnavailableDialog` are its Settings and failure

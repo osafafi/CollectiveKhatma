@@ -2,16 +2,18 @@ import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
 import { Stack, Typography } from '@mui/material';
 import { ReleasedChunkError } from '@/app/operations';
 import { useFinishWithDailyDua } from '../useFinishWithDailyDua';
-import { memberHash } from '@/app/routing/routes';
 import { AppButton, NoticeBanner } from '@/components/primitives';
 import { strings } from '@/content/strings.ar';
 import type { RoundChunk } from '@/domain/types';
+import { ReadPagesButton } from './ReadPagesButton';
 
 interface RoundActionsProps {
   khatmaId: string;
   memberId: string;
   chunk: RoundChunk;
   storedDone: boolean;
+  /** Where the member stopped on this device, for the resume button. */
+  resumePage: number | undefined;
   activeSeriesKhatmaIds: readonly string[];
 }
 
@@ -20,6 +22,7 @@ export function RoundActions({
   memberId,
   chunk,
   storedDone,
+  resumePage,
   activeSeriesKhatmaIds,
 }: RoundActionsProps) {
   const finish = useFinishWithDailyDua({
@@ -56,9 +59,7 @@ export function RoundActions({
 
   return (
     <Stack spacing={2}>
-      <AppButton href={memberHash.khatmaRead(khatmaId)}>
-        {strings.reader.readMyPages}
-      </AppButton>
+      <ReadPagesButton seriesId={khatmaId} resumePage={resumePage} />
       <AppButton
         hero
         startIcon={<CheckRoundedIcon />}

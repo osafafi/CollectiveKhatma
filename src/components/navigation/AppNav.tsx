@@ -18,7 +18,9 @@ import { appNavLayout } from './layoutContracts';
  *
  * Tabs are real `<a href="#/…">` links (via React Router `Link`), so they are
  * keyboard-accessible and drive the hash router for free; the active tab carries
- * `aria-current="page"` and the primary color, inactive tabs the muted color.
+ * `aria-current="page"` and the primary color, inactive tabs the muted color. A
+ * `tone: 'gold'` tab keeps gold ink and a gold pill in both states, and shows
+ * its active state as a gold ring around that pill.
  *
  * Generic over the app's route union so member and admin share one layout.
  */
@@ -81,6 +83,7 @@ export function AppNav<R>({ tabs, route, toPath, label }: AppNavProps<R>) {
       >
         {tabs.map((tab) => {
           const active = tab.isActive(route);
+          const gold = tab.tone === 'gold';
           return (
             <Box component="li" key={tab.iconName} sx={{ flex: { xs: 1, lg: 'none' } }}>
               <Link
@@ -100,7 +103,11 @@ export function AppNav<R>({ tabs, route, toPath, label }: AppNavProps<R>) {
                   minHeight: appNavLayout.mobile.minTargetHeight,
                   fontSize: '0.75rem', // text-xs
                   fontWeight: active ? 700 : 500,
-                  color: active ? theme.custom.tabActiveInk : theme.custom.tabIdle,
+                  color: gold
+                    ? theme.custom.goldInk
+                    : active
+                      ? theme.custom.tabActiveInk
+                      : theme.custom.tabIdle,
                 })}
               >
                 {/* The redesign's active-tab pill sits behind the icon only. */}
@@ -113,7 +120,15 @@ export function AppNav<R>({ tabs, route, toPath, label }: AppNavProps<R>) {
                     width: 56,
                     height: 32,
                     borderRadius: `${theme.custom.radii.tabPill}px`,
-                    bgcolor: active ? theme.custom.tabActiveBg : 'transparent',
+                    bgcolor: gold
+                      ? theme.custom.goldSoft
+                      : active
+                        ? theme.custom.tabActiveBg
+                        : 'transparent',
+                    // A gold tab is tinted while idle, so its active state is
+                    // the ring rather than the fill.
+                    boxShadow:
+                      gold && active ? `inset 0 0 0 2px ${theme.custom.gold}` : 'none',
                   })}
                 >
                   <NavIcon name={tab.iconName} />

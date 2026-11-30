@@ -140,6 +140,7 @@ On opening the app, an identified member sees:
 - **Today's Pages**: Their assigned pages for the current round, grouped by series. A status line displays "الجولة N · بدأت {date}" instead of duration days.
 - **Easy Confirm**: A single tap button to mark the round chunk done (`markRoundDone`). If their pages were already released, they see a gentle note: "تمت إعادة صفحاتك للمجموعة" ("Your pages were returned to the group").
 - **Reading Mushaf**: Assigned pages are readable directly in-app.
+- **Reading Place**: The device remembers where the member stopped. Their page tiles grey out the pages they already turned past and outline the page they last had open, and a "continue from page N" button reopens it, on the khatma list, the khatma page, and the personal page.
 - **Warning Banner**: A personalized banner appears at the top of their page if their streak is flagged (Yellow/Red warning background with gentle reminders).
 - **Group Progress**: Shows which members have completed their readings in the current round and the names of readers who are still pending. Warning levels of other members are never visible to readers.
 - **Series History**: Shows completed khatmas of this series with completion dates and reciter names.

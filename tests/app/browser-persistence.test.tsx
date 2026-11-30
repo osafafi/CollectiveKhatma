@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   forgetAssignedReaderPage,
   readAssignedReaderPage,
+  readAssignedReaderReadPages,
   rememberAssignedReaderPage,
+  rememberAssignedReaderReadPages,
   useDu3aAcknowledgement,
   useLastReadPage,
   useQariPreference,
@@ -141,6 +143,33 @@ describe('React browser-persistence hooks', () => {
     expect(readAssignedReaderPage('khatma-1', 'member-2')).toBe(40);
   });
 
+  it('remembers the pages turned past beside the page, and forgets both together', () => {
+    expect(readAssignedReaderReadPages('khatma-1', 'member-1')).toEqual([]);
+
+    rememberAssignedReaderPage('khatma-1', 'member-1', 12);
+    rememberAssignedReaderReadPages('khatma-1', 'member-1', [10, 11, 605]);
+    rememberAssignedReaderReadPages('khatma-1', 'member-2', [40]);
+    expect(localStorage.getItem('khatma.assignedReaderRead.khatma-1.member-1')).toBe(
+      '[10,11]',
+    );
+    expect(readAssignedReaderReadPages('khatma-1', 'member-1')).toEqual([10, 11]);
+
+    // Junk stored values read as nothing; an empty list leaves no key behind.
+    localStorage.setItem('khatma.assignedReaderRead.khatma-2.member-1', '{oops');
+    expect(readAssignedReaderReadPages('khatma-2', 'member-1')).toEqual([]);
+    localStorage.setItem('khatma.assignedReaderRead.khatma-2.member-1', '[3, "4", 2.5]');
+    expect(readAssignedReaderReadPages('khatma-2', 'member-1')).toEqual([3]);
+    rememberAssignedReaderReadPages('khatma-2', 'member-1', []);
+    expect(
+      localStorage.getItem('khatma.assignedReaderRead.khatma-2.member-1'),
+    ).toBeNull();
+
+    forgetAssignedReaderPage('khatma-1', 'member-1');
+    expect(readAssignedReaderPage('khatma-1', 'member-1')).toBeNull();
+    expect(readAssignedReaderReadPages('khatma-1', 'member-1')).toEqual([]);
+    expect(readAssignedReaderReadPages('khatma-1', 'member-2')).toEqual([40]);
+  });
+
   it('defaults the theme mode to light, persists changes, and rejects junk values', () => {
     localStorage.setItem('khatma.themeMode', 'sepia');
     const { result } = renderHook(() => useThemeMode());
@@ -210,5 +239,9 @@ describe('React browser-persistence hooks', () => {
     expect(() => rememberAssignedReaderPage('blocked-khatma', 'member', 7)).not.toThrow();
     expect(() => forgetAssignedReaderPage('blocked-khatma', 'member')).not.toThrow();
     expect(readAssignedReaderPage('blocked-khatma', 'member')).toBeNull();
+    expect(() =>
+      rememberAssignedReaderReadPages('blocked-khatma', 'member', [7]),
+    ).not.toThrow();
+    expect(readAssignedReaderReadPages('blocked-khatma', 'member')).toEqual([]);
   });
 });

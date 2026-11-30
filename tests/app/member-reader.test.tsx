@@ -430,6 +430,7 @@ describe('member assigned reader', () => {
   it('reopens where the member stopped after a tab switch or a relaunch, until they finish', async () => {
     const khatma = makeKhatma('k1');
     const storedPageKey = `khatma.assignedReaderPage.${khatma.id}.${amina.id}`;
+    const readPagesKey = `khatma.assignedReaderRead.${khatma.id}.${amina.id}`;
     const markRoundDone = vi
       .fn<WriteOperations['markRoundDone']>()
       .mockResolvedValue(undefined);
@@ -450,6 +451,7 @@ describe('member assigned reader', () => {
     expect(window.location.hash).toBe(`#/khatma/${khatma.id}/read/11`);
     expect(window.history.length).toBe(historyLength);
     expect(localStorage.getItem(storedPageKey)).toBe('11');
+    expect(localStorage.getItem(readPagesKey)).toBe('[10]');
 
     // Switch tabs, then come back through a link that names no page.
     await first.user.click(screen.getByRole('link', { name: strings.nav.personal }));
@@ -486,6 +488,7 @@ describe('member assigned reader', () => {
       expect.any(Number),
     );
     expect(localStorage.getItem(storedPageKey)).toBeNull();
+    expect(localStorage.getItem(readPagesKey)).toBeNull();
     relaunched.unmount();
 
     // A round finished on another device ignores, and clears, a stale place.
@@ -502,6 +505,101 @@ describe('member assigned reader', () => {
     expect(await screen.findByText('1 من 3')).toBeVisible();
     expect(screen.getByText('صفحة 10')).toBeVisible();
     expect(localStorage.getItem(storedPageKey)).toBeNull();
+  });
+
+  it('greys out pages turned past, rings the last open page, and offers to resume it', async () => {
+    const khatma = makeKhatma('k1');
+    const readPagesKey = `khatma.assignedReaderRead.${khatma.id}.${amina.id}`;
+    const tile = (page: number, state?: string): string =>
+      `${strings.reader.readPage} ${page}${state ? `، ${state}` : ''}`;
+    const resume = `${strings.reader.resumeFromPage} 11`;
+    const { user } = renderMember({
+      route: `/khatma/${khatma.id}/read`,
+      data: {
+        roster: [amina],
+        khatmas: [khatma],
+        assignments: {
+          [khatma.id]: [makeAssignment(amina.id, [round(1, [10, 11, 12])])],
+        },
+      },
+    });
+
+    await user.click(await screen.findByRole('button', { name: /التالية/ }));
+    await user.click(screen.getByRole('button', { name: /التالية/ }));
+    expect(screen.getByText('3 من 3')).toBeVisible();
+    // Going back marks nothing new; the page now open is where they stopped.
+    await user.click(screen.getByRole('button', { name: /السابقة/ }));
+    expect(screen.getByText('2 من 3')).toBeVisible();
+    expect(localStorage.getItem(readPagesKey)).toBe('[10,11]');
+
+    // The personal page: read tiles greyed, the open page ringed, a resume button.
+    await user.click(screen.getByRole('link', { name: strings.nav.personal }));
+    expect(
+      await screen.findByRole('link', { name: tile(10, strings.reader.pageAlreadyRead) }),
+    ).toHaveAttribute('data-page-state', 'read');
+    expect(
+      screen.getByRole('link', { name: tile(11, strings.reader.stoppedHere) }),
+    ).toHaveAttribute('data-page-state', 'here');
+    expect(screen.getByRole('link', { name: tile(12) })).not.toHaveAttribute(
+      'data-page-state',
+    );
+    expect(screen.getByRole('link', { name: resume })).toHaveAttribute(
+      'href',
+      `#/khatma/${khatma.id}/read/11`,
+    );
+
+    // The khatma list (the first screen on reopening the app) and the khatma
+    // landing offer the same resume.
+    await user.click(screen.getByRole('link', { name: strings.nav.khatmas }));
+    expect(await screen.findByRole('link', { name: resume })).toBeVisible();
+    await user.click(
+      screen.getByRole('link', { name: `${strings.member.openKhatma}: سلسلة k1 1` }),
+    );
+    expect(
+      await screen.findByRole('link', { name: tile(11, strings.reader.stoppedHere) }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('link', { name: strings.reader.readMyPages }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: resume }));
+    expect(await screen.findByText('2 من 3')).toBeVisible();
+    expect(screen.getByText('صفحة 11')).toBeVisible();
+  });
+
+  it('tracks a Quran Wird the same way on its landing page', async () => {
+    const wird = makeKhatma('w1', {
+      kind: 'wird',
+      seriesName: 'ورد الصباح',
+      scope: { kind: 'juz', juzIds: [1] },
+      totalPages: 3,
+      remainingPages: [10, 11, 12],
+      duaReciterId: '',
+      roundCount: 0,
+      completionCount: 0,
+      pastMemberIds: [],
+    });
+    const { user } = renderMember({
+      route: `/khatma/${wird.id}/read`,
+      data: { roster: [amina], khatmas: [wird], wirdCompletions: { [wird.id]: [] } },
+    });
+
+    await user.click(await screen.findByRole('button', { name: /التالية/ }));
+    expect(screen.getByText('2 من 3')).toBeVisible();
+    await user.click(screen.getByRole('link', { name: strings.common.back }));
+
+    expect(
+      await screen.findByRole('link', {
+        name: `${strings.reader.readPage} 10، ${strings.reader.pageAlreadyRead}`,
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('link', {
+        name: `${strings.reader.readPage} 11، ${strings.reader.stoppedHere}`,
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: `${strings.reader.resumeFromPage} 11` }),
+    ).toHaveAttribute('href', `#/khatma/${wird.id}/read/11`);
   });
 
   it('opens on the page a link names, else the remembered page, else the first page', async () => {

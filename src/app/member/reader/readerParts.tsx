@@ -30,16 +30,34 @@ export function ReaderBackground() {
 /**
  * Sticky top chrome, redesigned as the slim emerald hero band (mock 3a/4c):
  * still bleeds to the content-column edges and stays sticky; the solid
- * gradient replaces the old translucent blur.
+ * gradient replaces the old translucent blur. `below` hangs just under the
+ * band and travels with it without taking room in the flow — the free-browse
+ * reader floats its recitation dock there.
  */
-export function StickyChrome({ children }: { children: ReactNode }) {
+export function StickyChrome({
+  children,
+  below,
+}: {
+  children: ReactNode;
+  below?: ReactNode;
+}) {
+  return (
+    <Box sx={{ position: 'sticky', top: 0, zIndex: 10, mx: -4 }}>
+      <ChromeBand>{children}</ChromeBand>
+      {below ? (
+        <Box sx={{ position: 'absolute', top: '100%', insetInline: 0, px: 4 }}>
+          {below}
+        </Box>
+      ) : null}
+    </Box>
+  );
+}
+
+function ChromeBand({ children }: { children: ReactNode }) {
   return (
     <Box
       sx={(theme) => ({
-        position: 'sticky',
-        top: 0,
-        zIndex: 10,
-        mx: -4,
+        position: 'relative',
         px: 4,
         pt: 2.5,
         pb: 3.5,

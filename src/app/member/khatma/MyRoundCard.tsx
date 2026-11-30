@@ -3,7 +3,9 @@ import { Box, Stack, Typography } from '@mui/material';
 import { SurfaceCard } from '@/components/primitives';
 import { strings } from '@/content/strings.ar';
 import { isRoundDone, latestReadableChunk } from '@/domain/progress';
+import type { ReadingPlace } from '@/domain/readingPlace';
 import type { Assignment, Khatma } from '@/domain/types';
+import { useReadingPlace } from '../readingPlace';
 import { AssignedPageTiles } from './AssignedPageTiles';
 import { pagesCount } from './formatting';
 import { RoundActions } from './RoundActions';
@@ -22,6 +24,13 @@ export function MyRoundCard({
   activeSeriesKhatmaIds,
 }: MyRoundCardProps) {
   const chunk = latestReadableChunk(assignment);
+  const storedDone = chunk ? isRoundDone(assignment, chunk.round) : false;
+  const place = useReadingPlace(
+    khatma.id,
+    memberId,
+    chunk?.pages ?? NO_PAGES,
+    storedDone,
+  );
   if (!chunk) {
     return (
       <SurfaceCard title={<RoundCardTitle />} appear={0}>
@@ -34,13 +43,14 @@ export function MyRoundCard({
 
   return (
     <SurfaceCard title={<RoundCardTitle />} appear={0}>
-      <PagesRow khatmaId={khatma.id} pages={chunk.pages} />
+      <PagesRow khatmaId={khatma.id} pages={chunk.pages} place={place} />
       <RoundActions
         key={`${khatma.id}:${chunk.round}:${chunk.pages.join(',')}`}
         khatmaId={khatma.id}
         memberId={memberId}
         chunk={chunk}
-        storedDone={isRoundDone(assignment, chunk.round)}
+        storedDone={storedDone}
+        resumePage={place.resumePage}
         activeSeriesKhatmaIds={activeSeriesKhatmaIds}
       />
     </SurfaceCard>
@@ -56,11 +66,21 @@ function RoundCardTitle() {
   );
 }
 
-function PagesRow({ khatmaId, pages }: { khatmaId: string; pages: readonly number[] }) {
+const NO_PAGES: readonly number[] = [];
+
+function PagesRow({
+  khatmaId,
+  pages,
+  place,
+}: {
+  khatmaId: string;
+  pages: readonly number[];
+  place: ReadingPlace;
+}) {
   return (
     <Stack spacing={2}>
       <Typography sx={{ fontWeight: 600 }}>{pagesCount(pages.length)}</Typography>
-      <AssignedPageTiles khatmaId={khatmaId} pages={pages} />
+      <AssignedPageTiles khatmaId={khatmaId} pages={pages} place={place} />
     </Stack>
   );
 }

@@ -19,6 +19,7 @@ import type { Khatma, WirdCompletion } from '@/domain/types';
 import { wirdCompletedOn } from '@/domain/wird';
 import { useMemberIdentity } from '../memberIdentityContext';
 import { AssignedPageTiles } from '../khatma/AssignedPageTiles';
+import { useReadingPlace } from '../readingPlace';
 import { WirdFinishAction } from './WirdFinishAction';
 import { useLocalDate } from '../useLocalDate';
 
@@ -38,6 +39,7 @@ export function WirdLandingContent({
   const contentKind = wird.scope.kind === 'dua' ? 'dua' : 'quran';
   const pages = contentKind === 'quran' ? wird.remainingPages : [];
   const done = wirdCompletedOn(completions, memberId, date);
+  const place = useReadingPlace(wird.id, memberId, pages, done || paused);
   const title = seriesTitle(wird, toWesternDigits);
   return (
     <Stack component="section" spacing={4} data-react-surface="member" data-route="wird">
@@ -96,7 +98,12 @@ export function WirdLandingContent({
                     {toWesternDigits(pages.length)} {strings.member.pagesWord} ·{' '}
                     {formatPageRanges(pages)}
                   </Typography>
-                  <AssignedPageTiles khatmaId={wird.id} pages={pages} tone="wird" />
+                  <AssignedPageTiles
+                    khatmaId={wird.id}
+                    pages={pages}
+                    tone="wird"
+                    place={place}
+                  />
                 </>
               )}
               <WirdFinishAction
@@ -106,6 +113,7 @@ export function WirdLandingContent({
                 contentKind={contentKind}
                 pages={pages}
                 storedDone={done}
+                resumePage={place.resumePage}
               />
             </Stack>
           </SurfaceCard>
