@@ -108,15 +108,38 @@ describe('Member shell navigation', () => {
     renderMember();
     const nav = screen.getByRole('navigation', { name: strings.common.appName });
 
+    // The free-browse mushaf comes last: the far left of the RTL bar.
     for (const label of [
       strings.nav.khatmas,
-      strings.nav.quran,
       strings.nav.personal,
       strings.nav.settings,
+      strings.nav.quran,
     ]) {
       await user.tab();
       expect(within(nav).getByRole('link', { name: label })).toHaveFocus();
     }
+  });
+
+  it('tints the mushaf tab gold whether idle or active, ringing it when active', () => {
+    const idle = renderMember();
+    const idleLink = within(
+      screen.getByRole('navigation', { name: strings.common.appName }),
+    ).getByRole('link', { name: strings.nav.quran });
+    const idlePill = idleLink.querySelector('span > .icon-mask')!.parentElement!;
+    expect(idleLink).toHaveStyle({ color: TOKENS.light.goldInk });
+    expect(idlePill).toHaveStyle({ backgroundColor: TOKENS.light.goldSoft });
+    expect(idlePill).toHaveStyle({ boxShadow: 'none' });
+    idle.unmount();
+
+    renderMember('#/quran');
+    const activeLink = within(
+      screen.getByRole('navigation', { name: strings.common.appName }),
+    ).getByRole('link', { name: strings.nav.quran });
+    expect(activeLink).toHaveAttribute('aria-current', 'page');
+    const activePill = activeLink.querySelector('span > .icon-mask')!.parentElement!;
+    expect(activePill).toHaveStyle({
+      boxShadow: `inset 0 0 0 2px ${TOKENS.light.gold}`,
+    });
   });
 
   it('keeps the khatmas tab active across its nested khatma and reader routes', () => {

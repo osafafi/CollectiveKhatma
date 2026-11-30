@@ -69,6 +69,10 @@ Hard rules:
   date, tap timestamp, content kind, and exact page snapshot so an offline finish
   credits what the member actually read even if the admin edits the Wird before
   replay. Completion is idempotent per member/Wird/date.
+- Member tabs, right to left: khatmas, personal, settings, then the free-browse
+  mushaf at the far left (bottom of the desktop rail). The mushaf tab is tinted
+  gold (`tone: 'gold'`) even while idle, so a member reading their pages does
+  not land in it by accident or miss that they did.
 - The assigned reader opens on the page its link names
   (`#/khatma/{id}/read/{page}`), else on the page this member last had open in
   that khatma on this device, else on the first page — each only while that page
@@ -77,10 +81,27 @@ Hard rules:
   it under `khatma.assignedReaderPage.${khatmaId}.${memberId}`, so a tab switch,
   a reload, or a closed app comes back to it. A finished round — recorded,
   finished on this screen, or queued offline — ignores and clears the saved page.
+- Moving on from a page — the next button, or recitation turning the page —
+  marks it read on this device (`khatma.assignedReaderRead.${khatmaId}.${memberId}`,
+  a JSON page list kept to the current page set); going back marks nothing.
+  The Quran Wird reader does the same under the Wird's id. Finishing in the
+  reader clears both keys with the saved page. `useReadingPlace` turns them into
+  a `ReadingPlace` (`src/domain/readingPlace.ts`): read pages and the last open
+  page, each only while still assigned, and the page to resume. Every page-tile
+  set and resume button reads it; a finished round or Wird day, or a paused
+  member, has none.
 - Reader position survives unrelated live snapshots. A new round or a
   redistribution remounts the reader, which reopens by the rule above.
 - Gold page tiles on the khatma landing card and on each personal-page entry are
-  links that open the assigned reader on that page.
+  links that open the assigned reader on that page. With a reading place, pages
+  turned past are greyed out with a check (`، قرأتها` in the link name) and the
+  last open page carries a thick border (`، توقفت هنا`), even if it was read
+  before, so members never have to remember where they stopped.
+- Once a member has started on this device, `ReadPagesButton` reads
+  `تابع القراءة من صفحة N` and links to that page: in place of `اقرأ صفحاتي`
+  on the khatma landing and the Quran Wird landing, and as an extra action
+  below the card link on each khatmas-list card (the first screen on reopening
+  the app) and each personal-page entry.
 - Finishing a round goes through `useFinishRound`, never
   `useWriteOperation('markRoundDone')` directly. A transaction cannot run
   offline (see `docs/areas/operations.md`), so the tap is kept on the device and
@@ -115,6 +136,7 @@ Hard rules:
   document with the selected member id and current name on every submission.
 - Keys: `khatma.memberId`, `khatma.readingScale`, `khatma.lastReadPage` (browse
   reader), `khatma.assignedReaderPage.${khatmaId}.${memberId}` (assigned reader),
+  `khatma.assignedReaderRead.${khatmaId}.${memberId}` (pages turned past there),
   `khatma.themeMode` (shared with the admin entry), `khatma.qari` (recitation
   voice, this device only), `khatma.verseOverlap` (per-voice overlap in ms, a
   JSON map of tuned voices only), `khatma.du3aAck.${khatmaId}`,
@@ -191,7 +213,12 @@ Hard rules:
   under Data Saver, `audio/*` responses only) and released after use. Nothing
   is persisted.
 - Every Quran reader (assigned, Quran Wird, free browse) shows a floating
-  play button above the tab bar (`RecitationDock`); a du'a Wird has none. Play
+  play button at the top-left of the reading area (`RecitationDock`), away from
+  the page nav and the tab bar where it used to catch taps meant for the next
+  page; a du'a Wird has none. The assigned and Wird readers place it right
+  after their header, where it sticks to the top while scrolling the page; the
+  browse reader hangs it under its sticky chrome (`StickyChrome`'s `below`
+  slot). Play
   starts at the top of the visible page and opens the bar (verse, voice,
   previous/play-pause/next, close). Assigned and Wird readers play through the
   rest of their page list, walked by index; the browse reader stops after the
@@ -210,7 +237,8 @@ Hard rules:
   glow crossfades to the next one. While the bar is open, tapping an ayah
   restarts the recitation there (a surah's first ayah starts from its basmala);
   a tap that ends a text selection is ignored. The reader scrolls the recited
-  ayah to the centre when it leaves the comfortable part of the viewport, but
+  ayah to the centre when it leaves the comfortable part of the viewport (below
+  the dock, above the tab bar), but
   not within 4s of the member scrolling by wheel, touch, or scroll keys.
 - While a reader recites and the page is visible, `RecitationProvider` holds a
   Screen Wake Lock (requested again when the member returns), and mirrors the

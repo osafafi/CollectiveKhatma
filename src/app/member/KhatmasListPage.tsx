@@ -32,14 +32,18 @@ import { isKhatma, isWird, memberBelongsToWird, wirdCompletedOn } from '@/domain
 import { useLocalDate } from './useLocalDate';
 import { memberHash } from '@/app/routing/routes';
 import { formatCompletedDate } from './khatma/formatting';
+import { ReadPagesButton } from './khatma/ReadPagesButton';
 import { MemberHero } from './MemberHero';
 import { useMemberIdentity } from './memberIdentityContext';
+import { useReadingPlace } from './readingPlace';
 
 /** Member `#/khatmas`: greeting hero + one actionable row-card per active series. */
 export function KhatmasListPage() {
   const [completedOpen, setCompletedOpen] = useState(false);
   const [archivedOpen, setArchivedOpen] = useState(false);
-  const { memberId } = useMemberIdentity();
+  const { memberId, member } = useMemberIdentity();
+  // A paused member cannot open their pages, so nothing offers to resume them.
+  const paused = member ? !member.enabled : false;
   const today = useLocalDate();
   const khatmas = useAppSelector(selectKhatmas);
   const roster = useAppSelector(selectRoster);
@@ -120,7 +124,12 @@ export function KhatmasListPage() {
         <Grid container spacing={4}>
           {groups.map((group, index) => (
             <Grid key={group.seriesId} size={{ xs: 12, md: 6 }}>
-              <KhatmaSeriesCard group={group} memberId={memberId} appear={index} />
+              <KhatmaSeriesCard
+                group={group}
+                memberId={memberId}
+                paused={paused}
+                appear={index}
+              />
             </Grid>
           ))}
           {activeWirds.map((wird, index) => (
@@ -128,6 +137,7 @@ export function KhatmasListPage() {
               <WirdSeriesCard
                 wird={wird}
                 memberId={memberId}
+                paused={paused}
                 today={today}
                 appear={groups.length + index}
               />
@@ -193,16 +203,24 @@ export function KhatmasListPage() {
 function WirdSeriesCard({
   wird,
   memberId,
+  paused,
   today,
   appear,
 }: {
   wird: Khatma;
   memberId: string;
+  paused: boolean;
   today: string;
   appear: number;
 }) {
   const completions = useAppSelector((state) => selectWirdCompletions(state, wird.id));
   const done = wirdCompletedOn(completions, memberId, today);
+  const place = useReadingPlace(
+    wird.id,
+    memberId,
+    wird.scope.kind === 'dua' ? NO_PAGES : wird.remainingPages,
+    done || paused,
+  );
   const title = seriesTitle(wird, toWesternDigits);
   const content =
     wird.scope.kind === 'dua'
@@ -212,6 +230,7 @@ function WirdSeriesCard({
     <SurfaceCard
       href={memberHash.khatma(wird.id)}
       linkLabel={`${strings.member.openWird}: ${title}`}
+      actions={resumeAction(wird.id, place.resumePage)}
       appear={appear}
       tone="wird"
       sx={{ height: '100%' }}
@@ -275,10 +294,12 @@ function ArchivedWirdCard({ wird, appear }: { wird: Khatma; appear: number }) {
 function KhatmaSeriesCard({
   group,
   memberId,
+  paused,
   appear,
 }: {
   group: SeriesGroup;
   memberId: string;
+  paused: boolean;
   appear: number;
 }) {
   const assignments = useAppSelector(
@@ -295,6 +316,13 @@ function KhatmaSeriesCard({
   const khatma = group.active[targetIndex] ?? group.latest;
   const targetAssignments = assignments[targetIndex] ?? [];
   const mine = targetAssignments.find((assignment) => assignment.memberId === memberId);
+  const pending = mine ? currentChunk(mine) : undefined;
+  const place = useReadingPlace(
+    khatma.id,
+    memberId,
+    pending?.pages ?? NO_PAGES,
+    !pending || paused,
+  );
   const progress = khatmaProgress(khatma, targetAssignments);
   const title = seriesTitle(khatma, toWesternDigits);
   const percent = `${toWesternDigits(progress.percent)}٪`;
@@ -303,6 +331,7 @@ function KhatmaSeriesCard({
     <SurfaceCard
       href={memberHash.khatma(khatma.id)}
       linkLabel={`${strings.member.openKhatma}: ${title}`}
+      actions={resumeAction(khatma.id, place.resumePage)}
       appear={appear}
       sx={{ height: '100%' }}
     >
@@ -408,6 +437,18 @@ function MemberProgressLine({
         {pagesCount(chunk.pages.length)}
       </Typography>
     </Typography>
+  );
+}
+
+const NO_PAGES: readonly number[] = [];
+
+/**
+ * The first screen after reopening the app: once the member has started
+ * today's pages on this device, the card offers to pick up where they stopped.
+ */
+function resumeAction(seriesId: string, resumePage: number | undefined) {
+  return resumePage === undefined ? undefined : (
+    <ReadPagesButton seriesId={seriesId} resumePage={resumePage} />
   );
 }
 

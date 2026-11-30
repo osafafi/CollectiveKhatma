@@ -1,9 +1,9 @@
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
 import { Stack, Typography } from '@mui/material';
 import { useFinishWirdWithDailyDua } from '../useFinishWithDailyDua';
-import { memberHash } from '@/app/routing/routes';
 import { AppButton, NoticeBanner } from '@/components/primitives';
 import { strings } from '@/content/strings.ar';
+import { ReadPagesButton } from '../khatma/ReadPagesButton';
 
 interface WirdFinishActionProps {
   wirdId: string;
@@ -13,6 +13,8 @@ interface WirdFinishActionProps {
   pages: readonly number[];
   storedDone: boolean;
   showReadButton?: boolean;
+  /** Where the member stopped in a Quran Wird on this device, to resume. */
+  resumePage?: number | undefined;
 }
 
 /**
@@ -37,6 +39,7 @@ function WirdDayFinishAction({
   pages,
   storedDone,
   showReadButton = true,
+  resumePage,
 }: WirdFinishActionProps) {
   const finish = useFinishWirdWithDailyDua({
     wirdId,
@@ -62,11 +65,15 @@ function WirdDayFinishAction({
   return (
     <Stack spacing={2}>
       {showReadButton ? (
-        <AppButton href={memberHash.khatmaRead(wirdId)}>
-          {contentKind === 'dua'
-            ? strings.member.wirdDuaRead
-            : strings.reader.readMyPages}
-        </AppButton>
+        <ReadPagesButton
+          seriesId={wirdId}
+          resumePage={contentKind === 'dua' ? undefined : resumePage}
+          label={
+            contentKind === 'dua'
+              ? strings.member.wirdDuaRead
+              : strings.reader.readMyPages
+          }
+        />
       ) : null}
       <AppButton
         hero

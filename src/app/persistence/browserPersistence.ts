@@ -17,6 +17,7 @@ const VERSE_OVERLAP_KEY = 'khatma.verseOverlap';
 const REMAINDER_ASSIGNEE_KEY = 'khatma.admin.remainderAssigneeId';
 const DU3A_ACK_PREFIX = 'khatma.du3aAck.';
 const ASSIGNED_READER_PAGE_PREFIX = 'khatma.assignedReaderPage.';
+const ASSIGNED_READER_READ_PREFIX = 'khatma.assignedReaderRead.';
 
 export const TOTAL_QURAN_PAGES = 604;
 
@@ -161,8 +162,40 @@ export function rememberAssignedReaderPage(
   write(assignedReaderPageKey(khatmaId, memberId), String(page));
 }
 
+/**
+ * The pages a member turned past in one khatma's assigned reader on this
+ * browser, ascending. Anything unreadable reads as none.
+ */
+export function readAssignedReaderReadPages(
+  khatmaId: string,
+  memberId: string,
+): number[] {
+  let stored: unknown;
+  try {
+    stored = JSON.parse(read(assignedReaderReadKey(khatmaId, memberId)) ?? '[]');
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(stored)) return [];
+  return stored.filter(
+    (page): page is number => typeof page === 'number' && validLastReadPage(page),
+  );
+}
+
+export function rememberAssignedReaderReadPages(
+  khatmaId: string,
+  memberId: string,
+  pages: readonly number[],
+): void {
+  const valid = pages.filter(validLastReadPage);
+  if (valid.length === 0) remove(assignedReaderReadKey(khatmaId, memberId));
+  else write(assignedReaderReadKey(khatmaId, memberId), JSON.stringify(valid));
+}
+
+/** Drop the member's whole place in one khatma: last page and read pages. */
 export function forgetAssignedReaderPage(khatmaId: string, memberId: string): void {
   remove(assignedReaderPageKey(khatmaId, memberId));
+  remove(assignedReaderReadKey(khatmaId, memberId));
 }
 
 /** Read and acknowledge the completion overlay for one khatma. */
@@ -224,6 +257,10 @@ function validLastReadPage(page: number): boolean {
 
 function assignedReaderPageKey(khatmaId: string, memberId: string): string {
   return `${ASSIGNED_READER_PAGE_PREFIX}${khatmaId}.${memberId}`;
+}
+
+function assignedReaderReadKey(khatmaId: string, memberId: string): string {
+  return `${ASSIGNED_READER_READ_PREFIX}${khatmaId}.${memberId}`;
 }
 
 function applyReadingScale(scale: ReadingScale): void {

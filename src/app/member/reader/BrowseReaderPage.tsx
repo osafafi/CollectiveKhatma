@@ -88,7 +88,7 @@ export function BrowseReaderPage({ page: routePage }: { page: number | undefined
     <Stack spacing={4} data-react-surface="member" data-route="quran">
       <ReaderBackground />
       <Box>
-        <StickyChrome>
+        <StickyChrome below={<RecitationDock {...recitation.dock} />}>
           <Typography
             component="h1"
             color="inherit"
@@ -112,7 +112,6 @@ export function BrowseReaderPage({ page: routePage }: { page: number | undefined
         atEnd={page >= TOTAL_PAGES}
         indicator={indicator}
       />
-      <RecitationDock {...recitation.dock} />
     </Stack>
   );
 }
