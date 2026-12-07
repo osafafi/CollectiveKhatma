@@ -1,5 +1,6 @@
 import { deleteApp, initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { runTransaction } from 'firebase/firestore';
 import { describe, expect, it, vi } from 'vitest';
 import {
   createAppStore,
@@ -16,12 +17,19 @@ import {
 } from '@/app/store';
 import { selectFeedback } from '@/app/store/feedbackSelectors';
 import { firestoreSubscriptionSources } from '@/app/store/firestoreSubscriptionSources';
-import { markRoundDone } from '@/data/assignments';
+import { assignmentDoc, clearRoundDone, markRoundDone } from '@/data/assignments';
 import { commitDistributionRun, runDistribution } from '@/data/distribution';
 import { deleteFeedback, setFeedbackRead, submitFeedback } from '@/data/feedback';
-import { createKhatma, FullQuranKhatmaRequiredError } from '@/data/khatmas';
+import { db } from '@/data/firebase';
+import {
+  assignRemainingPages,
+  createKhatma,
+  deleteKhatma,
+  FullQuranKhatmaRequiredError,
+  removeMemberFromKhatma,
+} from '@/data/khatmas';
 import { disableSelfAndReleasePages } from '@/data/personStatus';
-import { addPerson, updatePerson } from '@/data/roster';
+import { addPerson, removePerson, updatePerson } from '@/data/roster';
 import {
   buildDistributionDraft,
   defaultDistributionAdjustments,
@@ -584,7 +592,10 @@ emulatorDescribe('Firestore emulator cross-client validation', () => {
       if (khatmaId) await adminDb.collection('khatmas').doc(khatmaId).delete();
       if (distributionRunId)
         await adminDb.collection('distributionRuns').doc(distributionRunId).delete();
-      if (personId) await adminDb.collection('roster').doc(personId).delete();
+      if (personId) {
+        await adminDb.collection('roster').doc(personId).delete();
+        await adminDb.collection('distributionHistory').doc(personId).delete();
+      }
       for (const feedbackId of feedbackIds) {
         await adminDb
           .collection('content')
@@ -596,6 +607,78 @@ emulatorDescribe('Firestore emulator cross-client validation', () => {
       await deleteApp(adminApp);
     }
   }, 60_000);
+
+  it('keeps indexed reliability in sync with finishes, corrections, and removals', async () => {
+    expect(process.env.FIRESTORE_EMULATOR_HOST).toBeTruthy();
+    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const adminApp = initializeApp({ projectId: 'collectivekhatma' }, `grade-${suffix}`);
+    const adminDb = getFirestore(adminApp);
+    const memberId = await addPerson({ name: `Indexed reader ${suffix}` });
+    const gradeHistory = adminDb.collection('distributionHistory').doc(memberId);
+    const person = adminDb.collection('roster').doc(memberId);
+    const khatmaId = await createKhatma({
+      seriesId: `indexed-${suffix}`,
+      seriesName: 'Indexed grades',
+      seriesNumber: 1,
+      totalPages: 604,
+      scope: { kind: 'full' },
+      memberIds: [memberId],
+      capacities: { [memberId]: { pages: 2, surahs: 0, juz: 0 } },
+      duaReciterId: memberId,
+      remainingPages: FULL_QURAN_PAGES,
+    });
+    const khatma = adminDb.collection('khatmas').doc(khatmaId);
+    const assignment = khatma.collection('assignments').doc(memberId);
+    try {
+      await khatma.update({ roundCount: 1, remainingPages: FULL_QURAN_PAGES.slice(2) });
+      await assignment.update({
+        rounds: [
+          {
+            round: 1,
+            date: '2026-12-05',
+            pages: [1, 2],
+            loosePages: [1, 2],
+            redistributedPages: [],
+            status: 'pending',
+          },
+        ],
+      });
+      const tappedAt = Date.UTC(2026, 11, 6);
+      await expect(
+        runTransaction(db, async (tx) => {
+          tx.update(assignmentDoc(khatmaId, memberId), { 'doneByRound.1': tappedAt });
+        }),
+      ).rejects.toMatchObject({ code: 'permission-denied' });
+      await markRoundDone(khatmaId, memberId, 1, [khatmaId], tappedAt);
+      const recorded = (await gradeHistory.get()).data();
+      expect(recorded).toMatchObject({ revision: 1 });
+      expect((await person.get()).get('distributionGrade')).toBe(0.8);
+      await markRoundDone(khatmaId, memberId, 1, [khatmaId], tappedAt);
+      await assignRemainingPages(khatmaId, memberId, '2026-12-06');
+      expect((await gradeHistory.get()).data()).toEqual(recorded);
+      await clearRoundDone(khatmaId, memberId, 1);
+      expect((await gradeHistory.get()).data()).toEqual({
+        revision: 2,
+        dailyPages: '{}',
+      });
+      expect((await person.get()).get('distributionGrade')).toBe(0);
+      await markRoundDone(khatmaId, memberId, 1, [khatmaId], tappedAt);
+      await removeMemberFromKhatma(khatmaId, memberId);
+      expect((await gradeHistory.get()).data()).toEqual({
+        revision: 4,
+        dailyPages: '{}',
+      });
+      expect((await person.get()).get('distributionGrade')).toBe(0);
+      expect((await assignment.get()).exists).toBe(false);
+      await removePerson(memberId);
+      expect((await gradeHistory.get()).exists).toBe(false);
+    } finally {
+      await deleteKhatma(khatmaId);
+      await gradeHistory.delete();
+      await person.delete();
+      await deleteApp(adminApp);
+    }
+  }, 30_000);
 
   it('atomically creates a full-Quran rollover with its first pages assigned', async () => {
     expect(process.env.FIRESTORE_EMULATOR_HOST).toBeTruthy();
@@ -734,6 +817,7 @@ emulatorDescribe('Firestore emulator cross-client validation', () => {
       if (runId) await adminDb.collection('distributionRuns').doc(runId).delete();
       for (const memberId of memberIds) {
         await adminDb.collection('roster').doc(memberId).delete();
+        await adminDb.collection('distributionHistory').doc(memberId).delete();
       }
       await deleteApp(adminApp);
     }

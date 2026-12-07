@@ -24,6 +24,8 @@ export interface Person {
    * distribution prefers pages they have not read before.
    */
   completedPages: number[];
+  /** Transactionally maintained khatma-only grade used by the distribution planner. */
+  distributionGrade?: number;
   /**
    * How many pages this person receives per distribution round — their chunk
    * size. Admin-set when adding them, editable at any time (e.g. 1, 5, or ~20

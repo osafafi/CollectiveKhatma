@@ -31,7 +31,7 @@ const empty = (memberId: string): Assignment => ({
   missedStreak: 0,
 });
 
-function fixture() {
+function fixture(remainingPages = [604]) {
   const capacities = {
     low: { pages: 1, surahs: 0, juz: 0 },
     high: { pages: 1, surahs: 0, juz: 0 },
@@ -47,7 +47,7 @@ function fixture() {
     capacities,
     duaReciterId: 'low',
     status: 'active',
-    remainingPages: [604],
+    remainingPages,
     roundCount: 1,
     createdAt: 2,
   };
@@ -88,7 +88,7 @@ function fixture() {
     {
       id: 'n',
       seriesNumber: 2,
-      remainingPages: [604],
+      remainingPages,
       roundCount: 1,
       assignments: current.memberIds.map(empty),
     },
@@ -140,11 +140,60 @@ function fixture() {
       pool,
     },
   };
-  return { tx, params, documents, preview };
+  return { tx, params, documents, preview, members };
 }
 
 describe('confirmed reliability distribution', () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it('makes no historical reads for indexed readers in an ordinary round', async () => {
+    const { tx, params, documents, members } = fixture([603, 604]);
+    for (const member of members) {
+      documents[`roster/${member.id}`] = {
+        ...member,
+        pagesPerDay: 1,
+        distributionGrade: member.reliabilityScore,
+      };
+    }
+    params.historyKhatmaIds.push(
+      ...Array.from({ length: 100 }, (_, index) => `old-${index}`),
+    );
+    const outcome = await commitDistributionRun(params);
+    expect(outcome.chunkCount).toBe(2);
+    expect(tx.get).toHaveBeenCalledTimes(5);
+    expect(tx.get.mock.calls).toEqual([
+      [{ path: 'khatmas/n', id: 'n' }],
+      ['khatmas/n/assignments/low'],
+      ['khatmas/n/assignments/high'],
+      [{ path: 'roster/low', id: 'low' }],
+      [{ path: 'roster/high', id: 'high' }],
+    ]);
+    documents['roster/high'] = { ...members[1], pagesPerDay: 1, distributionGrade: 0 };
+    tx.set.mockClear();
+    tx.update.mockClear();
+    await expect(commitDistributionRun(params)).rejects.toBeInstanceOf(
+      StaleDistributionDraftError,
+    );
+    expect(tx.set).not.toHaveBeenCalled();
+    expect(tx.update).not.toHaveBeenCalled();
+  });
+
+  it('reads rollover metadata but skips historical assignments for indexed readers', async () => {
+    const { tx, params, documents, members } = fixture();
+    for (const member of members) {
+      documents[`roster/${member.id}`] = {
+        ...member,
+        pagesPerDay: 1,
+        distributionGrade: member.reliabilityScore,
+      };
+    }
+    await expect(commitDistributionRun(params)).resolves.toMatchObject({
+      rolloverKhatmaId: 'new',
+    });
+    expect(tx.get).toHaveBeenCalledTimes(6);
+    expect(tx.get).toHaveBeenCalledWith({ path: 'khatmas/history', id: 'history' });
+    expect(tx.get).not.toHaveBeenCalledWith('khatmas/history/assignments/high');
+  });
 
   it('rebuilds scores from historical assignments and rotates the persisted rollover reciter', async () => {
     const { tx, params } = fixture();

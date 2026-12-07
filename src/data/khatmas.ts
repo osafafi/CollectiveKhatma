@@ -20,6 +20,7 @@ import { isChunkCompleted, isChunkReleased } from '@/domain/chunkStatus';
 import { planRemainingPagesAssignment, removeKhatmaMember } from '@/domain/assignment';
 import type { Assignment, Khatma, MemberCapacity } from '@/domain/types';
 import { assignmentDoc, assignmentsCol, emptyAssignment } from './assignments';
+import { updateDistributionHistory } from './distributionHistory';
 import { db } from './firebase';
 
 /** Firestore collection handle for khatmas. */
@@ -178,15 +179,15 @@ export async function addMemberToKhatma(
   memberId: string,
   capacity: MemberCapacity,
 ): Promise<void> {
-  const batch = writeBatch(db);
-  batch.update(doc(khatmasCol, khatmaId), {
-    memberIds: arrayUnion(memberId),
-    [`capacities.${memberId}`]: capacity,
+  await runTransaction(db, async (tx) => {
+    const ref = assignmentDoc(khatmaId, memberId);
+    const assignment = await tx.get(ref);
+    tx.update(doc(khatmasCol, khatmaId), {
+      memberIds: arrayUnion(memberId),
+      [`capacities.${memberId}`]: capacity,
+    });
+    if (!assignment.exists()) tx.set(ref, emptyAssignment(memberId));
   });
-  batch.set(doc(assignmentsCol(khatmaId), memberId), emptyAssignment(memberId), {
-    merge: true,
-  });
-  await batch.commit();
 }
 
 /**
@@ -286,24 +287,31 @@ export async function removeMemberFromKhatma(
     if (!kSnap.exists()) return;
     const khatma = kSnap.data() as Omit<Khatma, 'id'>;
     const assignment = aSnap.exists() ? (aSnap.data() as Assignment) : undefined;
+    if (assignment?.rounds.length) await updateDistributionHistory(tx, assignment);
     tx.update(kRef, removeKhatmaMember(khatma, assignment, memberId));
     if (aSnap.exists()) tx.delete(aRef);
   });
 }
 
 /**
- * Delete a khatma and all its assignment docs. Firestore has no cascade, so we
- * batch-delete the `assignments` subcollection first, then the khatma itself.
+ * Remove a khatma's assignments and their reliability credit together. Delete
+ * the khatma last so a partially completed deletion can be retried safely.
  */
 export async function deleteKhatma(id: string): Promise<void> {
   const assignments = await getDocs(assignmentsCol(id));
   const wirdCompletions = await getDocs(
     collection(doc(khatmasCol, id), 'wirdCompletions'),
   );
-  const childRefs = [
-    ...assignments.docs.map((entry) => entry.ref),
-    ...wirdCompletions.docs.map((entry) => entry.ref),
-  ];
+  for (const entry of assignments.docs) {
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(entry.ref);
+      if (!snap.exists()) return;
+      const assignment = snap.data() as Assignment;
+      if (assignment.rounds.length) await updateDistributionHistory(tx, assignment);
+      tx.delete(entry.ref);
+    });
+  }
+  const childRefs = wirdCompletions.docs.map((entry) => entry.ref);
   // A long-lived Wird can have more than Firestore's 500-write batch limit.
   for (let start = 0; start < childRefs.length; start += 450) {
     const batch = writeBatch(db);

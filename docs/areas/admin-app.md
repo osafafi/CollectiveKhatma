@@ -42,10 +42,11 @@ Hard rules:
   Rollover is planned automatically and requires an explicit acknowledgment;
   zero-change or stale previews explain why confirmation cannot proceed, and a
   rollover-metadata mismatch is distinguished from a changed live snapshot.
-- Busy distribution blocks double press. Success closes the dialog and is
+- Busy distribution displays a saving label and blocks double press. Success closes the dialog and is
   announced on the dashboard; failure remains in the dialog for review/retry.
-- Round controls stay disabled until every khatma's assignment history listener
-  is ready; an unloaded collection is never previewed as an empty one.
+- Round controls wait for active assignments. New-round preparation additionally
+  waits for historical assignment listeners only for a series with readers whose
+  distribution grade is still missing.
 - Dashboard warnings are grouped per khatma in a count-labelled accordion that
   is collapsed by default.
 - Each dashboard khatma groups retained round assignments into separate
@@ -53,11 +54,10 @@ Hard rules:
   the member's latest readable assignment; completed rows do the same, even when
   that assignment belongs to an older round. Both show the actual round, member
   avatar/name, and exact page ranges. Released chunks appear in neither list.
-- Admin assignment subscriptions cover active khatmas plus open detail. While
-  the roster route or a Home dashboard with active series is mounted, it additionally
-  retains completed-khatma histories for reliability grading, then releases those
-  listeners on navigation. The roster also retains archived Wird logs and waits
-  for assignment and Wird histories before displaying its grades.
+- Admin assignment subscriptions cover active khatmas plus open detail. Home
+  retains completed-khatma assignment subscriptions only while an active series
+  needs a legacy distribution grade. The roster retains completed assignment
+  histories and archived Wird logs for its combined grades.
 - The khatma detail ends with two collapsed cards: the `سجل القراءة` card
   (`KhatmaReadingLogCard`): one line per completed chunk with member name,
   round, exact page ranges, and the local done time as `DD/MM/YY @ HH:MM AM/PM`

@@ -28,8 +28,12 @@ service cloud.firestore {
       allow delete: if true;
       match /assignments/{memberId} {
         allow read: if true;
-        allow create, update: if isValidAssignment(request.resource.data);
-        allow delete: if true;
+        allow create: if isValidAssignment(request.resource.data)
+          && (request.resource.data.doneByRound.size() == 0 || updatesDistributionHistory(memberId));
+        allow update: if isValidAssignment(request.resource.data)
+          && (request.resource.data.doneByRound == resource.data.get('doneByRound', {})
+            || updatesDistributionHistory(memberId));
+        allow delete: if resource.data.get('rounds', []).size() == 0 || updatesDistributionHistory(memberId);
       }
       match /wirdCompletions/{completionId} {
         allow read: if true;
@@ -38,6 +42,20 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if true;
       }
+    }
+
+    match /distributionHistory/{memberId} {
+      allow get: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(['revision', 'dailyPages'])
+        && request.resource.data.revision is int
+        && request.resource.data.revision >= 0
+        && request.resource.data.dailyPages is string;
+      allow delete: if !existsAfter(/databases/$(database)/documents/roster/$(memberId));
+    }
+
+    function updatesDistributionHistory(memberId) {
+      let history = /databases/$(database)/documents/distributionHistory/$(memberId);
+      return !exists(history) || getAfter(history).data.revision == get(history).data.revision + 1;
     }
 
     // Append-only member feedback messages. The app has no authentication, so
@@ -77,13 +95,15 @@ service cloud.firestore {
 
     function isValidPerson(d) {
       return d.keys().hasOnly([
-          'name', 'note', 'emoji', 'completedPages', 'pagesPerDay',
+          'name', 'note', 'emoji', 'completedPages', 'distributionGrade', 'pagesPerDay',
           'enabled', 'holdPages', 'createdAt'
         ])
         && d.name is string
         && d.name.size() > 0
         && (!('note' in d) || d.note is string)
         && d.completedPages is list
+        && (!('distributionGrade' in d) || (d.distributionGrade is number
+          && d.distributionGrade >= 0 && d.distributionGrade <= 10))
         && d.createdAt is number
         && d.pagesPerDay is number
         && d.enabled is bool

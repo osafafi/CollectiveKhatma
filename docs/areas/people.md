@@ -32,8 +32,8 @@ Hard rules:
   struck-through names. The admin can re-enable an existing participant without
   changing their capacity. Disabled people outside that khatma are not listed.
 - Browser remembers person as `khatma.memberId`. No login. Trust model.
-- Admin roster rows show a derived 0–10 reliability grade without persisting a
-  person field. The grade uses completed khatma assignments and active and
+- Admin roster rows show a derived 0–10 reliability grade that includes Wirds.
+  The grade uses completed khatma assignments and active and
   archived Wird completions, including those from before reassignment. It gets
   70% from the longest consecutive streak (full credit at 30 days) and 30% from
   average completed pages per credited day (full credit at 10 pages/day). A

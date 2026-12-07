@@ -320,6 +320,7 @@ export const strings = {
     adjustCurrentRound: 'تعديل الجولة الحالية',
     roundDataLoading: 'جارٍ تحميل بيانات الجولة…',
     confirmAndStartRound: 'تأكيد وبدء الجولة',
+    savingDistribution: 'جارٍ حفظ التوزيع…',
     roundPreviewSummary: '{assignments} تعيينات جديدة، و{skipped} بلا تعيين جديد.',
     optionalRoundAdjustments: 'تعديل الأشخاص والسعات (اختياري)',
     rolloverPreview: 'سيعبر هذا الاقتراح إلى الختمة رقم {number}. لن تُنشأ قبل التأكيد.',

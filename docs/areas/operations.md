@@ -41,11 +41,29 @@ Member finish taps pass their captured timestamp to the assignment transaction,
 including during offline queue replay. Both `completedAt` and `doneByRound` use
 that timestamp. Only pending chunks through the tapped round are marked done.
 
-Distribution confirmation rereads the preview's supplied `historyKhatmaIds`
-(global khatma metadata and participating readers' historical assignments) inside
-the transaction. Reliability grades are derived, never persisted. Member khatma
-targets exist only in the draft; existing chunk ownership and khatma schema carry
-the result. Rollover reciters are recomputed from that history before writing.
+`roster/{memberId}.distributionGrade` is the maintained khatma-only grade used
+for new distribution rounds. `distributionHistory/{memberId}` stores the
+per-day page counts and a revision used to keep the grade in sync when a finish
+is marked, undone, or removed with an assignment. The source assignment, day
+counts, and grade change together. A reader without the new fields keeps using
+historical assignments until backfill. Current-round adjustment uses neither the
+grade nor archive assignments. A rollover still validates reciter rotation against
+khatma metadata. Member khatma targets exist only in the draft.
+
+To enable the bounded read path for existing readers, deploy the updated rules
+and app, deploy `firestore.indexes.json` with `firebase deploy --only firestore:indexes`,
+and allow members to load the new app and sync pending finishes. Then run the
+backfill with Firestore Admin credentials. Dry-run is the default:
+
+```powershell
+npx tsx scripts/backfill-distribution-history.ts --project=PROJECT_ID
+npx tsx scripts/backfill-distribution-history.ts --project=PROJECT_ID --apply --confirm=BACKFILL_DISTRIBUTION_HISTORY
+```
+
+Backfill initializes each missing reader in a Firestore transaction, leaves
+source assignments intact, and can resume after a partial run. Once a reader has
+an initialized grade, rules reject assignment completion or deletion writes
+that omit the matching history update, including from an older client.
 
 Khatma create and update rules require full scope and 604 total pages. The data
 adapter requires an ordinary new khatma to start with the exact 1–604 pool; an

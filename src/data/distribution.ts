@@ -10,7 +10,7 @@ import {
   type DistributionKhatmaState,
   type DistributionMember,
 } from '@/domain/distribution';
-import { memberReliabilityScores } from '@/domain/progress';
+import { creditedKhatmaPages, khatmaReliabilityGrade } from '@/domain/progress';
 import { pickRolloverDuaReciter } from '@/domain/rotation';
 import { isKhatma } from '@/domain/wird';
 import type { PageUnitMaps } from '@/domain/assignment';
@@ -101,7 +101,7 @@ export class NoDistributionChangesError extends Error {
 
 export interface CommitDistributionRunParams {
   khatmaIds: string[];
-  /** Frozen global history scope used for reliability and reciter rotation. */
+  /** Frozen catalog scope for unindexed readers and rollover reciter validation. */
   historyKhatmaIds?: string[];
   mode: DistributionDraftMode;
   expectedSourceRevision: string;
@@ -331,6 +331,17 @@ function runDoc(id: string) {
   return doc(distributionRunsCol, id);
 }
 
+async function readInGroups<Input, Result>(
+  inputs: readonly Input[],
+  read: (input: Input) => Promise<Result>,
+): Promise<Result[]> {
+  const results: Result[] = [];
+  for (let start = 0; start < inputs.length; start += 8) {
+    results.push(...(await Promise.all(inputs.slice(start, start + 8).map(read))));
+  }
+  return results;
+}
+
 /**
  * Confirm a frozen series-wide preview. The transaction rebuilds the same draft
  * from current Firestore data, rejects stale input, then writes the run, chunks,
@@ -351,8 +362,11 @@ export function commitDistributionRun(
 
   return runTransaction(db, async (tx) => {
     const khatmas: Array<Khatma & { assignments: Assignment[] }> = [];
-    for (const id of khatmaIds) {
-      const snap = await tx.get(doc(khatmasCol, id));
+    const khatmaSnaps = await readInGroups(khatmaIds, (id) =>
+      tx.get(doc(khatmasCol, id)),
+    );
+    for (const [index, snap] of khatmaSnaps.entries()) {
+      const id = khatmaIds[index]!;
       if (!snap.exists())
         throw new Error(`commitDistributionRun: khatma ${id} not found`);
       const khatma = { id, ...(snap.data() as Omit<Khatma, 'id'>) };
@@ -365,23 +379,31 @@ export function commitDistributionRun(
     if (!latest) throw new NoDistributionChangesError();
 
     const seriesMemberIds = [...new Set(khatmas.flatMap((khatma) => khatma.memberIds))];
-    for (const khatma of khatmas) {
-      for (const memberId of seriesMemberIds) {
-        const snap = await tx.get(assignmentDoc(khatma.id, memberId));
-        khatma.assignments.push(
-          snap.exists()
-            ? (snap.data() as Assignment)
-            : { memberId, rounds: [], doneByRound: {}, missedStreak: 0 },
-        );
-      }
+    const activePairs = khatmas.flatMap((khatma) =>
+      seriesMemberIds.map((memberId) => ({ khatma, memberId })),
+    );
+    const activeSnaps = await readInGroups(activePairs, ({ khatma, memberId }) =>
+      tx.get(assignmentDoc(khatma.id, memberId)),
+    );
+    for (const [index, snap] of activeSnaps.entries()) {
+      const { khatma, memberId } = activePairs[index]!;
+      khatma.assignments.push(
+        snap.exists()
+          ? (snap.data() as Assignment)
+          : { memberId, rounds: [], doneByRound: {}, missedStreak: 0 },
+      );
     }
 
     const members: DistributionMember[] = [];
-    for (const memberId of seriesMemberIds) {
-      const personSnap = await tx.get(doc(db, 'roster', memberId));
+    const personSnaps = await readInGroups(seriesMemberIds, (id) =>
+      tx.get(doc(db, 'roster', id)),
+    );
+    for (const [index, personSnap] of personSnaps.entries()) {
+      const memberId = seriesMemberIds[index]!;
       if (!personSnap.exists()) continue;
       const person = personSnap.data() as {
         completedPages?: number[];
+        distributionGrade?: number;
         enabled: boolean;
         holdPages?: boolean;
         pagesPerDay: number;
@@ -399,29 +421,36 @@ export function commitDistributionRun(
         completedPages: person.completedPages ?? [],
         enabled: person.enabled,
         holdPages: person.holdPages === true,
+        reliabilityScore:
+          mode === 'new-round' && params.historyKhatmaIds
+            ? person.distributionGrade
+            : undefined,
       });
     }
 
-    // Read the same history scope as the preview before any writes. Active
-    // histories are already in the transaction; old rounds also earn score credit.
-    const historyKhatmas: Khatma[] = [...khatmas];
-    const historyAssignments = khatmas.flatMap((khatma) => khatma.assignments);
-    if (params.historyKhatmaIds) {
-      for (const id of new Set(params.historyKhatmaIds)) {
-        if (khatmas.some((khatma) => khatma.id === id)) continue;
-        const snap = await tx.get(doc(khatmasCol, id));
-        if (!snap.exists()) throw new StaleDistributionDraftError();
-        const historical = { id, ...(snap.data() as Omit<Khatma, 'id'>) };
-        historyKhatmas.push(historical);
-        for (const member of members) {
-          const assignmentSnap = await tx.get(assignmentDoc(id, member.id));
-          if (assignmentSnap.exists())
-            historyAssignments.push(assignmentSnap.data() as Assignment);
-        }
+    const activeIds = new Set(khatmas.map((khatma) => khatma.id));
+    const historyIds = [...new Set(params.historyKhatmaIds)].filter(
+      (id) => !activeIds.has(id),
+    );
+    const unindexedMembers = members.filter(
+      (member) => member.reliabilityScore === undefined,
+    );
+    if (mode === 'new-round' && params.historyKhatmaIds && unindexedMembers.length > 0) {
+      const pairs = historyIds.flatMap((id) =>
+        unindexedMembers.map((member) => ({ id, member })),
+      );
+      const snaps = await readInGroups(pairs, ({ id, member }) =>
+        tx.get(assignmentDoc(id, member.id)),
+      );
+      const historyAssignments = [
+        ...khatmas.flatMap((khatma) => khatma.assignments),
+        ...snaps.flatMap((snap) => (snap.exists() ? [snap.data() as Assignment] : [])),
+      ];
+      for (const member of unindexedMembers) {
+        member.reliabilityScore = khatmaReliabilityGrade(
+          creditedKhatmaPages(member.id, historyAssignments),
+        );
       }
-      const scores = memberReliabilityScores(members, historyAssignments);
-      for (const member of members)
-        member.reliabilityScore = scores[member.id]?.grade ?? 0;
     }
 
     const currentRunIds = [
@@ -432,7 +461,8 @@ export function commitDistributionRun(
       ),
     ];
     const currentRunSnaps = new Map<string, Awaited<ReturnType<typeof tx.get>>>();
-    for (const id of currentRunIds) currentRunSnaps.set(id, await tx.get(runDoc(id)));
+    const runSnaps = await readInGroups(currentRunIds, (id) => tx.get(runDoc(id)));
+    runSnaps.forEach((snap, index) => currentRunSnaps.set(currentRunIds[index]!, snap));
 
     const states: DistributionKhatmaState[] = khatmas.map((khatma) => ({
       id: khatma.id,
@@ -495,13 +525,19 @@ export function commitDistributionRun(
       throw new NoDistributionChangesError();
     }
 
-    const rolloverReciterId = draft.plan.rollover
-      ? pickRolloverDuaReciter(
-          members.map((member) => member.id),
-          historyKhatmas,
-          latest.seriesId,
-        )
-      : rolloverSeed.duaReciterId;
+    let rolloverReciterId = rolloverSeed.duaReciterId;
+    if (draft.plan.rollover) {
+      const history = await readInGroups(historyIds, async (id) => {
+        const snap = await tx.get(doc(khatmasCol, id));
+        if (!snap.exists()) throw new StaleDistributionDraftError('rollover-metadata');
+        return { id, ...(snap.data() as Omit<Khatma, 'id'>) };
+      });
+      rolloverReciterId = pickRolloverDuaReciter(
+        members.map((member) => member.id),
+        [...khatmas, ...history].filter(isKhatma),
+        latest.seriesId,
+      );
+    }
     if (
       draft.plan.rollover &&
       params.historyKhatmaIds &&

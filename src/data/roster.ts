@@ -1,20 +1,20 @@
 import {
   collection,
-  deleteDoc,
   deleteField,
   doc,
   getDocs,
   onSnapshot,
   orderBy,
   query,
-  setDoc,
   updateDoc,
   where,
+  writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { DEFAULT_PAGES_PER_DAY, type Person } from '@/domain/types';
 import { isNameUnique, normalizeName } from '@/domain/validation';
 import { db } from './firebase';
+import { distributionHistoryDoc } from './distributionHistory';
 import { khatmasCol, removeMemberFromKhatma } from './khatmas';
 
 export const rosterCol = collection(db, 'roster');
@@ -80,16 +80,20 @@ export async function addPerson(
   const name = normalizeName(input.name);
   await assertNameAvailable(name);
   const ref = doc(rosterCol);
-  await setDoc(ref, {
+  const batch = writeBatch(db);
+  batch.set(ref, {
     name,
     ...(input.note ? { note: input.note } : {}),
     ...(input.emoji?.trim() ? { emoji: input.emoji.trim() } : {}),
     completedPages: [],
+    distributionGrade: 0,
     pagesPerDay: input.pagesPerDay ?? DEFAULT_PAGES_PER_DAY,
     enabled: true,
     holdPages: false,
     createdAt: Date.now(),
   });
+  batch.set(distributionHistoryDoc(ref.id), { revision: 0, dailyPages: '{}' });
+  await batch.commit();
   return ref.id;
 }
 
@@ -133,5 +137,8 @@ export async function removePerson(id: string): Promise<void> {
   for (const membership of memberships.docs) {
     await removeMemberFromKhatma(membership.id, id);
   }
-  await deleteDoc(doc(rosterCol, id));
+  const batch = writeBatch(db);
+  batch.delete(doc(rosterCol, id));
+  batch.delete(distributionHistoryDoc(id));
+  await batch.commit();
 }

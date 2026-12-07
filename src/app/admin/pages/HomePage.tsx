@@ -53,8 +53,15 @@ import { DistributionPlannerDialog } from '@/app/admin/distribution/Distribution
  */
 export function AdminHomePage() {
   const khatmas = useAppSelector(selectKhatmas);
+  const roster = useAppSelector(selectRoster);
   const ordinaryKhatmas = khatmas.filter(isKhatma);
   const groups = activeSeriesGroups(ordinaryKhatmas);
+  const activeMembers = new Set(
+    groups.flatMap((group) => group.active.flatMap((khatma) => khatma.memberIds)),
+  );
+  const needsHistory = roster.some(
+    (person) => activeMembers.has(person.id) && person.distributionGrade === undefined,
+  );
   const activeWirds = khatmas.filter(
     (series) => isWird(series) && series.status === 'active',
   );
@@ -63,7 +70,7 @@ export function AdminHomePage() {
 
   return (
     <Stack component="section" spacing={4} data-react-surface="admin" data-route="home">
-      {(groups.length > 0 ? ordinaryKhatmas : [])
+      {(needsHistory ? ordinaryKhatmas : [])
         .filter((khatma) => khatma.status === 'completed')
         .map((khatma) => (
           <HistorySubscription key={khatma.id} khatmaId={khatma.id} />
@@ -130,10 +137,15 @@ function SeriesBlock({
   scopeMaps: QuranScopeMaps | null;
 }) {
   const roster = useAppSelector(selectRoster);
+  const memberIds = new Set(group.active.flatMap((khatma) => khatma.memberIds));
+  const needsHistory = roster.some(
+    (person) => memberIds.has(person.id) && person.distributionGrade === undefined,
+  );
+  const assignmentScope = needsHistory ? allKhatmas : group.active;
   const assignmentsByKhatma = useAppSelector(
     (state) =>
       Object.fromEntries(
-        allKhatmas.map((khatma) => [
+        assignmentScope.map((khatma) => [
           khatma.id,
           selectAssignmentsForKhatma(state, khatma.id),
         ]),
@@ -141,7 +153,12 @@ function SeriesBlock({
     shallowEqual,
   );
   const assignmentsReady = useAppSelector((state) =>
-    allKhatmas.every(
+    group.active.every(
+      (khatma) => selectAssignmentsListener(state, khatma.id)?.status === 'ready',
+    ),
+  );
+  const historyReady = useAppSelector((state) =>
+    assignmentScope.every(
       (khatma) => selectAssignmentsListener(state, khatma.id)?.status === 'ready',
     ),
   );
@@ -157,6 +174,7 @@ function SeriesBlock({
           roster={roster}
           assignmentsByKhatma={assignmentsByKhatma}
           assignmentsReady={assignmentsReady}
+          historyReady={historyReady}
           scopeMaps={scopeMaps}
         />
       </Stack>

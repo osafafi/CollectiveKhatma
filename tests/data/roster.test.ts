@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const firestore = vi.hoisted(() => ({
   collection: vi.fn(() => ({ kind: 'roster-collection' })),
-  deleteDoc: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+  batchDelete: vi.fn(),
+  batchCommit: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
   deleteField: vi.fn(),
   doc: vi.fn(() => ({ kind: 'person-document' })),
   getDocs: vi.fn(),
@@ -12,6 +13,10 @@ const firestore = vi.hoisted(() => ({
   setDoc: vi.fn(),
   updateDoc: vi.fn(),
   where: vi.fn(() => ({ kind: 'array-contains-filter' })),
+  writeBatch: vi.fn(() => ({
+    delete: firestore.batchDelete,
+    commit: firestore.batchCommit,
+  })),
 }));
 const khatmas = vi.hoisted(() => ({
   collection: { kind: 'khatmas-collection' },
@@ -32,7 +37,7 @@ describe('removePerson', () => {
     vi.clearAllMocks();
     firestore.getDocs.mockResolvedValue({ docs: [{ id: 'k1' }, { id: 'k2' }] });
     khatmas.removeMember.mockResolvedValue(undefined);
-    firestore.deleteDoc.mockResolvedValue(undefined);
+    firestore.batchCommit.mockResolvedValue(undefined);
   });
 
   it('cleans every khatma membership before deleting the roster document', async () => {
@@ -47,9 +52,10 @@ describe('removePerson', () => {
       ['k1', 'person-1'],
       ['k2', 'person-1'],
     ]);
-    expect(firestore.deleteDoc).toHaveBeenCalledTimes(1);
+    expect(firestore.batchDelete).toHaveBeenCalledTimes(2);
+    expect(firestore.batchCommit).toHaveBeenCalledTimes(1);
     expect(khatmas.removeMember.mock.invocationCallOrder[1]).toBeLessThan(
-      firestore.deleteDoc.mock.invocationCallOrder[0]!,
+      firestore.batchCommit.mock.invocationCallOrder[0]!,
     );
   });
 
@@ -57,7 +63,7 @@ describe('removePerson', () => {
     khatmas.removeMember.mockRejectedValueOnce(new Error('cleanup failed'));
 
     await expect(removePerson('person-1')).rejects.toThrow('cleanup failed');
-    expect(firestore.deleteDoc).not.toHaveBeenCalled();
+    expect(firestore.batchCommit).not.toHaveBeenCalled();
   });
 });
 

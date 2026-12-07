@@ -170,7 +170,7 @@ function canonicalValue(value: unknown): unknown {
 function stableRevision(
   input: Pick<
     BuildDistributionDraftInput,
-    'khatmas' | 'members' | 'newKhatmaPool' | 'newKhatmaSeriesNumber'
+    'mode' | 'khatmas' | 'members' | 'newKhatmaPool' | 'newKhatmaSeriesNumber'
   >,
 ): string {
   const memberIds = new Set(input.members.map((member) => member.id));
@@ -192,6 +192,8 @@ function stableRevision(
       })),
       members: input.members.map((member) => ({
         ...member,
+        reliabilityScore:
+          input.mode === 'new-round' ? member.reliabilityScore : undefined,
         // Lifetime pages are a set for planner overlap; their insertion order is
         // not part of the distribution state.
         completedPages: [...new Set(member.completedPages)].sort(

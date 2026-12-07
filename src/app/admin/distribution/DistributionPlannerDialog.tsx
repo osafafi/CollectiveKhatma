@@ -35,7 +35,11 @@ import {
   type DistributionDraftMode,
   type PendingPageDecision,
 } from '@/domain/distributionDraft';
-import { memberReliabilityScores, pendingChunks } from '@/domain/progress';
+import {
+  creditedKhatmaPages,
+  khatmaReliabilityGrade,
+  pendingChunks,
+} from '@/domain/progress';
 import { pickRolloverDuaReciter } from '@/domain/rotation';
 import { nextSeriesNumber, seriesTitle, type SeriesGroup } from '@/domain/series';
 import type { Assignment, Khatma, MemberCapacity, Person } from '@/domain/types';
@@ -69,6 +73,7 @@ interface DistributionPlannerDialogProps {
   roster: readonly Person[];
   assignmentsByKhatma: Readonly<Record<string, readonly Assignment[]>>;
   assignmentsReady: boolean;
+  historyReady: boolean;
   scopeMaps: QuranScopeMaps | null;
 }
 
@@ -109,6 +114,7 @@ function membersForPlanner(khatmas: readonly Khatma[], roster: readonly Person[]
             completedPages: person.completedPages ?? [],
             enabled: person.enabled,
             holdPages: person.holdPages === true,
+            reliabilityScore: person.distributionGrade,
           },
         ]
       : [];
@@ -161,6 +167,7 @@ export function DistributionPlannerDialog({
   roster,
   assignmentsByKhatma,
   assignmentsReady,
+  historyReady,
   scopeMaps,
 }: DistributionPlannerDialogProps) {
   const commit = useWriteOperation('commitDistributionRun');
@@ -197,14 +204,20 @@ export function DistributionPlannerDialog({
     setScopeError(false);
     commit.reset();
     const seriesNumber = nextSeriesNumber(allKhatmas, group.seriesId);
-    const scores = memberReliabilityScores(
-      roster,
-      Object.values(assignmentsByKhatma).flat(),
-    );
-    const plannerMembers = membersForPlanner(group.active, roster).map((member) => ({
-      ...member,
-      reliabilityScore: scores[member.id]?.grade ?? 0,
-    }));
+    const plannerMembers = membersForPlanner(group.active, roster);
+    if (mode === 'new-round') {
+      const unindexed = plannerMembers.filter(
+        (member) => member.reliabilityScore === undefined,
+      );
+      if (unindexed.length > 0) {
+        const history = Object.values(assignmentsByKhatma).flat();
+        for (const member of unindexed) {
+          member.reliabilityScore = khatmaReliabilityGrade(
+            creditedKhatmaPages(member.id, history),
+          );
+        }
+      }
+    }
     const states = group.active.map((khatma) => ({
       id: khatma.id,
       seriesNumber: khatma.seriesNumber,
@@ -327,7 +340,7 @@ export function DistributionPlannerDialog({
         <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
           <AppButton
             hero
-            disabled={!assignmentsReady}
+            disabled={!assignmentsReady || !historyReady}
             onClick={() => openPlanner('new-round')}
           >
             {strings.admin.prepareNextRound}
@@ -532,7 +545,11 @@ export function DistributionPlannerDialog({
                                 }
                               />
                             }
-                            label={`${memberName(roster, member.id)} · ${strings.admin.reliabilityScore}: ${toWesternDigits(member.reliabilityScore ?? 0)} / 10`}
+                            label={
+                              snapshot.mode === 'new-round'
+                                ? `${memberName(roster, member.id)} · ${strings.admin.reliabilityScore}: ${toWesternDigits(member.reliabilityScore ?? 0)} / 10`
+                                : memberName(roster, member.id)
+                            }
                           />
                           {snapshot.mode === 'new-round' ? (
                             <TextField
@@ -837,7 +854,9 @@ export function DistributionPlannerDialog({
             {strings.common.cancel}
           </AppButton>
           <AppButton disabled={confirmDisabled} onClick={() => void confirm()}>
-            {strings.admin.confirmAndStartRound}
+            {commit.isPending
+              ? strings.admin.savingDistribution
+              : strings.admin.confirmAndStartRound}
           </AppButton>
         </DialogActions>
       </Dialog>

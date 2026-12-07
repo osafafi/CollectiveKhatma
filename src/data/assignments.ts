@@ -19,6 +19,7 @@ import {
   pendingChunks,
 } from '@/domain/progress';
 import type { Assignment } from '@/domain/types';
+import { updateDistributionHistory } from './distributionHistory';
 import { db } from './firebase';
 
 /** The all-empty assignment a member starts a khatma with. */
@@ -119,9 +120,12 @@ export function markRoundDone(
         : existingChunk,
     );
     const assignmentUpdates: Record<string, unknown> = { missedStreak: 0, rounds };
+    const doneByRound = { ...data.doneByRound };
     for (const pendingChunk of pending) {
       assignmentUpdates[`doneByRound.${pendingChunk.round}`] = completedAt;
+      doneByRound[pendingChunk.round] = completedAt;
     }
+    await updateDistributionHistory(tx, data, { ...data, rounds, doneByRound });
     tx.update(assignmentRef, assignmentUpdates);
     assignmentSnaps.forEach((warningSnap, index) => {
       if (
@@ -172,6 +176,9 @@ export function clearRoundDone(
       const { completedAt: _completedAt, ...withoutCompletedAt } = existingChunk;
       return { ...withoutCompletedAt, status: 'pending' as const };
     });
+    const doneByRound = { ...data.doneByRound };
+    delete doneByRound[round];
+    await updateDistributionHistory(tx, data, { ...data, rounds, doneByRound });
     tx.update(assignmentRef, {
       rounds,
       [`doneByRound.${round}`]: deleteField(),

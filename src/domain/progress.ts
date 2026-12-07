@@ -75,6 +75,7 @@ function localCalendarDay(timestamp: number | undefined): number | undefined {
 function completedReadingRecords(
   memberId: string,
   assignments: readonly Assignment[],
+  calendarDay = localCalendarDay,
 ): CompletedReadingRecord[] {
   const records: CompletedReadingRecord[] = [];
   for (const assignment of assignments) {
@@ -88,7 +89,7 @@ function completedReadingRecords(
         continue;
       }
       const completedAt = chunk.completedAt ?? assignment.doneByRound?.[chunk.round];
-      const completedDay = localCalendarDay(completedAt);
+      const completedDay = calendarDay(completedAt);
       if (chunk.status !== 'completed' && completedDay === undefined) continue;
       const assignedDate = parseCalendarDate(chunk.date);
       const creditedDay =
@@ -127,6 +128,26 @@ function longestStreak(readingDays: ReadonlySet<number>): number {
     previousDay = day;
   }
   return longest;
+}
+
+/** Exact completed khatma page counts by credited day, including repeated pages. */
+export function creditedKhatmaPages(
+  memberId: string,
+  assignments: readonly Assignment[],
+): Record<string, number> {
+  const days: Record<string, number> = {};
+  const utcDay = (timestamp: number | undefined) =>
+    typeof timestamp === 'number' && Number.isFinite(new Date(timestamp).getTime())
+      ? Math.floor(timestamp / DAY_MS)
+      : undefined;
+  for (const { creditedDay, pages } of completedReadingRecords(
+    memberId,
+    assignments,
+    utcDay,
+  )) {
+    days[creditedDay] = (days[creditedDay] ?? 0) + pages;
+  }
+  return days;
 }
 
 /**
@@ -249,6 +270,22 @@ export interface MemberReliabilityScore {
   averageCompletedPagesPerReadingDay: number;
 }
 
+function reliabilityGrade(streak: number, averagePages: number): number {
+  const weighted =
+    0.7 * Math.min(streak / RELIABILITY_STREAK_TARGET_DAYS, 1) +
+    0.3 * Math.min(averagePages / RELIABILITY_PAGES_PER_DAY_TARGET, 1);
+  return Math.round(weighted * 100) / 10;
+}
+
+export function khatmaReliabilityGrade(
+  dailyPages: Readonly<Record<string, number>>,
+): number {
+  const days = Object.entries(dailyPages);
+  const streak = longestStreak(new Set(days.map(([day]) => Number(day))));
+  const pages = days.reduce((total, [, count]) => total + count, 0);
+  return reliabilityGrade(streak, days.length === 0 ? 0 : pages / days.length);
+}
+
 /**
  * Admin reliability grade from delivered reading history: 70% longest daily
  * streak (full credit at 30 days) and 30% average completed pages per reading
@@ -272,13 +309,10 @@ export function memberReliabilityScores(
         readingDays.size === 0
           ? 0
           : records.reduce((total, record) => total + record.pages, 0) / readingDays.size;
-      const weighted =
-        0.7 * Math.min(streak / RELIABILITY_STREAK_TARGET_DAYS, 1) +
-        0.3 * Math.min(averagePages / RELIABILITY_PAGES_PER_DAY_TARGET, 1);
       return [
         person.id,
         {
-          grade: Math.round(weighted * 100) / 10,
+          grade: reliabilityGrade(streak, averagePages),
           longestDailyStreak: streak,
           averageCompletedPagesPerReadingDay: Math.round(averagePages * 10) / 10,
         },
