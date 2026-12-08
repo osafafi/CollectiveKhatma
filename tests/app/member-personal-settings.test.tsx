@@ -276,12 +276,24 @@ describe('member personal and settings routes', () => {
         }),
       ).getByText(toWesternDigits(6)),
     ).toBeVisible();
+    // Rounds of days 4, 5 and 7 were finished within the grace, so the
+    // undistributed day 6 does not break the streak.
+    const streakTile = within(completion).getByRole('region', {
+      name: strings.personal.roundStreak,
+    });
+    expect(within(streakTile).getByText(toWesternDigits(3))).toBeVisible();
     expect(
-      within(
-        within(completion).getByRole('region', {
-          name: strings.personal.longestDailyStreak,
-        }),
-      ).getByText(toWesternDigits(2)),
+      within(streakTile).getByText(
+        strings.personal.roundStreakSince.replace(
+          '{date}',
+          new Intl.DateTimeFormat('ar-u-nu-latn', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+            timeZone: 'UTC',
+          }).format(Date.parse(`${localDateIso(new Date(thisMonth(4)))}T00:00:00Z`)),
+        ),
+      ),
     ).toBeVisible();
     expect(harness.subscriptions.assignment(firstCompleted.id).counts().active).toBe(1);
     expect(harness.subscriptions.assignment(secondCompleted.id).counts().active).toBe(1);

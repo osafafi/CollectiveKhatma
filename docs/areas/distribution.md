@@ -40,10 +40,12 @@ Hard rules:
   block. It does not skip a page inside the block just because the selected
   reader completed that page in an earlier khatma.
 - New-round previews prioritize ready readers by a khatma-history reliability
-  grade (70% reading streak, 30% pages per credited day), using completed history
-  across all khatmas and crediting each completed round on its assigned date.
-  Legacy history without a valid assignment date uses the UTC day of the saved
-  finish time for distribution grading.
+  grade (70% longest round streak, 30% pages per credited day), using completed
+  history across all khatmas. The streak follows the member round-streak rule
+  (`src/domain/readingStreak.ts`): days without a round never break it; a round
+  finished, still unread, or released more than 3 days after its assigned date
+  does. Lateness uses the UTC day of the saved finish or release time, and legacy
+  history without a valid assignment date is credited on that UTC day.
   Higher grades receive older khatma pools first; lower grades
   receive the following pools as the older ones drain. Equal grades prefer fewer
   front-block gaps, then rotated roster order. Previously read pages have zero
@@ -93,8 +95,8 @@ Hard rules:
   with no archive assignment reads for backfilled readers. Confirmation reads
   independent documents in bounded groups.
 - Until backfilled, a reader without a stored grade still uses their historical
-  assignments. Backfilling changes the read path without changing the grade
-  formula or deleting any source records.
+  assignments with the same formula. Rebuilding stored history changes the read
+  path without deleting any source records.
 - Current-round adjustment recalls and reassigns unread loose pages only among readers whose
   loose-page chunk was fully recalled. Finished readers receive nothing new;
   preserved Surah and Juz pages stay held. The reshuffle stays in the current

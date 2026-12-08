@@ -3,6 +3,12 @@
 import type { Assignment, Khatma, Person, RoundChunk, WirdCompletion } from './types';
 import { isKhatma, parseCalendarDate } from './wird';
 import { isChunkCompleted, isChunkReleased } from './chunkStatus';
+import {
+  localCalendarDay,
+  reliabilityGrade,
+  roundLedger,
+  roundStreak,
+} from './readingStreak';
 
 export { isChunkCompleted, isChunkReleased } from './chunkStatus';
 
@@ -39,8 +45,15 @@ export interface MemberReadingInsights {
   completedKhatmas: number;
   /** Pages completed in the reference time's local calendar month. */
   pagesReadThisMonth: number;
-  /** Longest run of consecutive assignment or Wird days that were completed. */
-  longestDailyStreak: number;
+  /**
+   * Khatma rounds finished in a row without holding pages past the grace
+   * period (see `readingStreak.ts`). Days without a round never break it.
+   */
+  roundStreak: number;
+  /** Assigned date (YYYY-MM-DD) of the round that began the current streak. */
+  roundStreakStartedOn?: string;
+  /** Assigned date of the round that most recently broke a streak. */
+  roundStreakBrokenOn?: string;
   /** Accepted daily Wird completions, including custom du'a days. */
   completedWirdDays: number;
 }
@@ -53,7 +66,10 @@ export interface MemberReadingInsightsInput {
   assignments: readonly Assignment[];
   /** Daily Wird history for this member, including archived/reassigned Wirds. */
   wirdCompletions?: readonly WirdCompletion[];
-  /** Epoch ms used to select "this month"; defaults to the user's current time. */
+  /**
+   * Epoch ms used to select "this month" and to judge unread rounds against the
+   * streak grace; defaults to the user's current time.
+   */
   referenceTime?: number;
 }
 
@@ -65,17 +81,9 @@ interface CompletedReadingRecord {
   pages: number;
 }
 
-function localCalendarDay(timestamp: number | undefined): number | undefined {
-  if (typeof timestamp !== 'number' || !Number.isFinite(timestamp)) return undefined;
-  const date = new Date(timestamp);
-  const time = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
-  return Number.isFinite(time) ? time / DAY_MS : undefined;
-}
-
 function completedReadingRecords(
   memberId: string,
   assignments: readonly Assignment[],
-  calendarDay = localCalendarDay,
 ): CompletedReadingRecord[] {
   const records: CompletedReadingRecord[] = [];
   for (const assignment of assignments) {
@@ -89,7 +97,7 @@ function completedReadingRecords(
         continue;
       }
       const completedAt = chunk.completedAt ?? assignment.doneByRound?.[chunk.round];
-      const completedDay = calendarDay(completedAt);
+      const completedDay = localCalendarDay(completedAt);
       if (chunk.status !== 'completed' && completedDay === undefined) continue;
       const assignedDate = parseCalendarDate(chunk.date);
       const creditedDay =
@@ -116,38 +124,6 @@ function wirdReadingRecords(
       ? []
       : [{ creditedDay: day, completedDay: day, pages: completion.pages.length }];
   });
-}
-
-function longestStreak(readingDays: ReadonlySet<number>): number {
-  let longest = 0;
-  let current = 0;
-  let previousDay: number | undefined;
-  for (const day of [...readingDays].sort((a, b) => a - b)) {
-    current = previousDay !== undefined && day === previousDay + 1 ? current + 1 : 1;
-    longest = Math.max(longest, current);
-    previousDay = day;
-  }
-  return longest;
-}
-
-/** Exact completed khatma page counts by credited day, including repeated pages. */
-export function creditedKhatmaPages(
-  memberId: string,
-  assignments: readonly Assignment[],
-): Record<string, number> {
-  const days: Record<string, number> = {};
-  const utcDay = (timestamp: number | undefined) =>
-    typeof timestamp === 'number' && Number.isFinite(new Date(timestamp).getTime())
-      ? Math.floor(timestamp / DAY_MS)
-      : undefined;
-  for (const { creditedDay, pages } of completedReadingRecords(
-    memberId,
-    assignments,
-    utcDay,
-  )) {
-    days[creditedDay] = (days[creditedDay] ?? 0) + pages;
-  }
-  return days;
 }
 
 /**
@@ -177,7 +153,6 @@ export function memberReadingInsights({
   const referenceMonth = referenceDate.getMonth();
   const monthStart = Date.UTC(referenceYear, referenceMonth, 1) / DAY_MS;
   const nextMonthStart = Date.UTC(referenceYear, referenceMonth + 1, 1) / DAY_MS;
-  const readingDays = new Set<number>();
   let pagesReadThisMonth = 0;
   let historyPages = 0;
 
@@ -195,9 +170,10 @@ export function memberReadingInsights({
       pagesReadThisMonth += record.pages;
     }
     historyPages += record.pages;
-    readingDays.add(record.creditedDay);
   }
-  const longestDailyStreak = longestStreak(readingDays);
+  const streak = roundStreak(
+    roundLedger(memberId, assignments, { today: localCalendarDay(referenceTime) }),
+  );
   const lifetimePagesRead = Math.max(historyPages, completedPageCount);
   const nextKhatmaPages = lifetimePagesRead % QURAN_TOTAL_PAGES;
 
@@ -214,7 +190,9 @@ export function memberReadingInsights({
         khatma.memberIds.includes(memberId),
     ).length,
     pagesReadThisMonth,
-    longestDailyStreak,
+    roundStreak: streak.current,
+    ...(streak.startedOn ? { roundStreakStartedOn: streak.startedOn } : {}),
+    ...(streak.brokenOn ? { roundStreakBrokenOn: streak.brokenOn } : {}),
     completedWirdDays: wirdCompletions.filter(
       (completion) => completion.memberId === memberId,
     ).length,
@@ -260,37 +238,18 @@ export function khatmaShieldProgress(lifetimePagesRead: number): KhatmaShieldPro
   };
 }
 
-export const RELIABILITY_STREAK_TARGET_DAYS = 30;
-export const RELIABILITY_PAGES_PER_DAY_TARGET = 10;
-
 export interface MemberReliabilityScore {
   /** Weighted 0–10 grade, rounded to one decimal. */
   grade: number;
-  longestDailyStreak: number;
+  longestRoundStreak: number;
   averageCompletedPagesPerReadingDay: number;
 }
 
-function reliabilityGrade(streak: number, averagePages: number): number {
-  const weighted =
-    0.7 * Math.min(streak / RELIABILITY_STREAK_TARGET_DAYS, 1) +
-    0.3 * Math.min(averagePages / RELIABILITY_PAGES_PER_DAY_TARGET, 1);
-  return Math.round(weighted * 100) / 10;
-}
-
-export function khatmaReliabilityGrade(
-  dailyPages: Readonly<Record<string, number>>,
-): number {
-  const days = Object.entries(dailyPages);
-  const streak = longestStreak(new Set(days.map(([day]) => Number(day))));
-  const pages = days.reduce((total, [, count]) => total + count, 0);
-  return reliabilityGrade(streak, days.length === 0 ? 0 : pages / days.length);
-}
-
 /**
- * Admin reliability grade from delivered reading history: 70% longest daily
- * streak (full credit at 30 days) and 30% average completed pages per reading
- * day (full credit at 10 pages/day). Callers can supply daily Wird history in
- * addition to assignments. Pending and released pages never earn credit.
+ * Admin reliability grade from delivered reading history (see
+ * `reliabilityGrade`): the longest round streak from khatma assignments, and
+ * average completed pages per reading day, which also counts supplied daily
+ * Wird history. Pending and released pages never earn credit.
  */
 export function memberReliabilityScores(
   roster: readonly Pick<Person, 'id'>[],
@@ -304,7 +263,7 @@ export function memberReliabilityScores(
         ...wirdReadingRecords(person.id, wirdCompletions),
       ];
       const readingDays = new Set(records.map((record) => record.creditedDay));
-      const streak = longestStreak(readingDays);
+      const streak = roundStreak(roundLedger(person.id, assignments)).longest;
       const averagePages =
         readingDays.size === 0
           ? 0
@@ -313,7 +272,7 @@ export function memberReliabilityScores(
         person.id,
         {
           grade: reliabilityGrade(streak, averagePages),
-          longestDailyStreak: streak,
+          longestRoundStreak: streak,
           averageCompletedPagesPerReadingDay: Math.round(averagePages * 10) / 10,
         },
       ];

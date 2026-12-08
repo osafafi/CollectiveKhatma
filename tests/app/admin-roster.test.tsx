@@ -205,7 +205,7 @@ describe('admin Roster', () => {
     expect(harness.subscriptions.assignment(khatma.id).counts().active).toBe(1);
   });
 
-  it('credits archived and live Wird days to the reader who completed them', () => {
+  it('credits archived and live Wird pages to the reader’s average, not their round streak', () => {
     const wird: Khatma = {
       id: 'wird',
       kind: 'wird',
@@ -251,14 +251,22 @@ describe('admin Roster', () => {
       within(screen.getByText(name).closest('li')!).getByLabelText(
         `${strings.admin.reliabilityScore}: ${grade} / 10`,
       );
-    expect(score(amina.name, 3.2)).toBeVisible();
+    // Wird days count toward pages per reading day (10 → the full 30%), never
+    // toward the round streak, so the streak's 70% stays at zero.
+    expect(score(amina.name, 3)).toBeVisible();
     expect(score(maryam.name, 0)).toBeVisible();
     act(() =>
-      subscriptions
-        .wirdCompletion(wird.id)
-        .emit([{ ...completion, id: 'day-2', date: '2026-08-02' }]),
+      subscriptions.wirdCompletion(wird.id).emit([
+        {
+          ...completion,
+          id: 'day-2',
+          date: '2026-08-02',
+          pages: [1, 2, 3, 4],
+        },
+      ]),
     );
-    expect(score(amina.name, 3.5)).toBeVisible();
+    // (10 + 4) / 2 = 7 pages per reading day → 0.3 × 0.7 × 10.
+    expect(score(amina.name, 2.1)).toBeVisible();
   });
 
   it('filters by name substring as-you-type and keeps the search caret focused (P4)', async () => {

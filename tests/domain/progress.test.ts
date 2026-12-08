@@ -258,7 +258,7 @@ describe('memberReadingInsights', () => {
     memberIds: string[],
   ): Pick<Khatma, 'status' | 'memberIds'> => ({ status, memberIds });
 
-  it('derives rank, completed khatmas, monthly pages, and the longest daily streak', () => {
+  it('derives rank, completed khatmas, monthly pages, and the round streak', () => {
     const history: Assignment[] = [
       {
         memberId: 'selected',
@@ -306,12 +306,14 @@ describe('memberReadingInsights', () => {
       topReaderPercent: 50,
       completedKhatmas: 2,
       pagesReadThisMonth: 8,
-      longestDailyStreak: 3,
+      // 2026-07-03 had no round, so it does not break the streak.
+      roundStreak: 5,
+      roundStreakStartedOn: '2026-06-30',
       completedWirdDays: 0,
     });
   });
 
-  it('ignores other members, released rounds, empty rounds, and invalid done marks', () => {
+  it('ignores other members, untimed released rounds, empty rounds, and invalid done marks', () => {
     const released = chunk(1, '2026-07-20', [1, 2], true);
     const empty = chunk(2, '2026-07-20', []);
     const invalid = chunk(3, '2026-07-20', [3]);
@@ -345,7 +347,7 @@ describe('memberReadingInsights', () => {
       lifetimePagesRead: 0,
       topReaderPercent: 100,
       pagesReadThisMonth: 0,
-      longestDailyStreak: 0,
+      roundStreak: 0,
     });
   });
 
@@ -378,7 +380,7 @@ describe('memberReadingInsights', () => {
     });
   });
 
-  it('credits Wirds on their saved calendar days even if the viewing timezone differs', () => {
+  it('credits Wird pages on their saved calendar days but keeps them out of the round streak', () => {
     const result = memberReadingInsights({
       memberId: 'selected',
       roster: [member('selected', [])],
@@ -416,7 +418,7 @@ describe('memberReadingInsights', () => {
     expect(result).toMatchObject({
       lifetimePagesRead: 6,
       pagesReadThisMonth: 3,
-      longestDailyStreak: 3,
+      roundStreak: 0,
       completedWirdDays: 3,
     });
   });
@@ -491,7 +493,7 @@ describe('memberReliabilityScores', () => {
   const atLocalNoon = (year: number, month: number, day: number): number =>
     new Date(year, month - 1, day, 12).getTime();
 
-  it('weights completed-day streak at 70% and delivered pages/day at 30%', () => {
+  it('weights the longest round streak at 70% and delivered pages/day at 30%', () => {
     const rounds = Array.from({ length: 3 }, (_, index) => ({
       ...chunk(index + 1, `2026-08-0${index + 1}`, [index * 5 + 1, index * 5 + 2]),
       completedAt: atLocalNoon(2026, 8, index === 0 ? 1 : 3),
@@ -528,13 +530,13 @@ describe('memberReliabilityScores', () => {
       memberReliabilityScores([{ id: 'reader' }, { id: 'new' }], assignments),
     ).toEqual({
       reader: {
-        grade: 1.7,
-        longestDailyStreak: 3,
+        grade: 1.9,
+        longestRoundStreak: 4,
         averageCompletedPagesPerReadingDay: 3.3,
       },
       new: {
         grade: 0,
-        longestDailyStreak: 0,
+        longestRoundStreak: 0,
         averageCompletedPagesPerReadingDay: 0,
       },
     });

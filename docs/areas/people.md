@@ -35,10 +35,12 @@ Hard rules:
 - Admin roster rows show a derived 0–10 reliability grade that includes Wirds.
   The grade uses completed khatma assignments and active and
   archived Wird completions, including those from before reassignment. It gets
-  70% from the longest consecutive streak (full credit at 30 days) and 30% from
-  average completed pages per credited day (full credit at 10 pages/day). A
-  credited day uses the completed assignment's assigned date or the Wird's
-  saved local day. The result is capped and rounded to one decimal. Grades below
+  70% from the longest round streak (full credit at 30 rounds; same rule as the
+  member's streak tile, see `docs/areas/member-app.md`, khatma rounds only) and
+  30% from average completed pages per credited day (full credit at 10
+  pages/day). A credited day uses the completed assignment's assigned date or
+  the Wird's saved local day. The result is capped and rounded to one decimal.
+  The row tooltip shows the longest streak in rounds. Grades below
   5 use a red badge, 5 through 8 use orange, and 8 through 10 use a gold
   badge with a star.
 - Each admin roster member stays in one bounded row split into two responsive

@@ -14,7 +14,7 @@ import {
 import { DEFAULT_PAGES_PER_DAY, type Person } from '@/domain/types';
 import { isNameUnique, normalizeName } from '@/domain/validation';
 import { db } from './firebase';
-import { distributionHistoryDoc } from './distributionHistory';
+import { distributionHistoryDoc, newDistributionHistory } from './distributionHistory';
 import { khatmasCol, removeMemberFromKhatma } from './khatmas';
 
 export const rosterCol = collection(db, 'roster');
@@ -92,7 +92,7 @@ export async function addPerson(
     holdPages: false,
     createdAt: Date.now(),
   });
-  batch.set(distributionHistoryDoc(ref.id), { revision: 0, dailyPages: '{}' });
+  batch.set(distributionHistoryDoc(ref.id), newDistributionHistory());
   await batch.commit();
   return ref.id;
 }

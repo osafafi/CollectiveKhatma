@@ -125,7 +125,9 @@ export function markRoundDone(
       assignmentUpdates[`doneByRound.${pendingChunk.round}`] = completedAt;
       doneByRound[pendingChunk.round] = completedAt;
     }
-    await updateDistributionHistory(tx, data, { ...data, rounds, doneByRound });
+    await updateDistributionHistory(tx, memberId, [
+      { khatmaId, assignment: { ...data, rounds, doneByRound } },
+    ]);
     tx.update(assignmentRef, assignmentUpdates);
     assignmentSnaps.forEach((warningSnap, index) => {
       if (
@@ -178,7 +180,9 @@ export function clearRoundDone(
     });
     const doneByRound = { ...data.doneByRound };
     delete doneByRound[round];
-    await updateDistributionHistory(tx, data, { ...data, rounds, doneByRound });
+    await updateDistributionHistory(tx, memberId, [
+      { khatmaId, assignment: { ...data, rounds, doneByRound } },
+    ]);
     tx.update(assignmentRef, {
       rounds,
       [`doneByRound.${round}`]: deleteField(),
