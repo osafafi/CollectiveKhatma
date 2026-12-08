@@ -4,11 +4,12 @@ import { SurfaceCard, formatPercent } from '@/components/primitives';
 import { strings } from '@/content/strings.ar';
 import { toWesternDigits } from '@/content/quran/symbols';
 import { khatmaShieldProgress, type MemberReadingInsights } from '@/domain/progress';
+import { ROUND_STREAK_GRACE_DAYS } from '@/domain/readingStreak';
 import { KhatmaCountBadge, KhatmaShieldTrack } from './KhatmaShields';
 
 /**
  * The personal Quran summary card: full-khatma counter, ring toward the next
- * khatma, achievement shields, and the three reading-history tiles.
+ * khatma, achievement shields, and the reading-history tiles.
  */
 export function PersonalReadingInsights({
   insights,
@@ -17,6 +18,18 @@ export function PersonalReadingInsights({
 }) {
   const rankText = `${strings.personal.topReadersLead} ${formatPercent(insights.topReaderPercent)} ${strings.personal.topReadersTail}`;
   const shields = khatmaShieldProgress(insights.lifetimePagesRead);
+  const streakCaption =
+    insights.roundStreak > 0 && insights.roundStreakStartedOn
+      ? strings.personal.roundStreakSince.replace(
+          '{date}',
+          formatRoundDate(insights.roundStreakStartedOn),
+        )
+      : insights.roundStreakBrokenOn
+        ? strings.personal.roundStreakBrokenOn.replace(
+            '{date}',
+            formatRoundDate(insights.roundStreakBrokenOn),
+          )
+        : undefined;
 
   return (
     <SurfaceCard
@@ -93,8 +106,9 @@ export function PersonalReadingInsights({
           tone="gold"
         />
         <ReadingStat
-          value={insights.longestDailyStreak}
-          label={strings.personal.longestDailyStreak}
+          value={insights.roundStreak}
+          label={strings.personal.roundStreak}
+          caption={streakCaption}
         />
         <ReadingStat
           value={insights.completedWirdDays}
@@ -102,17 +116,43 @@ export function PersonalReadingInsights({
           tone="gold"
         />
       </Box>
+      <Typography
+        component="p"
+        variant="caption"
+        color="text.secondary"
+        sx={{ textAlign: 'center' }}
+      >
+        {strings.personal.roundStreakRule.replace(
+          '{days}',
+          toWesternDigits(ROUND_STREAK_GRACE_DAYS),
+        )}
+      </Typography>
     </SurfaceCard>
   );
+}
+
+/** A round's assigned calendar date, e.g. "26 سبتمبر 2026", with Western digits. */
+function formatRoundDate(isoDate: string): string {
+  const time = Date.parse(`${isoDate}T00:00:00Z`);
+  if (!Number.isFinite(time)) return isoDate;
+  return new Intl.DateTimeFormat('ar-u-nu-latn', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(time);
 }
 
 function ReadingStat({
   value,
   label,
+  caption,
   tone = 'primary',
 }: {
   value: number;
   label: string;
+  /** Small supporting line under the label. */
+  caption?: string;
   tone?: 'primary' | 'gold';
 }) {
   return (
@@ -149,6 +189,16 @@ function ReadingStat({
       <Typography component="p" variant="body2" color="text.secondary">
         {label}
       </Typography>
+      {caption ? (
+        <Typography
+          component="p"
+          variant="caption"
+          color="text.secondary"
+          sx={{ mt: -0.75, opacity: 0.85 }}
+        >
+          {caption}
+        </Typography>
+      ) : null}
     </Paper>
   );
 }

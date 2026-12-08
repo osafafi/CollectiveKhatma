@@ -10,7 +10,7 @@ import {
   type DistributionKhatmaState,
   type DistributionMember,
 } from '@/domain/distribution';
-import { creditedKhatmaPages, khatmaReliabilityGrade } from '@/domain/progress';
+import { memberDistributionGrade } from '@/domain/readingStreak';
 import { pickRolloverDuaReciter } from '@/domain/rotation';
 import { isKhatma } from '@/domain/wird';
 import type { PageUnitMaps } from '@/domain/assignment';
@@ -447,9 +447,7 @@ export function commitDistributionRun(
         ...snaps.flatMap((snap) => (snap.exists() ? [snap.data() as Assignment] : [])),
       ];
       for (const member of unindexedMembers) {
-        member.reliabilityScore = khatmaReliabilityGrade(
-          creditedKhatmaPages(member.id, historyAssignments),
-        );
+        member.reliabilityScore = memberDistributionGrade(member.id, historyAssignments);
       }
     }
 

@@ -42,28 +42,35 @@ including during offline queue replay. Both `completedAt` and `doneByRound` use
 that timestamp. Only pending chunks through the tapped round are marked done.
 
 `roster/{memberId}.distributionGrade` is the maintained khatma-only grade used
-for new distribution rounds. `distributionHistory/{memberId}` stores the
-per-day page counts and a revision used to keep the grade in sync when a finish
-is marked, undone, or removed with an assignment. The source assignment, day
-counts, and grade change together. A reader without the new fields keeps using
-historical assignments until backfill. Current-round adjustment uses neither the
-grade nor archive assignments. A rollover still validates reciter rotation against
-khatma metadata. Member khatma targets exist only in the draft.
+for new distribution rounds. `distributionHistory/{memberId}` holds a revision
+and, in its `dailyPages` string (name kept for the rules), format-2 JSON:
+`{"v":2,"<khatmaId>|k|<day>":rounds kept,"<khatmaId>|b|<day>":1,"<khatmaId>|p|<day>":pages}`
+per assigned UTC day (`src/domain/readingStreak.ts`). Finishing or undoing a
+round, an admin release, a member self-pause, removing a member, and deleting a
+khatma replace that khatma's entries from its whole assignment in the same
+transaction, then recompute the grade, so a release missed by another path (for
+example a planner release) is picked up on that khatma's next write. Every value
+is numeric so format-1 clients never write an invalid grade. A format-1 document
+(`{"<day>":pages}`) only gets its revision bumped, keeping its stored grade,
+until rebuilt. Corrupt history never blocks a finish. A reader without the
+fields keeps using historical assignments. Current-round adjustment uses neither
+the grade nor archive assignments. A rollover still validates reciter rotation
+against khatma metadata. Member khatma targets exist only in the draft.
 
-To enable the bounded read path for existing readers, deploy the updated rules
-and app, deploy `firestore.indexes.json` with `firebase deploy --only firestore:indexes`,
-and allow members to load the new app and sync pending finishes. Then run the
-backfill with Firestore Admin credentials. Dry-run is the default:
+After deploying the app, rebuild every reader's history and grade with
+Firestore Admin credentials (deploy `firestore.indexes.json` first if the
+collection-group `memberId` index is missing). Dry-run is the default and prints
+each reader's grade before and after:
 
 ```powershell
 npx tsx scripts/backfill-distribution-history.ts --project=PROJECT_ID
-npx tsx scripts/backfill-distribution-history.ts --project=PROJECT_ID --apply --confirm=BACKFILL_DISTRIBUTION_HISTORY
+npx tsx scripts/backfill-distribution-history.ts --project=PROJECT_ID --apply --confirm=REBUILD_DISTRIBUTION_HISTORY
 ```
 
-Backfill initializes each missing reader in a Firestore transaction, leaves
-source assignments intact, and can resume after a partial run. Once a reader has
-an initialized grade, rules reject assignment completion or deletion writes
-that omit the matching history update, including from an older client.
+The rebuild runs one Firestore transaction per reader, leaves source assignments
+intact, and is safe to re-run or resume. Once a reader has a history document,
+rules reject assignment completion or deletion writes that omit the matching
+history revision bump, including from an older client.
 
 Khatma create and update rules require full scope and 604 total pages. The data
 adapter requires an ordinary new khatma to start with the exact 1–604 pool; an

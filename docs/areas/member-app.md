@@ -159,7 +159,7 @@ Hard rules:
   combined into one pending card and one assigned-reader page set. Finishing
   that accumulated set switches the preference off automatically.
 - The personal page's Quran summary (`PersonalReadingInsights`) mirrors the
-  reference donut layout and keeps its three gradient statistic tiles inside
+  reference donut layout and keeps its four gradient statistic tiles inside
   the same completion card. It derives every value from existing snapshots, with
   no persisted counters. Lifetime pages read count every credited page, repeats
   included, and never fall below the roster's unique `completedPages` (which
@@ -169,16 +169,24 @@ Hard rules:
   down, so 603 pages never reads 100%). The top-reader percentage still ranks
   the roster by unique pages. The tiles show completed group khatmas still
   listing the member, pages completed in the current local calendar month, and
-  the longest run of consecutive credited reading dates. For the streak, a
-  completed khatma round credits its assigned date, with the finish date as a
-  fallback for older records missing a valid assigned date. Pending, released,
-  and empty rounds do not count, and completions on one credited date count as
-  one streak day. Monthly khatma pages use the finish timestamp.
+  the current round streak (`جولات متتالية أنجزتها`, rule `roundLedger` /
+  `roundStreak` in `src/domain/readingStreak.ts`). The streak counts khatma
+  rounds finished in a row and follows rounds, not the calendar: a day without
+  a round, a round stamped after midnight, or two rounds on one date never break
+  it. It breaks when a round is finished more than 3 days after its assigned
+  date, stays unread more than 3 days (judged against the viewer's local today),
+  or has its unread pages released, unless that assignment got a replacement
+  round later on the same date. Empty rounds are neutral, and a held round
+  within the grace or a pause adds nothing and breaks nothing. A break outweighs
+  other rounds of its date. The tile's caption names the assigned date the
+  current streak began (`بدأ في`) or, at zero, the round that broke it
+  (`انقطع عند جولة`), and a line under the tiles states the 3-day rule.
+  Monthly khatma pages use the finish timestamp.
 - Quran Wird pages count on every daily completion, including rereads, toward
   lifetime/monthly pages, full-khatma equivalents, shields, and accomplishments.
-  Custom-du'a completions add zero pages but do count as a reading day for the
-  streak. Wirds use their saved local calendar day for both streak and monthly
-  statistics. The fourth statistic tile shows total completed Wird days.
+  Custom-du'a completions add zero pages. Wirds use their saved local calendar
+  day for monthly statistics and do not affect the round streak. The fourth
+  statistic tile shows total completed Wird days.
 - Achievement shields (`KhatmaShields.tsx`, rule `khatmaShieldProgress`): bronze
   at 1 full khatma, silver at 5, gold at 10. The track between shields fills
   with partial khatmas; the line below names the next shield and the whole

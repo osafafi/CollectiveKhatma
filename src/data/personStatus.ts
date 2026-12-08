@@ -4,6 +4,7 @@ import { isChunkCompleted, isChunkReleased } from '@/domain/chunkStatus';
 import type { Assignment, Khatma } from '@/domain/types';
 import { isKhatma } from '@/domain/wird';
 import { assignmentDoc } from './assignments';
+import { updateDistributionHistory } from './distributionHistory';
 import { db } from './firebase';
 import { khatmasCol } from './khatmas';
 import { rosterCol } from './roster';
@@ -30,15 +31,13 @@ export async function disableSelfAndReleasePages(memberId: string): Promise<void
       }),
     );
 
-    tx.update(doc(rosterCol, memberId), { enabled: false });
-
-    for (const target of targets) {
-      if (!target.khatmaSnap.exists() || !target.assignmentSnap.exists()) continue;
+    const releases = targets.flatMap((target) => {
+      if (!target.khatmaSnap.exists() || !target.assignmentSnap.exists()) return [];
       const khatma = target.khatmaSnap.data() as Omit<Khatma, 'id'>;
-      if (!isKhatma(khatma) || khatma.status !== 'active') continue;
+      if (!isKhatma(khatma) || khatma.status !== 'active') return [];
       const assignment = target.assignmentSnap.data() as Assignment;
       const release = releaseChunk(assignment, khatma.remainingPages);
-      if (!release) continue;
+      if (!release) return [];
       const releasedAt = Date.now();
       const rounds = assignment.rounds.map((chunk) =>
         release.rounds.includes(chunk.round) &&
@@ -53,12 +52,29 @@ export async function disableSelfAndReleasePages(memberId: string): Promise<void
             }
           : chunk,
       );
-      tx.update(target.khatmaRef, { remainingPages: release.remainingPages });
-      tx.set(target.assignmentRef, {
-        ...assignment,
-        rounds,
-        missedStreak: release.missedStreak,
-      });
+      return [
+        {
+          target,
+          remainingPages: release.remainingPages,
+          assignment: { ...assignment, rounds, missedStreak: release.missedStreak },
+        },
+      ];
+    });
+    if (releases.length > 0) {
+      await updateDistributionHistory(
+        tx,
+        memberId,
+        releases.map(({ target, assignment }) => ({
+          khatmaId: target.khatmaRef.id,
+          assignment,
+        })),
+      );
+    }
+
+    tx.update(doc(rosterCol, memberId), { enabled: false });
+    for (const { target, remainingPages, assignment } of releases) {
+      tx.update(target.khatmaRef, { remainingPages });
+      tx.set(target.assignmentRef, assignment);
     }
   });
 }

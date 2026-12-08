@@ -1,19 +1,28 @@
 import { deleteApp, initializeApp } from 'firebase-admin/app';
 import { getFirestore, type Firestore, type Transaction } from 'firebase-admin/firestore';
-import { creditedKhatmaPages, khatmaReliabilityGrade } from '../src/domain/progress';
+import {
+  distributionHistoryGrade,
+  replaceKhatmaHistory,
+  serializeDistributionHistory,
+  type DistributionHistoryEntries,
+} from '../src/domain/readingStreak';
 import type { Assignment } from '../src/domain/types';
 
-/** Read one reader's history at a consistent snapshot before initializing their grade. */
-async function initializeReader(
+/**
+ * Rebuild one reader's planner history in format 2 from their whole assignment
+ * history, at a consistent snapshot, and set the matching grade. Safe to re-run:
+ * every run derives the same entries and only bumps the revision.
+ */
+async function rebuildReader(
   db: Firestore,
   tx: Transaction,
   memberId: string,
   apply: boolean,
-) {
+): Promise<{ before?: number; after: number } | undefined> {
   const roster = db.collection('roster').doc(memberId);
   const history = db.collection('distributionHistory').doc(memberId);
   const [person, existing] = await tx.getAll(roster, history);
-  if (!person!.exists || existing!.exists) return false;
+  if (!person!.exists) return undefined;
 
   const assignments = await tx.get(
     db.collectionGroup('assignments').where('memberId', '==', memberId),
@@ -35,17 +44,25 @@ async function initializeReader(
       )
       .map((snap) => snap.ref.path),
   );
-  const days = creditedKhatmaPages(
-    memberId,
-    assignments.docs.flatMap((entry) =>
-      khatmaPaths.has(entry.ref.parent.parent!.path) ? [entry.data() as Assignment] : [],
-    ),
-  );
-  if (apply) {
-    tx.create(history, { revision: 0, dailyPages: JSON.stringify(days) });
-    tx.update(roster, { distributionGrade: khatmaReliabilityGrade(days) });
+  let entries: DistributionHistoryEntries = {};
+  for (const entry of assignments.docs) {
+    const khatma = entry.ref.parent.parent!;
+    if (!khatmaPaths.has(khatma.path)) continue;
+    entries = replaceKhatmaHistory(
+      entries,
+      khatma.id,
+      memberId,
+      entry.data() as Assignment,
+    );
   }
-  return true;
+  const grade = distributionHistoryGrade(entries);
+  if (apply) {
+    const revision = existing!.exists ? Number(existing!.get('revision') ?? -1) + 1 : 0;
+    tx.set(history, { revision, dailyPages: serializeDistributionHistory(entries) });
+    tx.update(roster, { distributionGrade: grade });
+  }
+  const before = person!.get('distributionGrade') as number | undefined;
+  return { ...(before !== undefined ? { before } : {}), after: grade };
 }
 
 const projectId = process.argv
@@ -54,8 +71,8 @@ const projectId = process.argv
 const apply = process.argv.includes('--apply');
 if (!projectId)
   throw new Error('Specify the Firestore project with --project=PROJECT_ID');
-if (apply && !process.argv.includes('--confirm=BACKFILL_DISTRIBUTION_HISTORY')) {
-  throw new Error('Apply requires --confirm=BACKFILL_DISTRIBUTION_HISTORY');
+if (apply && !process.argv.includes('--confirm=REBUILD_DISTRIBUTION_HISTORY')) {
+  throw new Error('Apply requires --confirm=REBUILD_DISTRIBUTION_HISTORY');
 }
 
 const app = initializeApp({ projectId });
@@ -64,13 +81,15 @@ try {
   const roster = await db.collection('roster').listDocuments();
   let count = 0;
   for (const person of roster) {
-    const needed = await db.runTransaction((tx) =>
-      initializeReader(db, tx, person.id, apply),
+    const result = await db.runTransaction((tx) =>
+      rebuildReader(db, tx, person.id, apply),
     );
-    if (needed) count++;
+    if (!result) continue;
+    count++;
+    console.log(`${person.id}: ${result.before ?? '—'} -> ${result.after}`);
   }
   console.log(
-    `${apply ? 'Initialized' : 'Would initialize'} ${count} of ${roster.length} distribution grades in ${projectId}.`,
+    `${apply ? 'Rebuilt' : 'Would rebuild'} ${count} of ${roster.length} distribution histories in ${projectId}.`,
   );
 } finally {
   await deleteApp(app);

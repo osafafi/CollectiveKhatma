@@ -26,6 +26,7 @@ import {
   createKhatma,
   deleteKhatma,
   FullQuranKhatmaRequiredError,
+  releaseMemberChunk,
   removeMemberFromKhatma,
 } from '@/data/khatmas';
 import { disableSelfAndReleasePages } from '@/data/personStatus';
@@ -644,14 +645,39 @@ emulatorDescribe('Firestore emulator cross-client validation', () => {
         ],
       });
       const tappedAt = Date.UTC(2026, 11, 6);
+      const assignedDay = Date.UTC(2026, 11, 5) / 86_400_000;
+      expect((await gradeHistory.get()).data()).toEqual({
+        revision: 0,
+        dailyPages: '{"v":2}',
+      });
       await expect(
         runTransaction(db, async (tx) => {
           tx.update(assignmentDoc(khatmaId, memberId), { 'doneByRound.1': tappedAt });
         }),
       ).rejects.toMatchObject({ code: 'permission-denied' });
+
+      // A format-1 history only gets the revision the rules require until rebuilt.
+      await gradeHistory.set({ revision: 0, dailyPages: '{"20427":2}' });
+      await person.update({ distributionGrade: 3.3 });
+      await markRoundDone(khatmaId, memberId, 1, [khatmaId], tappedAt);
+      expect((await gradeHistory.get()).data()).toEqual({
+        revision: 1,
+        dailyPages: '{"20427":2}',
+      });
+      expect((await person.get()).get('distributionGrade')).toBe(3.3);
+      await clearRoundDone(khatmaId, memberId, 1);
+      await gradeHistory.set({ revision: 0, dailyPages: '{"v":2}' });
+
       await markRoundDone(khatmaId, memberId, 1, [khatmaId], tappedAt);
       const recorded = (await gradeHistory.get()).data();
-      expect(recorded).toMatchObject({ revision: 1 });
+      expect(recorded).toEqual({
+        revision: 1,
+        dailyPages: JSON.stringify({
+          v: 2,
+          [`${khatmaId}|k|${assignedDay}`]: 1,
+          [`${khatmaId}|p|${assignedDay}`]: 2,
+        }),
+      });
       expect((await person.get()).get('distributionGrade')).toBe(0.8);
       await markRoundDone(khatmaId, memberId, 1, [khatmaId], tappedAt);
       await assignRemainingPages(khatmaId, memberId, '2026-12-06');
@@ -659,14 +685,24 @@ emulatorDescribe('Firestore emulator cross-client validation', () => {
       await clearRoundDone(khatmaId, memberId, 1);
       expect((await gradeHistory.get()).data()).toEqual({
         revision: 2,
-        dailyPages: '{}',
+        dailyPages: '{"v":2}',
       });
       expect((await person.get()).get('distributionGrade')).toBe(0);
-      await markRoundDone(khatmaId, memberId, 1, [khatmaId], tappedAt);
+      // Pages taken back unread break the streak as soon as they are released:
+      // the cleared round 1 and the drained round 2 dated 2026-12-06.
+      await releaseMemberChunk(khatmaId, memberId);
+      expect((await gradeHistory.get()).data()).toEqual({
+        revision: 3,
+        dailyPages: JSON.stringify({
+          v: 2,
+          [`${khatmaId}|b|${assignedDay}`]: 1,
+          [`${khatmaId}|b|${assignedDay + 1}`]: 1,
+        }),
+      });
       await removeMemberFromKhatma(khatmaId, memberId);
       expect((await gradeHistory.get()).data()).toEqual({
         revision: 4,
-        dailyPages: '{}',
+        dailyPages: '{"v":2}',
       });
       expect((await person.get()).get('distributionGrade')).toBe(0);
       expect((await assignment.get()).exists).toBe(false);

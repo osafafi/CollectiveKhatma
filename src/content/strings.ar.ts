@@ -168,7 +168,12 @@ export const strings = {
     // Group khatmas the member took part in, distinct from the personal counter.
     completedKhatmas: 'ختمات شاركت فيها',
     pagesThisMonth: 'صفحات هذا الشهر',
-    longestDailyStreak: 'أطول تتابع (يوم)',
+    // Current round streak tile: label, the date it began, or the round that broke it.
+    roundStreak: 'جولات متتالية أنجزتها',
+    roundStreakSince: 'بدأ في {date}',
+    roundStreakBrokenOn: 'انقطع عند جولة {date}',
+    roundStreakRule:
+      'يستمر تتابع الجولات ما دمت تُتمّ صفحات كل جولة خلال {days} أيام من توزيعها. الأيام التي لا توزَّع فيها جولة لا تقطعه.',
     completedWirdDays: 'أيام الورد المكتملة',
   },
   // In-app mushaf reader — both the free-browse tab and the assigned-pages flow.
@@ -384,7 +389,7 @@ export const strings = {
     pagesPerDayLabel: 'صفحة/جولة',
     reliabilityScore: 'درجة الموثوقية',
     reliabilityScoreDetails:
-      'أطول تتابع: {streak} يوم · متوسط الإنجاز: {pages} صفحة/يوم قراءة',
+      'أطول تتابع: {streak} جولة · متوسط الإنجاز: {pages} صفحة/يوم قراءة',
     nameTaken: 'هذا الاسم مستخدم بالفعل',
     nameRequired: 'الرجاء إدخال الاسم',
     rename: 'إعادة تسمية العضو',

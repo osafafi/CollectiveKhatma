@@ -35,11 +35,8 @@ import {
   type DistributionDraftMode,
   type PendingPageDecision,
 } from '@/domain/distributionDraft';
-import {
-  creditedKhatmaPages,
-  khatmaReliabilityGrade,
-  pendingChunks,
-} from '@/domain/progress';
+import { pendingChunks } from '@/domain/progress';
+import { memberDistributionGrade } from '@/domain/readingStreak';
 import { pickRolloverDuaReciter } from '@/domain/rotation';
 import { nextSeriesNumber, seriesTitle, type SeriesGroup } from '@/domain/series';
 import type { Assignment, Khatma, MemberCapacity, Person } from '@/domain/types';
@@ -212,9 +209,7 @@ export function DistributionPlannerDialog({
       if (unindexed.length > 0) {
         const history = Object.values(assignmentsByKhatma).flat();
         for (const member of unindexed) {
-          member.reliabilityScore = khatmaReliabilityGrade(
-            creditedKhatmaPages(member.id, history),
-          );
+          member.reliabilityScore = memberDistributionGrade(member.id, history);
         }
       }
     }

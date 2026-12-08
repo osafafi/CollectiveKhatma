@@ -229,7 +229,7 @@ function PersonRow({
           title={
             reliability
               ? strings.admin.reliabilityScoreDetails
-                  .replace('{streak}', toWesternDigits(reliability.longestDailyStreak))
+                  .replace('{streak}', toWesternDigits(reliability.longestRoundStreak))
                   .replace(
                     '{pages}',
                     toWesternDigits(reliability.averageCompletedPagesPerReadingDay),

@@ -224,8 +224,10 @@ export async function releaseMemberChunk(
           }
         : c,
     );
+    const released = { ...assignment, rounds, missedStreak: release.missedStreak };
+    await updateDistributionHistory(tx, memberId, [{ khatmaId, assignment: released }]);
     tx.update(kRef, { remainingPages: release.remainingPages });
-    tx.set(aRef, { ...assignment, rounds, missedStreak: release.missedStreak });
+    tx.set(aRef, released);
   });
 }
 
@@ -287,7 +289,9 @@ export async function removeMemberFromKhatma(
     if (!kSnap.exists()) return;
     const khatma = kSnap.data() as Omit<Khatma, 'id'>;
     const assignment = aSnap.exists() ? (aSnap.data() as Assignment) : undefined;
-    if (assignment?.rounds.length) await updateDistributionHistory(tx, assignment);
+    if (assignment?.rounds.length) {
+      await updateDistributionHistory(tx, memberId, [{ khatmaId }]);
+    }
     tx.update(kRef, removeKhatmaMember(khatma, assignment, memberId));
     if (aSnap.exists()) tx.delete(aRef);
   });
@@ -307,7 +311,9 @@ export async function deleteKhatma(id: string): Promise<void> {
       const snap = await tx.get(entry.ref);
       if (!snap.exists()) return;
       const assignment = snap.data() as Assignment;
-      if (assignment.rounds.length) await updateDistributionHistory(tx, assignment);
+      if (assignment.rounds.length) {
+        await updateDistributionHistory(tx, assignment.memberId, [{ khatmaId: id }]);
+      }
       tx.delete(entry.ref);
     });
   }
