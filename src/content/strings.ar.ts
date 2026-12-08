@@ -173,7 +173,7 @@ export const strings = {
     roundStreakSince: 'بدأ في {date}',
     roundStreakBrokenOn: 'انقطع عند جولة {date}',
     roundStreakRule:
-      'يستمر تتابع الجولات ما دمت تُتمّ صفحات كل جولة خلال {days} أيام من توزيعها. الأيام التي لا توزَّع فيها جولة لا تقطعه.',
+      'ينقطع تتابع الجولات فقط إذا بقيت صفحات جولة عندك أكثر من {days} أيام بعد توزيعها. الأيام التي لا توزَّع فيها جولة لا تقطعه.',
     completedWirdDays: 'أيام الورد المكتملة',
   },
   // In-app mushaf reader — both the free-browse tab and the assigned-pages flow.

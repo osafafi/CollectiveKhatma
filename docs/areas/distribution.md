@@ -43,8 +43,8 @@ Hard rules:
   grade (70% longest round streak, 30% pages per credited day), using completed
   history across all khatmas. The streak follows the member round-streak rule
   (`src/domain/readingStreak.ts`): days without a round never break it; a round
-  finished or unread more than 3 days after its assigned date, or released
-  unread, does. Lateness uses the UTC day of the saved finish time, and legacy
+  finished, still unread, or released more than 3 days after its assigned date
+  does. Lateness uses the UTC day of the saved finish or release time, and legacy
   history without a valid assignment date is credited on that UTC day.
   Higher grades receive older khatma pools first; lower grades
   receive the following pools as the older ones drain. Equal grades prefer fewer

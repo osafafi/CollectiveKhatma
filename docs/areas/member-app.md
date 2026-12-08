@@ -173,11 +173,12 @@ Hard rules:
   `roundStreak` in `src/domain/readingStreak.ts`). The streak counts khatma
   rounds finished in a row and follows rounds, not the calendar: a day without
   a round, a round stamped after midnight, or two rounds on one date never break
-  it. It breaks when a round is finished more than 3 days after its assigned
-  date, stays unread more than 3 days (judged against the viewer's local today),
-  or has its unread pages released, unless that assignment got a replacement
-  round later on the same date. Empty rounds are neutral, and a held round
-  within the grace or a pause adds nothing and breaks nothing. A break outweighs
+  it. It breaks only when the member held a round's pages more than 3 days past
+  its assigned date: the round was finished after that, is still unread after
+  that (judged against the viewer's local today), or had its unread pages
+  released after that. Pages released within the 3 days (or by a release with
+  no saved time), empty rounds, a held round still within the grace, and a pause
+  add nothing and break nothing. A break outweighs
   other rounds of its date. The tile's caption names the assigned date the
   current streak began (`بدأ في`) or, at zero, the round that broke it
   (`انقطع عند جولة`), and a line under the tiles states the 3-day rule.

@@ -45,7 +45,12 @@ function pending(round: number, date: string, pages = [1, 2]): RoundChunk {
   };
 }
 
-function released(round: number, date: string, pages = [1, 2]): RoundChunk {
+function released(
+  round: number,
+  date: string,
+  releasedOn: string | undefined,
+  pages = [1, 2],
+): RoundChunk {
   return {
     round,
     date,
@@ -54,6 +59,7 @@ function released(round: number, date: string, pages = [1, 2]): RoundChunk {
     redistributedPages: [],
     status: 'released',
     released: true,
+    ...(releasedOn ? { releasedAt: at(releasedOn) } : {}),
     releaseReason: 'admin-release',
   };
 }
@@ -131,34 +137,35 @@ describe('round streak', () => {
     expect(streakOf([history]).current).toBe(1);
   });
 
-  it('breaks on pages taken back unread, unless replaced later that same date', () => {
-    const missed = assignment([
-      done(1, '2026-12-01', '2026-12-01'),
-      released(2, '2026-12-02'),
-      done(3, '2026-12-03', '2026-12-03'),
-    ]);
-    expect(streakOf([missed])).toMatchObject({
+  it('breaks on pages taken back only after the member held them past the grace', () => {
+    const takenBack = (releasedOn: string | undefined) =>
+      assignment([
+        done(1, '2026-12-01', '2026-12-01'),
+        released(2, '2026-12-02', releasedOn),
+        done(3, '2026-12-03', '2026-12-03'),
+      ]);
+
+    // Taken back the next day, or on the 3rd day: neutral, the streak holds.
+    for (const releasedOn of ['2026-12-03', '2026-12-05', undefined]) {
+      expect(streakOf([takenBack(releasedOn)])).toEqual({
+        current: 2,
+        longest: 2,
+        startedOn: '2026-12-01',
+      });
+    }
+    // Taken back on the 4th day: held too long, like a late finish.
+    expect(streakOf([takenBack('2026-12-06')])).toEqual({
       current: 1,
+      longest: 1,
       startedOn: '2026-12-03',
       brokenOn: '2026-12-02',
-    });
-
-    const corrected = assignment([
-      done(1, '2026-12-01', '2026-12-01'),
-      released(2, '2026-12-02'),
-      done(3, '2026-12-02', '2026-12-02'),
-    ]);
-    expect(streakOf([corrected])).toEqual({
-      current: 2,
-      longest: 2,
-      startedOn: '2026-12-01',
     });
   });
 
   it('treats empty and fully recalled rounds as neutral', () => {
     const history = assignment([
       done(1, '2026-12-01', '2026-12-01'),
-      { ...released(2, '2026-12-02', []), releaseReason: 'redistributed' },
+      { ...released(2, '2026-12-02', '2026-12-09', []), releaseReason: 'redistributed' },
       { ...done(3, '2026-12-03', '2026-12-03'), pages: [] },
       done(4, '2026-12-04', '2026-12-04'),
     ]);
@@ -169,7 +176,7 @@ describe('round streak', () => {
   it('lets a break outweigh other rounds of its date and merges khatmas by date', () => {
     const khatmaN = assignment([
       done(1, '2026-12-01', '2026-12-01'),
-      released(2, '2026-12-02'),
+      released(2, '2026-12-02', '2026-12-07'),
     ]);
     const khatmaNext = assignment([
       done(1, '2026-12-02', '2026-12-02'),
@@ -233,7 +240,8 @@ describe('reliabilityGrade', () => {
 describe('stored planner history', () => {
   const khatmaA = assignment([
     done(1, '2026-12-01', '2026-12-01', [1, 2, 3]),
-    released(2, '2026-12-02'),
+    released(2, '2026-12-02', '2026-12-08'),
+    released(4, '2026-12-03', '2026-12-04', [7]),
     done(3, '2026-12-03', '2026-12-04'),
   ]);
   const khatmaB = assignment([

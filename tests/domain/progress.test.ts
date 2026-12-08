@@ -313,7 +313,7 @@ describe('memberReadingInsights', () => {
     });
   });
 
-  it('ignores other members, replaced released rounds, empty rounds, and invalid done marks', () => {
+  it('ignores other members, untimed released rounds, empty rounds, and invalid done marks', () => {
     const released = chunk(1, '2026-07-20', [1, 2], true);
     const empty = chunk(2, '2026-07-20', []);
     const invalid = chunk(3, '2026-07-20', [3]);

@@ -4,20 +4,21 @@
  * A streak counts the khatma rounds a member finished without falling behind.
  * It follows rounds, not the calendar: a day with no distribution, a round
  * distributed after midnight, or two rounds stamped with one date never breaks
- * it. It breaks only when the member falls behind on pages they were given:
- *  - a round finished more than {@link ROUND_STREAK_GRACE_DAYS} days after its
- *    assigned date;
- *  - a round still unread more than that many days after its assigned date
- *    (judged only when a reference day is supplied);
- *  - a round whose unread pages were taken back (released), unless the same
- *    assignment received a replacement round later on that same date.
- * Rounds without pages (pool drained, pages recalled by redistribution) are
- * neutral. Days a member received nothing (pages held within the grace, a
- * pause, an admin skip) add nothing and break nothing.
+ * it. It breaks only when a member held a round's pages more than
+ * {@link ROUND_STREAK_GRACE_DAYS} days past its assigned date:
+ *  - the round was finished after that;
+ *  - the round is still unread after that (judged only when a reference day is
+ *    supplied);
+ *  - the round's unread pages were taken back (released) after that.
+ * Pages taken back within the grace, or by a release without a readable time,
+ * are neutral like rounds without pages (pool drained, recalled by
+ * redistribution): the member keeps their streak but gains nothing for them.
+ * Days a member received nothing (a pause, an admin skip) add nothing and break
+ * nothing.
  */
 
 import { isChunkCompleted, isChunkReleased } from './chunkStatus';
-import type { Assignment, RoundChunk } from './types';
+import type { Assignment } from './types';
 import { parseCalendarDate } from './wird';
 
 /** Days a member may hold a round's pages before the streak breaks. */
@@ -83,15 +84,9 @@ function ledgerDay(ledger: RoundLedger, day: number): RoundStreakDay {
   return created;
 }
 
-/** A release the admin immediately replaced with another round on the same date. */
-function replacedSameDay(assignment: Assignment, index: number, chunk: RoundChunk) {
-  return assignment.rounds.some(
-    (other, otherIndex) =>
-      otherIndex > index &&
-      other.date === chunk.date &&
-      other.pages.length > 0 &&
-      !isChunkReleased(other),
-  );
+/** The member still had the round's pages more than the grace after its date. */
+function heldPastGrace(assignedDay: number, day: number | undefined): boolean {
+  return day !== undefined && day - assignedDay > ROUND_STREAK_GRACE_DAYS;
 }
 
 /** Classify every round a member was given, grouped by assigned date. */
@@ -103,14 +98,17 @@ export function roundLedger(
   const ledger: RoundLedger = new Map();
   for (const assignment of assignments) {
     if (assignment.memberId !== memberId) continue;
-    assignment.rounds.forEach((chunk, index) => {
-      if (chunk.pages.length === 0) return;
+    for (const chunk of assignment.rounds) {
+      if (chunk.pages.length === 0) continue;
       const assignedDay = dateDay(chunk.date);
       if (isChunkReleased(chunk)) {
-        if (assignedDay !== undefined && !replacedSameDay(assignment, index, chunk)) {
+        if (
+          assignedDay !== undefined &&
+          heldPastGrace(assignedDay, calendarDay(chunk.releasedAt))
+        ) {
           ledgerDay(ledger, assignedDay).broken = true;
         }
-        return;
+        continue;
       }
 
       const completedAt = chunk.completedAt ?? assignment.doneByRound?.[chunk.round];
@@ -120,30 +118,23 @@ export function roundLedger(
         (chunk.status === undefined && completedDay !== undefined)
       ) {
         const day = assignedDay ?? completedDay;
-        if (day === undefined) return;
+        if (day === undefined) continue;
         const entry = ledgerDay(ledger, day);
-        const late =
-          assignedDay !== undefined &&
-          completedDay !== undefined &&
-          completedDay - assignedDay > ROUND_STREAK_GRACE_DAYS;
-        if (late) entry.broken = true;
-        else entry.kept += 1;
+        if (assignedDay !== undefined && heldPastGrace(assignedDay, completedDay)) {
+          entry.broken = true;
+        } else entry.kept += 1;
         entry.pages += chunk.pages.length;
-        return;
+        continue;
       }
 
       // A legacy done mark without a readable time, or a pending chunk that an
       // older done mark already hides from the member: neither can be judged.
-      if (chunk.status === undefined && completedAt !== undefined) return;
-      if (isChunkCompleted(assignment, chunk)) return;
-      if (
-        assignedDay !== undefined &&
-        today !== undefined &&
-        today - assignedDay > ROUND_STREAK_GRACE_DAYS
-      ) {
+      if (chunk.status === undefined && completedAt !== undefined) continue;
+      if (isChunkCompleted(assignment, chunk)) continue;
+      if (assignedDay !== undefined && heldPastGrace(assignedDay, today)) {
         ledgerDay(ledger, assignedDay).broken = true;
       }
-    });
+    }
   }
   return ledger;
 }

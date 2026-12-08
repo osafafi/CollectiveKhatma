@@ -630,13 +630,19 @@ emulatorDescribe('Firestore emulator cross-client validation', () => {
     });
     const khatma = adminDb.collection('khatmas').doc(khatmaId);
     const assignment = khatma.collection('assignments').doc(memberId);
+    // Dates relative to the real clock, which stamps the admin release below.
+    const DAY_MS = 86_400_000;
+    const isoDay = (day: number) => new Date(day * DAY_MS).toISOString().slice(0, 10);
+    const today = Math.floor(Date.now() / DAY_MS);
+    const assignedDay = today - 5;
+    const tappedAt = (assignedDay + 1) * DAY_MS;
     try {
       await khatma.update({ roundCount: 1, remainingPages: FULL_QURAN_PAGES.slice(2) });
       await assignment.update({
         rounds: [
           {
             round: 1,
-            date: '2026-12-05',
+            date: isoDay(assignedDay),
             pages: [1, 2],
             loosePages: [1, 2],
             redistributedPages: [],
@@ -644,8 +650,6 @@ emulatorDescribe('Firestore emulator cross-client validation', () => {
           },
         ],
       });
-      const tappedAt = Date.UTC(2026, 11, 6);
-      const assignedDay = Date.UTC(2026, 11, 5) / 86_400_000;
       expect((await gradeHistory.get()).data()).toEqual({
         revision: 0,
         dailyPages: '{"v":2}',
@@ -680,7 +684,7 @@ emulatorDescribe('Firestore emulator cross-client validation', () => {
       });
       expect((await person.get()).get('distributionGrade')).toBe(0.8);
       await markRoundDone(khatmaId, memberId, 1, [khatmaId], tappedAt);
-      await assignRemainingPages(khatmaId, memberId, '2026-12-06');
+      await assignRemainingPages(khatmaId, memberId, isoDay(today));
       expect((await gradeHistory.get()).data()).toEqual(recorded);
       await clearRoundDone(khatmaId, memberId, 1);
       expect((await gradeHistory.get()).data()).toEqual({
@@ -688,16 +692,12 @@ emulatorDescribe('Firestore emulator cross-client validation', () => {
         dailyPages: '{"v":2}',
       });
       expect((await person.get()).get('distributionGrade')).toBe(0);
-      // Pages taken back unread break the streak as soon as they are released:
-      // the cleared round 1 and the drained round 2 dated 2026-12-06.
+      // Releasing unread pages breaks the streak only past the 3-day grace: the
+      // cleared round 1 (5 days old) breaks it, the drained round 2 (today) not.
       await releaseMemberChunk(khatmaId, memberId);
       expect((await gradeHistory.get()).data()).toEqual({
         revision: 3,
-        dailyPages: JSON.stringify({
-          v: 2,
-          [`${khatmaId}|b|${assignedDay}`]: 1,
-          [`${khatmaId}|b|${assignedDay + 1}`]: 1,
-        }),
+        dailyPages: JSON.stringify({ v: 2, [`${khatmaId}|b|${assignedDay}`]: 1 }),
       });
       await removeMemberFromKhatma(khatmaId, memberId);
       expect((await gradeHistory.get()).data()).toEqual({
