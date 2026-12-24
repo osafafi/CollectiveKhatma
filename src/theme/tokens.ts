@@ -60,6 +60,14 @@ export interface ColorTokens {
    */
   ayahGlowTop: string;
   ayahGlowBottom: string;
+  /**
+   * The mushaf page's book edge in the readers: the paper of the leaves
+   * stacked under the open page, the hairline between two leaves, and the
+   * shade where the page curves into the spine. Decorative, no contrast floor.
+   */
+  pageEdgePaper: string;
+  pageEdgeLine: string;
+  pageSpineShade: string;
 }
 
 export const TOKENS: Record<ThemeMode, ColorTokens> = {
@@ -112,6 +120,9 @@ export const TOKENS: Record<ThemeMode, ColorTokens> = {
     btnShadow: '0 8px 20px rgba(14,111,97,.28)',
     ayahGlowTop: 'rgba(201,162,74,.14)',
     ayahGlowBottom: 'rgba(201,162,74,.36)',
+    pageEdgePaper: '#faf5ea',
+    pageEdgeLine: 'rgba(110,84,30,.42)',
+    pageSpineShade: 'rgba(84,62,20,.13)',
   },
   dark: {
     bg: '#0e1613',
@@ -157,6 +168,9 @@ export const TOKENS: Record<ThemeMode, ColorTokens> = {
     btnShadow: '0 8px 22px rgba(55,184,159,.3)',
     ayahGlowTop: 'rgba(217,180,95,.10)',
     ayahGlowBottom: 'rgba(217,180,95,.26)',
+    pageEdgePaper: '#1a2620',
+    pageEdgeLine: 'rgba(230,200,119,.30)',
+    pageSpineShade: 'rgba(0,0,0,.42)',
   },
 };
 

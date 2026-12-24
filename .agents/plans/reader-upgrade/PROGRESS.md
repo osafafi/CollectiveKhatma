@@ -15,3 +15,6 @@ Format: `- YYYY-MM-DD HH:MM | who | task | what changed | checks run`
 - 2026-12-24 16:13 | Codex | T4 | Reviewed diff and verified all 1208 dist files byte-for-byte and cache-first route | npm run check passed typecheck, lint, 549 tests (4 skipped), build, worker and docs, failed format:check on 340 untouched files (CRLF observed). Changed-file Prettier and git diff --check passed
 - 2026-12-24 16:21 | Codex | T5 | Mapped reader gestures, dialog, storage, catalog and worker paths | clean branch and test harness reviewed
 - 2026-12-24 16:23 | Codex | T5 | Wired holds, selection, persisted hint and scoped idle prefetch into three readers | reviewed shared-file diff
+- 2026-12-24 16:25 | Codex | T5 | Added responsive sheet, attribution, copying, retry and system Back support | typecheck passed after correcting retry label
+- 2026-12-24 16:25 | Codex | T5 | Added gesture, reader and idle queue tests, fixed focus after retry and documented behavior | 50 focused tests passed across four files
+- 2026-12-24 16:26 | Codex | T5 | Reviewed final reader diff and verified build, service worker, docs and formatting | git diff --check and npm run check passed, 560 tests passed and 4 skipped

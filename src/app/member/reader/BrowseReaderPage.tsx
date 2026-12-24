@@ -15,6 +15,7 @@ import { getPage, getQuranIndex, getSurahs } from '@/content/quran/loader';
 import { toWesternDigits } from '@/content/quran/symbols';
 import { strings } from '@/content/strings.ar';
 import {
+  MushafPageFrame,
   QuranPageContent,
   ReaderBackground,
   ReaderNav,
@@ -98,12 +99,14 @@ export function BrowseReaderPage({ page: routePage }: { page: number | undefined
           </Typography>
           <JumpControls page={page} onJump={goToPage} />
         </StickyChrome>
-        <QuranPageContent
-          loaded={loaded}
-          showSurahName
-          activeKey={recitation.activeKey}
-          onAyahTap={recitation.onAyahTap}
-        />
+        <MushafPageFrame page={page}>
+          <QuranPageContent
+            loaded={loaded}
+            showSurahName
+            activeKey={recitation.activeKey}
+            onAyahTap={recitation.onAyahTap}
+          />
+        </MushafPageFrame>
       </Box>
       <ReaderNav
         onPrev={() => goToPage(page - 1)}

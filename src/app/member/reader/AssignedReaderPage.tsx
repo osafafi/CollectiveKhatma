@@ -34,7 +34,9 @@ import { useMemberIdentity } from '../memberIdentityContext';
 import { useOnlineStatus } from '../useOnlineStatus';
 import { isWird } from '@/domain/wird';
 import { WirdReaderPage } from '../wird/WirdReaderPage';
+import { KhatmaDuaButton } from './KhatmaDuaButton';
 import {
+  MushafPageFrame,
   QuranPageContent,
   ReaderBackground,
   ReaderNav,
@@ -235,12 +237,14 @@ function AssignedReaderCore({
           pageCount={pages.length}
         />
         <RecitationDock {...recitation.dock} />
-        <QuranPageContent
-          loaded={loaded}
-          showSurahName
-          activeKey={recitation.activeKey}
-          onAyahTap={recitation.onAyahTap}
-        />
+        <MushafPageFrame page={page}>
+          <QuranPageContent
+            loaded={loaded}
+            showSurahName
+            activeKey={recitation.activeKey}
+            onAyahTap={recitation.onAyahTap}
+          />
+        </MushafPageFrame>
       </Box>
       <StickyChrome>
         <ReaderNav
@@ -250,6 +254,7 @@ function AssignedReaderCore({
           atEnd={index === pages.length - 1}
           indicator={indicator}
           progressIndicator={progressIndicator}
+          extra={<KhatmaDuaButton />}
         />
       </StickyChrome>
 

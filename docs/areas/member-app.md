@@ -288,6 +288,21 @@ Hard rules:
   chunks, and done marks an admin cleared never appear.
 - Assigned-reader navigation follows RTL book direction: previous is on the
   right, next is on the left, and both enabled actions share the primary style.
+- Between those two buttons, beside the page indicator, the assigned reader and
+  the Quran Wird reader show one round du'a button (`KhatmaDuaButton`, raised
+  hands icon, named `دعاء ختم القرآن`). It opens the admin's du'a of khatm
+  al-Quran from Settings (the starter text when none is saved) in the shared
+  `DuaDialog`, for members who read it after every round. It records nothing:
+  no finish, no acknowledgement. The free-browse reader has no such button. The
+  bar's centre holds the indicator and at most that one icon.
+- Every Quran page in the three readers sits in a `MushafPageFrame` that shows
+  which side of the open mushaf it is: odd pages are right-hand pages with the
+  stacked page edges on the right and the spine shade on the left, even pages
+  mirror that. The stack has 1 to 6 hairlines (`pageEdgeLines`): under a
+  right-hand page lie the leaves already turned, under a left-hand page the
+  leaves still to come, so the right stack thickens and the left one thins as
+  the reading advances. Decoration only: hidden from assistive tech, no pointer
+  events.
 - Every Quran page in both readers attaches a centered, content-width green tab
   to the reader header with its earliest surah's name and Western-digit number.
   On a shared boundary page, the later surah keeps its in-page heading.

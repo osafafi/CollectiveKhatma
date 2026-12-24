@@ -5,6 +5,7 @@ import type { QuranPage, Surah } from '@/content/quran/types';
 import { ayahEndMarker, toWesternDigits } from '@/content/quran/symbols';
 import { splitSajdaPhrase } from '@/content/quran/sajda';
 import { strings } from '@/content/strings.ar';
+import { mushafSide, pageEdgeLines } from './readerPaging';
 import type { LoadedQuranPage } from './useQuranPage';
 
 /**
@@ -93,12 +94,19 @@ interface ReaderNavProps {
   atEnd: boolean;
   indicator: string;
   progressIndicator?: string;
+  /**
+   * One compact action shown beside the page indicator, between the two
+   * buttons: the assigned readers put the du'a button here.
+   */
+  extra?: ReactNode;
 }
 
 /**
  * RTL book navigation: السابقة sits on the right and التالية on the left,
  * with matching primary treatments whenever each action is enabled. Assigned
- * reading adds its chunk progress above the mushaf page label.
+ * reading adds its chunk progress above the mushaf page label. The centre
+ * holds the indicator and, at most, one icon action, so the row keeps three
+ * visual groups however much it carries.
  */
 export function ReaderNav({
   onPrev,
@@ -107,53 +115,157 @@ export function ReaderNav({
   atEnd,
   indicator,
   progressIndicator,
+  extra,
 }: ReaderNavProps) {
   return (
     <Stack
       direction="row"
-      spacing={3}
+      spacing={2}
       sx={{ alignItems: 'center', justifyContent: 'space-between' }}
     >
-      <AppButton onClick={onPrev} disabled={atStart} sx={{ opacity: atStart ? 0.4 : 1 }}>
+      <AppButton
+        onClick={onPrev}
+        disabled={atStart}
+        sx={{ flex: 'none', opacity: atStart ? 0.4 : 1 }}
+      >
         ‹ {strings.reader.prev}
       </AppButton>
-      <Box
-        component="span"
-        sx={{
-          minWidth: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: 0.25,
-          fontVariantNumeric: 'tabular-nums',
-          textAlign: 'center',
-        }}
+      <Stack
+        direction="row"
+        spacing={2}
+        sx={{ minWidth: 0, alignItems: 'center', justifyContent: 'center' }}
       >
-        {progressIndicator ? (
-          <Typography
-            component="span"
-            color="inherit"
-            sx={{ fontSize: '0.875rem', fontWeight: 700, lineHeight: 1.3 }}
-          >
-            {progressIndicator}
-          </Typography>
-        ) : null}
-        <Typography
+        {extra}
+        <Box
           component="span"
-          color={progressIndicator ? 'inherit' : 'text.secondary'}
           sx={{
-            fontSize: '0.875rem',
-            fontWeight: progressIndicator ? 600 : 400,
-            lineHeight: 1.3,
+            minWidth: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 0.25,
+            fontVariantNumeric: 'tabular-nums',
+            textAlign: 'center',
+            whiteSpace: 'nowrap',
           }}
         >
-          {indicator}
-        </Typography>
-      </Box>
-      <AppButton onClick={onNext} disabled={atEnd} sx={{ opacity: atEnd ? 0.4 : 1 }}>
+          {progressIndicator ? (
+            <Typography
+              component="span"
+              color="inherit"
+              sx={{ fontSize: '0.875rem', fontWeight: 700, lineHeight: 1.3 }}
+            >
+              {progressIndicator}
+            </Typography>
+          ) : null}
+          <Typography
+            component="span"
+            color={progressIndicator ? 'inherit' : 'text.secondary'}
+            sx={{
+              fontSize: '0.875rem',
+              fontWeight: progressIndicator ? 600 : 400,
+              lineHeight: 1.3,
+            }}
+          >
+            {indicator}
+          </Typography>
+        </Box>
+      </Stack>
+      <AppButton
+        onClick={onNext}
+        disabled={atEnd}
+        sx={{ flex: 'none', opacity: atEnd ? 0.4 : 1 }}
+      >
         {strings.reader.next} ›
       </AppButton>
     </Stack>
+  );
+}
+
+/** Width of one leaf in the page-edge stack: a hairline plus its paper. */
+const PAGE_EDGE_LEAF_PX = 3;
+/** How far the spine shade reaches into the page. */
+const PAGE_SPINE_SHADE_PX = 30;
+
+/**
+ * Makes the page read as one side of an open mushaf, so a member following
+ * along in the printed book knows which side they are on. The outer side shows
+ * the edges of the leaves stacked under the page (right for odd pages, left for
+ * even ones) and the inner side darkens toward the spine. The stack's thickness
+ * follows the position in the mushaf (`pageEdgeLines`).
+ *
+ * The app is RTL only, so inline-start is the physical right. Sides are set
+ * with logical properties and gradients with angles: the RTL stylis pass flips
+ * neither, which keeps a right-hand page on the right.
+ */
+export function MushafPageFrame({
+  page,
+  children,
+}: {
+  page: number;
+  children: ReactNode;
+}) {
+  const side = mushafSide(page);
+  const lines = pageEdgeLines(page);
+  const edgeWidth = lines * PAGE_EDGE_LEAF_PX;
+  const outer = side === 'right' ? 'Start' : 'End';
+  const inner = side === 'right' ? 'End' : 'Start';
+  // Both gradients run from the page outward: toward the stack's last leaf,
+  // and toward the spine.
+  const towardOuter = side === 'right' ? 90 : 270;
+  const towardInner = side === 'right' ? 270 : 90;
+  // Soften both ends so the edge never meets the header's rounded corners or
+  // the navigation band as a hard stub.
+  const fadeEnds =
+    'linear-gradient(180deg, transparent 0, #000 44px, #000 calc(100% - 44px), transparent 100%)';
+
+  return (
+    <Box
+      data-mushaf-side={side}
+      data-page-edge-lines={lines}
+      sx={(theme) => ({
+        position: 'relative',
+        mx: -4,
+        minHeight: '70svh',
+        [`paddingInline${inner}`]: theme.spacing(4),
+        [`paddingInline${outer}`]: `calc(${theme.spacing(3)} + ${edgeWidth}px)`,
+      })}
+    >
+      <Box
+        aria-hidden="true"
+        data-page-edge=""
+        sx={(theme) => ({
+          position: 'absolute',
+          insetBlock: 0,
+          [`insetInline${outer}`]: 0,
+          width: edgeWidth,
+          pointerEvents: 'none',
+          backgroundColor: theme.custom.pageEdgePaper,
+          backgroundImage: [
+            // Leaves further down sit in the shade of the ones above them.
+            `linear-gradient(${towardOuter}deg, transparent, ${theme.custom.pageSpineShade})`,
+            `repeating-linear-gradient(${towardOuter}deg, ${theme.custom.pageEdgeLine} 0 1px, transparent 1px ${PAGE_EDGE_LEAF_PX}px)`,
+          ].join(', '),
+          maskImage: fadeEnds,
+          WebkitMaskImage: fadeEnds,
+        })}
+      />
+      <Box
+        aria-hidden="true"
+        data-page-spine=""
+        sx={(theme) => ({
+          position: 'absolute',
+          insetBlock: 0,
+          [`insetInline${inner}`]: 0,
+          width: PAGE_SPINE_SHADE_PX,
+          pointerEvents: 'none',
+          backgroundImage: `linear-gradient(${towardInner}deg, transparent, ${theme.custom.pageSpineShade})`,
+          maskImage: fadeEnds,
+          WebkitMaskImage: fadeEnds,
+        })}
+      />
+      {children}
+    </Box>
   );
 }
 

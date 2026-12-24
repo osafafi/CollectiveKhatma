@@ -20,7 +20,9 @@ import type { Khatma, WirdCompletion } from '@/domain/types';
 import { wirdCompletedOn } from '@/domain/wird';
 import { startMushafPrefetch } from '../install/mushafPrefetch';
 import { markAssignedPageRead } from '../readingPlace';
+import { KhatmaDuaButton } from '../reader/KhatmaDuaButton';
 import {
+  MushafPageFrame,
   QuranPageContent,
   ReaderBackground,
   ReaderNav,
@@ -143,12 +145,14 @@ function WirdQuranReader({
       <Box>
         <WirdReaderHeader wird={wird} memberName={memberName} />
         <RecitationDock {...recitation.dock} />
-        <QuranPageContent
-          loaded={loaded}
-          showSurahName
-          activeKey={recitation.activeKey}
-          onAyahTap={recitation.onAyahTap}
-        />
+        <MushafPageFrame page={page}>
+          <QuranPageContent
+            loaded={loaded}
+            showSurahName
+            activeKey={recitation.activeKey}
+            onAyahTap={recitation.onAyahTap}
+          />
+        </MushafPageFrame>
       </Box>
       <StickyChrome>
         <ReaderNav
@@ -158,6 +162,7 @@ function WirdQuranReader({
           atEnd={index === pages.length - 1}
           indicator={`${strings.reader.page} ${toWesternDigits(page)}`}
           progressIndicator={`${toWesternDigits(index + 1)} ${strings.reader.of} ${toWesternDigits(pages.length)}`}
+          extra={<KhatmaDuaButton />}
         />
       </StickyChrome>
       <WirdFinishAction
