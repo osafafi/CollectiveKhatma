@@ -131,6 +131,14 @@ Hard rules:
 - Completion interrupts only the designated duaa reader and hides their normal
   nav until acknowledged. Other members, and khatmas without a designated reader,
   do not show the completion popup. The separate daily prayer is unchanged.
+- The rule is `owesKhatmaDua` (`src/domain/khatmaDua.ts`). An active khatma owes
+  the du'a once its pool is empty and no chunk is pending, judged only from an
+  assignments snapshot that has arrived and is not empty. A khatma already
+  flipped to `completed` (the next distribution does that, often minutes after
+  the last page is read) keeps owing it for 7 days after `completedAt`, provided
+  its pool is empty; an early admin close with pages left never asks. The screen
+  names the khatma and its completion date because it can open days later. The
+  acknowledgement stays per device, so a second device asks again.
 - Other members' warning levels are never shown.
 - Feedback is trimmed, must contain 10–500 characters, and creates a fresh unread
   document with the selected member id and current name on every submission.

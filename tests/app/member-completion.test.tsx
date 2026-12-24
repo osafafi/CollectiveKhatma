@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MemberIdentityBoundary } from '@/app/member/MemberIdentityBoundary';
 import { MemberExperience } from '@/app/member/MemberApp';
@@ -56,6 +56,8 @@ function completedKhatma(overrides: Partial<Khatma> = {}): Khatma {
     ...overrides,
   };
 }
+
+const DAY_MS = 24 * 60 * 60 * 1_000;
 
 function TestMemberExperience() {
   return (
@@ -184,9 +186,20 @@ describe('member completion/du3a interrupt', () => {
     ).toBeVisible();
   });
 
-  it('only interrupts for an active completed khatma belonging to this member', () => {
+  it('only interrupts for a fully read khatma belonging to this member', () => {
     const acknowledged = completedKhatma({ id: 'acked' });
-    const inactive = completedKhatma({ id: 'inactive', status: 'completed' });
+    const undated = completedKhatma({ id: 'undated', status: 'completed' });
+    const longAgo = completedKhatma({
+      id: 'long-ago',
+      status: 'completed',
+      completedAt: Date.now() - 8 * DAY_MS,
+    });
+    const abandoned = completedKhatma({
+      id: 'abandoned',
+      status: 'completed',
+      completedAt: Date.now() - DAY_MS,
+      remainingPages: [2],
+    });
     const outsider = completedKhatma({ id: 'outsider', memberIds: [maryam.id] });
     const incomplete = completedKhatma({ id: 'incomplete', remainingPages: [2] });
     localStorage.setItem(`khatma.du3aAck.${acknowledged.id}`, '1');
@@ -195,7 +208,7 @@ describe('member completion/du3a interrupt', () => {
       route: '/personal',
       data: {
         roster: [amina, maryam],
-        khatmas: [acknowledged, inactive, outsider, incomplete],
+        khatmas: [acknowledged, undated, longAgo, abandoned, outsider, incomplete],
         assignments: {
           [acknowledged.id]: [completedAssignment],
           [incomplete.id]: [completedAssignment],
@@ -210,5 +223,91 @@ describe('member completion/du3a interrupt', () => {
     expect(
       screen.queryByRole('heading', { name: strings.member.khatmaComplete }),
     ).not.toBeInTheDocument();
+  });
+
+  it('still asks the reciter after the next distribution closed the khatma', async () => {
+    // The usual case on live data: another member reads last, the admin
+    // distributes minutes later, and only then does the reciter open the app.
+    const closed = completedKhatma({
+      seriesName: 'ختمات القرآن',
+      seriesNumber: 381,
+      status: 'completed',
+      completedAt: Date.now() - 2 * DAY_MS,
+    });
+    const harness = renderMember({
+      route: '/khatmas',
+      data: {
+        roster: [amina, maryam],
+        content: { du3aText: 'دعاء بعد إغلاق الختمة' },
+        khatmas: [closed],
+      },
+    });
+
+    expect(
+      screen.getByRole('heading', { name: strings.member.khatmaComplete }),
+    ).toBeVisible();
+    expect(screen.getByText('ختمات القرآن 381')).toBeVisible();
+    expect(screen.getByText('دعاء بعد إغلاق الختمة')).toBeVisible();
+    // A closed khatma has no assignment listener; its status is the proof.
+    expect(harness.subscriptions.assignment(closed.id).counts().starts).toBe(0);
+
+    await harness.user.click(screen.getByRole('button', { name: strings.common.done }));
+
+    expect(localStorage.getItem(`khatma.du3aAck.${closed.id}`)).toBe('1');
+    expect(
+      screen.getByRole('navigation', { name: strings.common.appName }),
+    ).toBeVisible();
+  });
+
+  it('keeps the du3a on screen when the khatma closes while it is being read', () => {
+    const khatma = completedKhatma();
+    const harness = renderMember({
+      route: '/khatmas',
+      data: {
+        roster: [amina, maryam],
+        khatmas: [khatma],
+        assignments: { [khatma.id]: [completedAssignment] },
+      },
+    });
+    expect(
+      screen.getByRole('heading', { name: strings.member.khatmaComplete }),
+    ).toBeVisible();
+
+    act(() => {
+      harness.subscriptions.khatmas.emit([
+        { ...khatma, status: 'completed', completedAt: Date.now() },
+      ]);
+    });
+
+    expect(
+      screen.getByRole('heading', { name: strings.member.khatmaComplete }),
+    ).toBeVisible();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+
+  it('waits for the assignments to arrive before judging a drained khatma', () => {
+    // A drained pool with no assignment snapshot yet has no pending chunk to
+    // show. Treating that as complete flashed the screen during the last
+    // round, and an early «تم» hid the real completion for good.
+    const khatma = completedKhatma();
+    const pendingAssignment: Assignment = { ...completedAssignment, doneByRound: {} };
+    const harness = renderMember({
+      route: '/khatmas',
+      data: { roster: [amina, maryam], khatmas: [khatma] },
+    });
+
+    const heading = () =>
+      screen.queryByRole('heading', { name: strings.member.khatmaComplete });
+    expect(heading()).not.toBeInTheDocument();
+
+    act(() => harness.subscriptions.assignment(khatma.id).emit([]));
+    expect(heading()).not.toBeInTheDocument();
+
+    act(() => harness.subscriptions.assignment(khatma.id).emit([pendingAssignment]));
+    expect(heading()).not.toBeInTheDocument();
+    expect(localStorage.getItem(`khatma.du3aAck.${khatma.id}`)).toBeNull();
+
+    act(() => harness.subscriptions.assignment(khatma.id).emit([completedAssignment]));
+    expect(heading()).toBeVisible();
   });
 });

@@ -1,18 +1,20 @@
 import { Box, Stack, Typography } from '@mui/material';
 import { shallowEqual } from 'react-redux';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useDu3aAcknowledgement } from '@/app/persistence';
 import {
   selectAssignmentsForKhatma,
+  selectAssignmentsListener,
   selectContent,
   selectKhatmas,
   useAppSelector,
 } from '@/app/store';
-import { AppButton } from '@/components/primitives';
+import { AppButton, KhatmaSeriesArtwork } from '@/components/primitives';
+import { toWesternDigits } from '@/content/quran/symbols';
 import { DEFAULT_DU3A_TEXT, strings } from '@/content/strings.ar';
-import { khatmaProgress } from '@/domain/progress';
+import { owesKhatmaDua } from '@/domain/khatmaDua';
+import { seriesTitle } from '@/domain/series';
 import type { Khatma } from '@/domain/types';
-import { isKhatma } from '@/domain/wird';
 import { useMemberIdentity } from './memberIdentityContext';
 
 interface MemberCompletionInterruptProps {
@@ -23,18 +25,28 @@ interface MemberCompletionInterruptProps {
  * Replace the designated reciter’s route with the first unacknowledged completion.
  * Assignment subscriptions remain mounted above this boundary, while the shell
  * (including any reader and all navigation) is torn down until acknowledgement.
+ *
+ * A khatma is only `active` and fully read until the next distribution closes
+ * it, which can be minutes later, so a recently `completed` khatma still owes
+ * its reciter the du'a (rule: `owesKhatmaDua`).
  */
 export function MemberCompletionInterrupt({ children }: MemberCompletionInterruptProps) {
   const { memberId } = useMemberIdentity();
+  // Judged against the moment the app was opened, so the list stays stable.
+  const [now] = useState(() => Date.now());
   const completedKhatmas = useAppSelector(
     (state) =>
-      selectKhatmas(state).filter(
-        (khatma) =>
-          isKhatma(khatma) &&
-          khatma.status === 'active' &&
-          khatma.duaReciterId === memberId &&
-          khatma.memberIds.includes(memberId) &&
-          khatmaProgress(khatma, selectAssignmentsForKhatma(state, khatma.id)).complete,
+      selectKhatmas(state).filter((khatma) =>
+        owesKhatmaDua({
+          khatma,
+          memberId,
+          // Only a snapshot that has arrived can say that nothing is pending.
+          assignments:
+            selectAssignmentsListener(state, khatma.id)?.status === 'ready'
+              ? selectAssignmentsForKhatma(state, khatma.id)
+              : undefined,
+          now,
+        }),
       ),
     shallowEqual,
   );
@@ -116,6 +128,31 @@ function CompletionCandidate({
           {strings.member.khatmaComplete}
         </Typography>
 
+        {/* The screen can open days after the khatma closed, and a reciter may
+            be in several series, so it says which khatma this is. */}
+        <Stack
+          direction="row"
+          spacing={2}
+          sx={{ alignItems: 'center', justifyContent: 'center', minWidth: 0 }}
+        >
+          <KhatmaSeriesArtwork
+            variant="avatar"
+            imageName={khatma.imageName}
+            alt=""
+            size={48}
+          />
+          <Stack spacing={0.5} sx={{ minWidth: 0, textAlign: 'start' }}>
+            <Typography sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>
+              {seriesTitle(khatma, toWesternDigits)}
+            </Typography>
+            {khatma.completedAt !== undefined ? (
+              <Typography variant="body2" color="text.secondary">
+                {strings.member.completedOn} {formatCompletionDate(khatma.completedAt)}
+              </Typography>
+            ) : null}
+          </Stack>
+        </Stack>
+
         <Typography component="h2" variant="h3">
           {strings.member.du3aHeading}
         </Typography>
@@ -129,4 +166,13 @@ function CompletionCandidate({
       </Stack>
     </Box>
   );
+}
+
+/** e.g. "18 ديسمبر 2026" in the member's own timezone, with Western digits. */
+function formatCompletionDate(completedAt: number): string {
+  return new Intl.DateTimeFormat('ar-u-nu-latn', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(completedAt);
 }
