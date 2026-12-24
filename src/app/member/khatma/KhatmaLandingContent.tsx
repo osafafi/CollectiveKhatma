@@ -6,7 +6,7 @@ import { toWesternDigits } from '@/content/quran/symbols';
 import { warningLevel } from '@/domain/distribution';
 import { activeKhatmaIdsInSeries, completedInSeries } from '@/domain/series';
 import type { Assignment, Khatma, Person } from '@/domain/types';
-import { SeriesLandingHero } from '../SeriesLandingHero';
+import { SERIES_HERO_OVERLAP, SeriesLandingHero } from '../SeriesLandingHero';
 import { formatIsoDate } from './formatting';
 import { GroupProgressCard } from './GroupProgressCard';
 import { HistoryCard } from './HistoryCard';
@@ -34,15 +34,24 @@ export function KhatmaLandingContent({
   const warning = mine ? warningLevel(mine.missedStreak) : 'none';
   const history = completedInSeries(allKhatmas, khatma.seriesId);
   const activeSeriesKhatmaIds = activeKhatmaIdsInSeries(allKhatmas, khatma.seriesId);
+  // A notice is see-through, so one that leads the page stays clear of the hero.
+  const noticeLeads = warning !== 'none' || paused;
 
   return (
     <Stack component="section" data-react-surface="member" data-route="khatma">
-      <SeriesLandingHero series={khatma}>
+      <SeriesLandingHero series={khatma} overlapped={!noticeLeads}>
         <RoundLine khatma={khatma} />
       </SeriesLandingHero>
 
       {/* Cards overlap the hero's rounded bottom edge, per mock 2a. */}
-      <Stack spacing={4} sx={{ mt: -10, position: 'relative', zIndex: 1 }}>
+      <Stack
+        spacing={4}
+        sx={{
+          mt: noticeLeads ? 4 : -SERIES_HERO_OVERLAP,
+          position: 'relative',
+          zIndex: 1,
+        }}
+      >
         {warning !== 'none' ? (
           <NoticeBanner
             icon={<WarningAmberRoundedIcon fontSize="inherit" />}

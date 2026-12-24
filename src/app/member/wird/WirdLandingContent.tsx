@@ -12,7 +12,7 @@ import { formatPageRanges, toWesternDigits } from '@/content/quran/symbols';
 import { strings } from '@/content/strings.ar';
 import type { Khatma, WirdCompletion } from '@/domain/types';
 import { wirdCompletedOn } from '@/domain/wird';
-import { SeriesLandingHero } from '../SeriesLandingHero';
+import { SERIES_HERO_OVERLAP, SeriesLandingHero } from '../SeriesLandingHero';
 import { AssignedPageTiles } from '../khatma/AssignedPageTiles';
 import { useReadingPlace } from '../readingPlace';
 import { WirdFinishAction } from './WirdFinishAction';
@@ -34,9 +34,11 @@ export function WirdLandingContent({
   const pages = contentKind === 'quran' ? wird.remainingPages : [];
   const done = wirdCompletedOn(completions, memberId, date);
   const place = useReadingPlace(wird.id, memberId, pages, done || paused);
+  // A notice is see-through, so one that leads the page stays clear of the hero.
+  const noticeLeads = wird.status !== 'active' || paused;
   return (
     <Stack component="section" data-react-surface="member" data-route="wird">
-      <SeriesLandingHero series={wird}>
+      <SeriesLandingHero series={wird} overlapped={!noticeLeads}>
         <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
           <StatusChip tone="wird" label={strings.member.wirdBadge} />
           <Typography variant="body2" sx={{ opacity: 0.9 }}>
@@ -46,7 +48,14 @@ export function WirdLandingContent({
         </Stack>
       </SeriesLandingHero>
 
-      <Stack spacing={4} sx={{ mt: -10, position: 'relative', zIndex: 1 }}>
+      <Stack
+        spacing={4}
+        sx={{
+          mt: noticeLeads ? 4 : -SERIES_HERO_OVERLAP,
+          position: 'relative',
+          zIndex: 1,
+        }}
+      >
         {wird.status !== 'active' ? (
           <NoticeBanner tone="primary">{strings.member.wirdArchived}</NoticeBanner>
         ) : paused ? (

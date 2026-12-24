@@ -10,11 +10,21 @@ import { seriesTitle } from '@/domain/series';
 import type { Khatma } from '@/domain/types';
 import { isWird } from '@/domain/wird';
 
+/** How far the first card rides up over the hero's rounded bottom edge. */
+export const SERIES_HERO_OVERLAP = 10;
+
+/**
+ * The compact hero of a khatma or Wird landing page. `overlapped` leaves room
+ * under the text for the card that rides up over its bottom edge; pass `false`
+ * when a see-through notice leads the page and sits below the hero instead.
+ */
 export function SeriesLandingHero({
   series,
+  overlapped = true,
   children,
 }: {
   series: Khatma;
+  overlapped?: boolean;
   children: ReactNode;
 }) {
   const title = seriesTitle(series, toWesternDigits);
@@ -54,14 +64,15 @@ export function SeriesLandingHero({
       titleComponent="h1"
       titleSx={({ typography }) => ({
         fontSize: title.length > 18 ? typography.h3.fontSize : typography.h2.fontSize,
-        overflowWrap: 'normal',
+        // A name with no space to break at still has to stay inside the hero.
+        overflowWrap: 'anywhere',
         textWrap: 'balance',
         display: '-webkit-box',
         WebkitBoxOrient: 'vertical',
         WebkitLineClamp: 2,
         overflow: 'hidden',
       })}
-      sx={{ px: 4, pb: 13 }}
+      sx={{ px: 4, pb: overlapped ? SERIES_HERO_OVERLAP + 3 : 5 }}
     >
       {children}
     </HeroHeader>
