@@ -1,4 +1,5 @@
 import { Box, useTheme } from '@mui/material';
+import { useAnimatedNumber } from '@/components/primitives/motion';
 import { clampPercent, formatPercent } from '@/components/primitives';
 
 export interface DonutChartProps {
@@ -10,6 +11,39 @@ export interface DonutChartProps {
   caption?: string;
 }
 
+// Clip a rotating semicircle in each half, then use the single stroke at rest.
+function DrawingArc({ percent, color }: { percent: number; color: string }) {
+  if (percent <= 0) return null;
+  const angle = percent * 3.6;
+  return (
+    <g fill={color}>
+      {[0, 180].map((start) => {
+        const x = start === 0 ? 48 : 0;
+        return (
+          <svg
+            key={start}
+            x={x}
+            width="48"
+            height="96"
+            viewBox={`${x} 0 48 96`}
+            overflow="hidden"
+          >
+            <path
+              d="M48 7 A41 41 0 0 0 48 89"
+              stroke={color}
+              strokeWidth="10"
+              fill="none"
+              transform={`rotate(${Math.max(start, Math.min(start + 180, angle))} 48 48)`}
+            />
+          </svg>
+        );
+      })}
+      <circle cx="48" cy="7" r="5" />
+      <circle cx="48" cy="7" r="5" transform={`rotate(${angle} 48 48)`} />
+    </g>
+  );
+}
+
 /**
  * A donut showing one completion percentage, with the value as a hero number in
  * the middle. The single source of identity is the accompanying title, so no
@@ -19,6 +53,7 @@ export function DonutChart({ percent, size = 112, caption }: DonutChartProps) {
   const theme = useTheme();
   const clamped = clampPercent(percent);
   const label = formatPercent(clamped);
+  const drawn = useAnimatedNumber(clamped);
 
   const stroke = 10;
   const r = 48 - stroke / 2 - 2; // viewBox is 96x96; keep the ring inside
@@ -29,7 +64,6 @@ export function DonutChart({ percent, size = 112, caption }: DonutChartProps) {
       sx={{
         position: 'relative',
         display: 'inline-block',
-        animation: `ringIn ${theme.custom.motion.slow} ${theme.custom.motion.easing} both`,
       }}
     >
       <svg viewBox="0 0 96 96" width={size} height={size} role="img" aria-label={label}>
@@ -41,7 +75,9 @@ export function DonutChart({ percent, size = 112, caption }: DonutChartProps) {
           stroke={theme.custom.cellRem}
           strokeWidth={stroke}
         />
-        {clamped > 0 ? (
+        {drawn !== clamped ? (
+          <DrawingArc percent={drawn} color={theme.palette.primary.main} />
+        ) : clamped > 0 ? (
           <circle
             cx="48"
             cy="48"
@@ -80,7 +116,7 @@ export function DonutChart({ percent, size = 112, caption }: DonutChartProps) {
             lineHeight: 1.2,
           }}
         >
-          {label}
+          {formatPercent(drawn)}
         </Box>
         {caption ? (
           <Box

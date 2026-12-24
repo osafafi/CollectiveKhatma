@@ -368,9 +368,14 @@ describe('member khatma routes', () => {
     });
   });
 
-  it('preserves the transient list-empty state and surfaces listener failures', () => {
+  it('distinguishes loading, a confirmed empty list and listener failures', () => {
     const harness = renderMember({ data: { roster: [amina] } });
 
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent(strings.common.loading);
+    expect(status.querySelectorAll('.MuiSkeleton-root')).toHaveLength(8);
+    expect(screen.queryByText(strings.member.noKhatmas)).toBeNull();
+    harness.subscriptions.khatmas.emit([]);
     expect(screen.getByText(strings.member.noKhatmas)).toBeVisible();
     expect(screen.queryByText(strings.common.loading)).not.toBeInTheDocument();
 
@@ -613,7 +618,9 @@ describe('member khatma routes', () => {
       route: '/khatma/missing',
       data: { roster: [amina] },
     });
-    expect(screen.getByText(strings.common.loading)).toBeVisible();
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent(strings.common.loading);
+    expect(status.querySelectorAll('.MuiSkeleton-root')).toHaveLength(7);
 
     loading.subscriptions.khatmas.emit([makeKhatma('other', { memberIds: [maryam.id] })]);
     expect(screen.getByText(strings.member.noKhatmas)).toBeVisible();

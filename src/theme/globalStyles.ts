@@ -196,5 +196,21 @@ export function retainedGlobalStyles(theme: Theme) {
         transition: 'none !important',
       },
     },
+    '@keyframes skeletonSweep': {
+      from: { transform: 'translateX(100%)' },
+      to: { transform: 'translateX(-100%)' },
+    },
+    '@keyframes screenEnter': {
+      from: { opacity: 0.55, transform: 'translateY(6px)' },
+      to: { opacity: 1, transform: 'none' },
+    },
+    ...(typeof window === 'undefined' || typeof window.matchMedia !== 'function'
+      ? {
+          '*, *::before, *::after': {
+            animation: 'none !important',
+            transition: 'none !important',
+          },
+        }
+      : {}),
   } as const;
 }

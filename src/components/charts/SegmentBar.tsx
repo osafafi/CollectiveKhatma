@@ -1,4 +1,5 @@
 import { Box, Stack, useTheme, type Theme } from '@mui/material';
+import { useBarMotion } from '@/components/primitives/motion';
 import { toWesternDigits } from '@/content/quran/symbols';
 
 /**
@@ -30,13 +31,17 @@ function segmentColor(theme: Theme, color: BarSegmentColor): string {
 
 /**
  * A single horizontal breakdown bar (e.g. read / being-read / remaining pages)
- * with 2px surface gaps between fills and a text legend below. Counts are
+ * with a text legend below. Counts are
  * written out in the legend, so color is reinforcement, not the only signal;
  * the bar itself is decorative for assistive tech.
  */
 export function SegmentBar({ segments }: SegmentBarProps) {
   const theme = useTheme();
-  const visible = segments.filter((segment) => segment.value > 0);
+  const { allowed, filled, transition } = useBarMotion();
+  const total = segments.reduce((sum, segment) => sum + Math.max(0, segment.value), 0);
+  // Keep zero-width layers mounted so a new category can glide in.
+  let offset = 0;
+  const visible = allowed ? segments : segments.filter((segment) => segment.value > 0);
 
   return (
     <Stack spacing={1}>
@@ -44,6 +49,8 @@ export function SegmentBar({ segments }: SegmentBarProps) {
         aria-hidden="true"
         sx={{
           display: 'flex',
+          position: 'relative',
+          bgcolor: theme.custom.cellRem,
           height: 12, // legacy h-3
           width: '100%',
           gap: '2px',
@@ -62,17 +69,33 @@ export function SegmentBar({ segments }: SegmentBarProps) {
             }}
           />
         ) : (
-          visible.map((segment, index) => (
-            <Box
-              key={index}
-              sx={{
-                height: '100%',
-                flexBasis: 0,
-                flexGrow: segment.value,
-                bgcolor: segmentColor(theme, segment.color),
-              }}
-            />
-          ))
+          visible.map((segment, index) => {
+            const fraction = filled && total ? Math.max(0, segment.value) / total : 0;
+            const start = offset;
+            offset += fraction;
+            return (
+              <Box
+                key={index}
+                style={
+                  allowed
+                    ? {
+                        position: 'absolute',
+                        inset: 0,
+                        transformOrigin: 'right',
+                        transform: `translateX(${-start * 100}%) scaleX(${fraction})`,
+                        transition,
+                      }
+                    : undefined
+                }
+                sx={{
+                  height: '100%',
+                  flexBasis: 0,
+                  flexGrow: segment.value,
+                  bgcolor: segmentColor(theme, segment.color),
+                }}
+              />
+            );
+          })
         )}
       </Box>
       <Box

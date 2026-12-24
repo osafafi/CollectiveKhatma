@@ -11,7 +11,7 @@ import {
   selectWirdCompletions,
   useAppSelector,
 } from '@/app/store';
-import { ErrorState } from '@/components/feedback';
+import { ErrorState, KhatmaSkeleton } from '@/components/feedback';
 import {
   KhatmaSeriesArtwork,
   CollapsibleCard,
@@ -115,9 +115,9 @@ export function KhatmasListPage() {
 
       {listener.status === 'error' || assignmentError ? (
         <ErrorState message={strings.member.connectionError} />
+      ) : khatmas.length === 0 && listener.status !== 'ready' ? (
+        <KhatmaSkeleton />
       ) : activeCount === 0 ? (
-        // Preserve the baseline quirk: this empty card also appears before the
-        // global khatma listener's first snapshot; there is no list spinner.
         <SurfaceCard>
           <Typography color="text.secondary">{strings.member.noKhatmas}</Typography>
         </SurfaceCard>

@@ -4,6 +4,8 @@ import {
   Typography,
   type LinearProgressProps,
 } from '@mui/material';
+import { mergeSx } from './mergeSx';
+import { useBarMotion } from './motion';
 import { clampPercent, formatPercent } from './progress';
 
 export interface ProgressBarProps extends Omit<LinearProgressProps, 'value' | 'variant'> {
@@ -13,13 +15,16 @@ export interface ProgressBarProps extends Omit<LinearProgressProps, 'value' | 'v
 }
 
 /** Accessible determinate bar with clamped legacy 0–100 behavior. */
-export function ProgressBar({ value, label, valueText, ...props }: ProgressBarProps) {
+export function ProgressBar({ value, label, valueText, sx, ...props }: ProgressBarProps) {
   const clamped = clampPercent(value);
+  const { filled, transition } = useBarMotion();
   return (
     <LinearProgress
       {...props}
       variant="determinate"
-      value={clamped}
+      value={filled ? clamped : 0}
+      aria-valuenow={clamped}
+      sx={mergeSx({ '& .MuiLinearProgress-bar': { transition } }, sx)}
       aria-label={label}
       aria-valuetext={valueText ?? formatPercent(clamped)}
     />

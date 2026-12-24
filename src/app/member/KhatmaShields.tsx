@@ -1,6 +1,7 @@
 import { Fragment, useId } from 'react';
 import { Box, Stack, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
+import { useBarMotion } from '@/components/primitives/motion';
 import { NestedSurface } from '@/components/primitives';
 import { strings } from '@/content/strings.ar';
 import { toWesternDigits } from '@/content/quran/symbols';
@@ -332,6 +333,7 @@ function ShieldStep({
   to: KhatmaShieldTier;
   fill: number;
 }) {
+  const { filled, transition } = useBarMotion();
   return (
     <Box
       aria-hidden="true"
@@ -346,12 +348,13 @@ function ShieldStep({
     >
       <Box
         sx={(theme) => ({
-          width: `${Math.round(fill * 100)}%`,
+          transform: `scaleX(${filled ? fill : 0})`,
+          transformOrigin: 'left', // Emotion mirrors to the right in RTL.
           height: '100%',
           borderRadius: 'inherit',
           // RTL fills from the right, so the lower metal sits on the right end.
           background: `linear-gradient(90deg, ${theme.custom.medals[to].lo}, ${theme.custom.medals[from].mid})`,
-          transition: `width ${theme.custom.motion.slow} ${theme.custom.motion.easing}`,
+          transition,
         })}
       />
     </Box>
