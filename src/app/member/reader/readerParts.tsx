@@ -2,6 +2,7 @@ import { useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
 import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import { Box, GlobalStyles, Stack, Typography, type Theme } from '@mui/material';
+import { MushafPageSkeleton } from '@/components/feedback';
 import { recitationDockLayout } from '@/components/navigation/layoutContracts';
 import { AppButton } from '@/components/primitives';
 import type { QuranPage, Surah } from '@/content/quran/types';
@@ -323,7 +324,7 @@ export function MushafPageFrame({
   );
 }
 
-/** Reader status line for the per-page loading and load-error messages. */
+/** Reader status line for the per-page load-error message. */
 function ReaderMessage({ text, danger = false }: { text: string; danger?: boolean }) {
   return (
     <Typography
@@ -332,6 +333,23 @@ function ReaderMessage({ text, danger = false }: { text: string; danger?: boolea
     >
       {text}
     </Typography>
+  );
+}
+
+/**
+ * A page of placeholder lines while the page body loads. A page the service
+ * worker already holds arrives within a frame or two, so the lines stay
+ * invisible for a moment first: only a real wait shows them.
+ */
+function PageLoading() {
+  return (
+    <Box
+      sx={(theme) => ({
+        animation: `fadeUp ${theme.custom.motion.fast} ${theme.custom.motion.easingSoft} 0.2s both`,
+      })}
+    >
+      <MushafPageSkeleton />
+    </Box>
   );
 }
 
@@ -380,7 +398,7 @@ export function QuranPageContent({
     onAyahTap(ayah ?? `b:${basmala}`);
   };
 
-  if (loaded.status === 'loading') return <ReaderMessage text={strings.common.loading} />;
+  if (loaded.status === 'loading') return <PageLoading />;
   if (loaded.status === 'error')
     return <ReaderMessage text={strings.quran.loadError} danger />;
   return (

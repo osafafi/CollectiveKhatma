@@ -1,5 +1,10 @@
 import { Box, Stack, Typography } from '@mui/material';
-import { AppButton, KhatmaSeriesArtwork, appearSx } from '@/components/primitives';
+import {
+  AppButton,
+  CountUp,
+  KhatmaSeriesArtwork,
+  appearSx,
+} from '@/components/primitives';
 import { mergeSx } from '@/components/primitives/mergeSx';
 import { toWesternDigits } from '@/content/quran/symbols';
 import { strings } from '@/content/strings.ar';
@@ -134,7 +139,7 @@ export function KhatmaCompletionScreen({
                       fontVariantNumeric: 'tabular-nums',
                     }}
                   >
-                    {toWesternDigits(value)}
+                    <CountUp value={value} />
                   </Typography>
                 </Box>
               ))}

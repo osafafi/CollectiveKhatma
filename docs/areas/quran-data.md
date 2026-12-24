@@ -69,6 +69,9 @@ Hard rules:
   (`سورة البقرة 2`); the visible label is the name alone. When a page contains
   two surahs, the later one is still introduced by its normal in-page surah
   band.
+- While a page body loads, the reader shows `MushafPageSkeleton` (placeholder
+  lines at the reading scale). It stays invisible for its first 0.2s, so a page
+  the service worker already holds never flashes it.
 - `MushafPageFrame` also owns the page turn: `usePageSwipe` moves its
   `[data-page-content]` child with the finger, and a new page mounts with
   `data-page-turn` (`next`/`prev`) to play `pageFromNext`/`pageFromPrev`. Those

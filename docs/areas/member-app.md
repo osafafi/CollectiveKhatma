@@ -162,7 +162,8 @@ Hard rules:
   eight-pointed star and states three figures read off the khatma document by
   `khatmaSummary` (`src/domain/khatmaSummary.ts`): pages, participants, and days
   from creation to closing. A khatma that is fully read but not closed yet has
-  no length, so its third figure is its round count. Nothing is estimated. Below,
+  no length, so its third figure is its round count. Nothing is estimated; the
+  figures count up with the shared `CountUp`. Below,
   the du'a sits in a gold double frame headed `دعاء ختم القرآن`, with a line
   telling the member they are this khatma's reciter, then the single `تم`
   button.

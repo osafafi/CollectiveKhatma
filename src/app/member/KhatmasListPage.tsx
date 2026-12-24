@@ -245,7 +245,11 @@ function WirdSeriesCard({
         />
         <Stack spacing={1.5} sx={{ flex: 1, minWidth: 0 }}>
           <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between' }}>
-            <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 800 }}>
+            <Typography
+              component="h2"
+              variant="subtitle1"
+              sx={{ minWidth: 0, fontWeight: 800, overflowWrap: 'anywhere' }}
+            >
               {title}
             </Typography>
             <StatusChip tone="wird" label={strings.member.wirdBadge} />
@@ -287,7 +291,11 @@ function ArchivedWirdCard({ wird, appear }: { wird: Khatma; appear: number }) {
           size={52}
         />
         <Stack spacing={1}>
-          <Typography component="h3" variant="subtitle1" sx={{ fontWeight: 700 }}>
+          <Typography
+            component="h3"
+            variant="subtitle1"
+            sx={{ minWidth: 0, fontWeight: 700, overflowWrap: 'anywhere' }}
+          >
             {title}
           </Typography>
           <StatusChip tone="wird" label={strings.member.wirdBadge} />
@@ -358,7 +366,11 @@ function KhatmaSeriesCard({
             spacing={2}
             sx={{ alignItems: 'center', justifyContent: 'space-between' }}
           >
-            <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 800 }}>
+            <Typography
+              component="h2"
+              variant="subtitle1"
+              sx={{ minWidth: 0, fontWeight: 800, overflowWrap: 'anywhere' }}
+            >
               {title}
             </Typography>
             <StatusChip tone="primary" label={strings.admin.statusActive} />
@@ -399,7 +411,11 @@ function CompletedKhatmaCard({
           size={52}
         />
         <Stack spacing={1} sx={{ flex: 1, minWidth: 0 }}>
-          <Typography component="h3" variant="subtitle1" sx={{ fontWeight: 700 }}>
+          <Typography
+            component="h3"
+            variant="subtitle1"
+            sx={{ minWidth: 0, fontWeight: 700, overflowWrap: 'anywhere' }}
+          >
             {title}
           </Typography>
           <Typography variant="body2" color="text.secondary">
