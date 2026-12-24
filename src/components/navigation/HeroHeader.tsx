@@ -20,6 +20,9 @@ export interface HeroHeaderProps {
    * renders the node as-is (e.g. khatma cover art) with only the float.
    */
   avatarVariant?: 'chip' | 'plain';
+  /** Inline-start navigation before the avatar. */
+  leading?: ReactNode;
+  titleSx?: SxProps<Theme>;
   /** Action slot at the inline-end (bell button, count pill). */
   action?: ReactNode;
   /** Extra hero row(s) below the title: search field, jump pills. */
@@ -44,6 +47,8 @@ export function HeroHeader({
   titleComponent = 'div',
   avatar,
   avatarVariant = 'chip',
+  leading,
+  titleSx,
   action,
   children,
   compact = false,
@@ -105,6 +110,7 @@ export function HeroHeader({
         }}
       >
         <Stack direction="row" sx={{ alignItems: 'center', gap: 3, minWidth: 0 }}>
+          {leading}
           {avatar ? (
             <Box
               aria-hidden="true"
@@ -139,7 +145,7 @@ export function HeroHeader({
             <Typography
               component={titleComponent}
               variant="h2"
-              sx={{ color: 'inherit', overflowWrap: 'anywhere' }}
+              sx={mergeSx({ color: 'inherit', overflowWrap: 'anywhere' }, titleSx)}
             >
               {title}
             </Typography>

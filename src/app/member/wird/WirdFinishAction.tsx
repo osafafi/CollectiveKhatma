@@ -50,8 +50,12 @@ function WirdDayFinishAction({
   });
   if (storedDone || finish.isDone) {
     return (
-      <NoticeBanner tone="success" sx={{ textAlign: 'center', fontWeight: 600 }}>
-        ✓ {strings.member.wirdDoneToday}
+      <NoticeBanner
+        icon={<CheckRoundedIcon fontSize="inherit" />}
+        tone="success"
+        sx={{ textAlign: 'center', fontWeight: 600 }}
+      >
+        {strings.member.wirdDoneToday}
       </NoticeBanner>
     );
   }

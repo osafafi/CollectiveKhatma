@@ -43,8 +43,16 @@ Theme contract (redesign):
 
 Component recipes:
 
+- `AppButton gold` is the filled achievement action. It uses goldInk over
+  goldSoft, a gold border, goldCardBg on hover and a stronger pressed border.
+  Pair with `hero` for the full-width large action. Disabled actions retain
+  the gold treatment at the theme's disabled opacity.
+- Use rounded MUI icons for status and navigation. Decorative icons inherit
+  the label color and size and stay hidden from assistive technology.
+  `NoticeBanner` accepts a leading `icon`, as does `StatusChip`.
 - `HeroHeader` (navigation): emerald gradient hero, pure props
-  (eyebrow/title/avatar/action/children); `heroBleedSx` cancels the shell
+  (eyebrow/title/avatar/action/children). Optional `leading` comes before
+  the avatar and `titleSx` styles only the heading. `heroBleedSx` cancels the shell
   padding. `tone="wird"` swaps in the blue `wirdHeroGrad` and blue glow/shimmer
   for daily Wird; contrast tests cover the gradient and overlapping decoration,
   including the translucent eyebrow text, above 4.5:1 in both modes.

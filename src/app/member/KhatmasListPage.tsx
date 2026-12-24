@@ -1,3 +1,4 @@
+import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
 import { useState } from 'react';
 import { Grid, Stack, Typography } from '@mui/material';
 import { shallowEqual } from 'react-redux';
@@ -254,10 +255,19 @@ function WirdSeriesCard({
             variant="body2"
             sx={(theme) => ({
               fontWeight: 700,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1,
               color: done ? theme.palette.success.dark : theme.custom.wirdInk,
             })}
           >
-            {done ? `✓ ${strings.member.wirdDoneToday}` : strings.member.wirdPendingToday}
+            {done ? (
+              <>
+                <CheckRoundedIcon fontSize="inherit" /> {strings.member.wirdDoneToday}
+              </>
+            ) : (
+              strings.member.wirdPendingToday
+            )}
           </Typography>
         </Stack>
       </Stack>
@@ -420,8 +430,12 @@ function MemberProgressLine({
 
   if (isRoundDone(assignment, chunk.round)) {
     return (
-      <Typography variant="body2" color="success.main" sx={{ fontWeight: 600 }}>
-        ✓ {strings.member.doneToday}
+      <Typography
+        variant="body2"
+        color="success.main"
+        sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 600 }}
+      >
+        <CheckRoundedIcon fontSize="inherit" /> {strings.member.doneToday}
       </Typography>
     );
   }

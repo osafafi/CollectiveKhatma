@@ -139,6 +139,7 @@ export const strings = {
   },
   personal: {
     heading: 'صفحتي الشخصية',
+    accountHeading: 'حسابي',
     myKhatmas: 'ختماتي',
     holdPages: 'احتفظ بصفحاتي',
     holdPagesHint:
@@ -482,7 +483,7 @@ export const strings = {
     pendingHeading: 'لم يُكمِلوا صفحاتهم',
     completedPagesHeading: 'أكملوا صفحاتهم',
     membersProgress: 'إنجاز الأعضاء',
-    chunkDone: '✓ أُنجزت',
+    chunkDone: 'أُنجزت',
     chunkPending: 'قيد القراءة',
     chunkReleased: 'أُعيدت للمجموعة',
     noChunk: 'بلا صفحات بعد',

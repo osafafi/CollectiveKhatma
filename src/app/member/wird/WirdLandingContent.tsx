@@ -2,22 +2,17 @@ import { useState } from 'react';
 import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
 import SpaRoundedIcon from '@mui/icons-material/SpaRounded';
 import { Box, Stack, Typography } from '@mui/material';
-import { memberHash } from '@/app/routing/routes';
-import { HeroHeader } from '@/components/navigation';
 import {
-  AppButton,
   CollapsibleCard,
-  KhatmaSeriesArtwork,
   NoticeBanner,
   StatusChip,
   SurfaceCard,
 } from '@/components/primitives';
 import { formatPageRanges, toWesternDigits } from '@/content/quran/symbols';
 import { strings } from '@/content/strings.ar';
-import { seriesTitle } from '@/domain/series';
 import type { Khatma, WirdCompletion } from '@/domain/types';
 import { wirdCompletedOn } from '@/domain/wird';
-import { useMemberIdentity } from '../memberIdentityContext';
+import { SeriesLandingHero } from '../SeriesLandingHero';
 import { AssignedPageTiles } from '../khatma/AssignedPageTiles';
 import { useReadingPlace } from '../readingPlace';
 import { WirdFinishAction } from './WirdFinishAction';
@@ -34,41 +29,14 @@ export function WirdLandingContent({
   memberId: string;
   paused: boolean;
 }) {
-  const { member } = useMemberIdentity();
   const date = useLocalDate();
   const contentKind = wird.scope.kind === 'dua' ? 'dua' : 'quran';
   const pages = contentKind === 'quran' ? wird.remainingPages : [];
   const done = wirdCompletedOn(completions, memberId, date);
   const place = useReadingPlace(wird.id, memberId, pages, done || paused);
-  const title = seriesTitle(wird, toWesternDigits);
   return (
-    <Stack component="section" spacing={4} data-react-surface="member" data-route="wird">
-      <HeroHeader
-        eyebrow={member?.name ? `${strings.member.greeting}، ${member.name}` : undefined}
-        title={title}
-        titleComponent="h1"
-        avatar={
-          <KhatmaSeriesArtwork
-            variant="avatar"
-            imageName={wird.imageName}
-            alt={strings.admin.seriesImageAlt}
-            size={62}
-          />
-        }
-        avatarVariant="plain"
-        tone="wird"
-        action={
-          <AppButton
-            quiet
-            variant="text"
-            href={memberHash.khatmas()}
-            sx={(theme) => ({ color: theme.custom.heroInk })}
-          >
-            {strings.member.khatmasHeading}
-          </AppButton>
-        }
-        sx={{ pb: 11 }}
-      >
+    <Stack component="section" data-react-surface="member" data-route="wird">
+      <SeriesLandingHero series={wird}>
         <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
           <StatusChip tone="wird" label={strings.member.wirdBadge} />
           <Typography variant="body2" sx={{ opacity: 0.9 }}>
@@ -76,7 +44,7 @@ export function WirdLandingContent({
             {toWesternDigits(wird.completionCount ?? 0)}
           </Typography>
         </Stack>
-      </HeroHeader>
+      </SeriesLandingHero>
 
       <Stack spacing={4} sx={{ mt: -10, position: 'relative', zIndex: 1 }}>
         {wird.status !== 'active' ? (
