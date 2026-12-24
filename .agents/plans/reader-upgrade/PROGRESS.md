@@ -24,3 +24,11 @@ Format: `- YYYY-MM-DD HH:MM | who | task | what changed | checks run`
 - 2026-12-24 16:32 | Claude | T6 | Merged feat/reader-upgrade-tafsir into feat/reader-upgrade, four conflicts resolved (page frame wraps the page, sheet props stay); commit c1a0031 | 83 focused tests
 - 2026-12-24 16:38 | Claude | T6 | Visual pass: long quoted ayat fold behind a fade, selected ayah uses the emerald wash, du'a icon redrawn as two open palms | browser check light, dark, 375 px and 1280 px; 2 new tests
 - 2026-12-24 16:40 | Claude | T9 | Full check on the integration branch | typecheck, lint, 576 tests (4 skipped), build, service worker, docs pass; format fixed for this log and AGENTS.md line endings
+- 2026-12-24 17:45 | Codex | P1 | Compact khatma and blue Wird heroes with a 44px RTL link and two-line titles | route tests, Chrome samples at 360/375/400 in both modes
+- 2026-12-24 17:45 | Codex | P1 | Reusable gold finish action and equal grid rows for round actions | theme and route tests, full check passed
+- 2026-12-24 17:45 | Codex | P1 | Pending reading and insights before one personal account card | personal settings tests, full check passed
+- 2026-12-24 17:45 | Codex | P1 | Rounded member and admin status and navigation icons, reader exclusions preserved | 144 focused tests, npm run check passed (576 passed, 4 skipped)
+- 2026-12-24 17:51 | Codex | P2 | Added personal counts, transform ring and live bar fills | 45 focused tests passed
+- 2026-12-24 17:51 | Claude | C1+C2 | Mushaf running head and folio, swipe page turn with slide, chevron icons, 🤲 on the du'a button (a28cb25) | 56 reader/recitation/swipe tests; browser check at 375 px: swipe 10 to 11, slide side, light and dark
+- 2026-12-24 17:51 | Claude | C3 | Khatma completion screen rebuilt: star emblem, three figures from `khatmaSummary`, framed du'a (bfe9690) | 13 completion and summary tests; browser check light and dark with a completed khatma in the emulator
+- 2026-12-24 17:53 | Claude | P1 | Reviewed, committed (acdd02e) and merged Codex P1 (30b3cf5); gold finish button adopted in the assigned reader (ae52dd9) | tsc, eslint, 49 route/personal/reader tests; three review findings logged in PLAN.md

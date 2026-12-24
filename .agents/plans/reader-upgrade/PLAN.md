@@ -4,8 +4,9 @@ Delete this folder before merging to `main`. Brick docs under `docs/areas/` hold
 the lasting truth; this file only coordinates the work.
 
 - Integration branch: `feat/reader-upgrade` (checkout `C:\tmp\Ranqur`, owner Claude).
-- Codex branch: `feat/reader-upgrade-tafsir` (worktree `C:\tmp\Ranqur-codex`).
-  Claude merges it into the integration branch.
+- Codex branch: `feat/reader-upgrade-polish` (worktree `C:\tmp\Ranqur-codex`),
+  earlier `feat/reader-upgrade-tafsir` (merged). Claude reviews, commits and
+  merges Codex's work into the integration branch.
 - Codex runs as `gpt-6.3-astra`, reasoning effort `medium`.
 - Log: every finished step gets one line in [PROGRESS.md](PROGRESS.md).
 - Status values: `todo`, `doing`, `review`, `done`, `blocked`.
@@ -20,8 +21,8 @@ the lasting truth; this file only coordinates the work.
 | T4  | Tafsir + word-meaning dataset, loader, tests | Codex  | done   | Q3         |
 | T5  | Long-press verse sheet with tabs             | Codex  | done   | T4         |
 | T6  | Merge T4/T5, visual pass on the sheet        | Claude | done   | T5         |
-| T7  | UI/UX audit and proposal list                | Claude | review | none       |
-| T8  | Build the audit items the user picks         | Split  | todo   | T7 answer  |
+| T7  | UI/UX audit and proposal list                | Claude | done   | none       |
+| T8  | Build the audit items the user picks         | Split  | doing  | T7 answer  |
 | T9  | `npm run check`, docs, delete this folder    | Claude | doing  | all        |
 
 ## Answers from the user (2026-12-24)
@@ -35,7 +36,10 @@ the lasting truth; this file only coordinates the work.
 
 ## Still open before merging to `main`
 
-- T7: the user picks which audit proposals to build (T8).
+- T8: the user picks the du'a button's icon (🤲 now, three drawn candidates in
+  `dua-icons/`).
+- Real-phone checks of the page swipe: iOS and Android edge-swipe back gestures,
+  swipe against vertical scrolling, and the slide on a slow phone.
 - Real-phone checks of the press-and-hold sheet: iOS callout and selection,
   Android context menu and vibration, clipboard, offline tafsir in the
   installed PWA.
@@ -101,3 +105,29 @@ Fix:
 
 Findings and proposals are reported to the user in chat; nothing in T8 is built
 until they choose.
+
+## T8. Audit items the user picked (2026-12-24)
+
+The user chose "quick wins + showpieces". Numbers are the audit's.
+
+| ID  | Item                                                  | Owner  | Status |
+| --- | ----------------------------------------------------- | ------ | ------ |
+| P1a | 7: khatma and Wird landing hero rebuild               | Codex  | done   |
+| P1b | 9: read stays emerald, finish becomes gold            | Codex  | done   |
+| P1c | 10: personal page, reading first and account last     | Codex  | done   |
+| P1d | 8: rounded icons instead of text glyphs               | Codex  | done   |
+| P2a | 4: count-up numbers, ring draw, bars fill             | Codex  | doing  |
+| P2b | 5: skeleton placeholders and a soft screen fade       | Codex  | doing  |
+| P2c | Three drawn du'a icon candidates (not wired)          | Codex  | doing  |
+| C1  | 6: mushaf running head (surah, juz) and page folio    | Claude | done   |
+| C2  | 1: swipe page turn with a slide                       | Claude | done   |
+| C3  | 3: khatma completion screen                           | Claude | done   |
+| C4  | Du'a button shows 🤲 until the user picks an icon     | Claude | done   |
+| C5  | Merge P2, wire the page skeleton, fix review findings | Claude | todo   |
+
+Review findings on P1 to fix after P2 merges (same files):
+
+- Landing hero title clips a long unbroken name (`overflowWrap: 'normal'`).
+- A notice banner that comes first overlaps the hero's bottom edge and is
+  translucent, so its first line sits on the emerald.
+- The pending-pages card on the personal page clips a long unbroken title.
