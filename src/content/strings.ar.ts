@@ -177,6 +177,20 @@ export const strings = {
     completedWirdDays: 'أيام الورد المكتملة',
   },
   // In-app mushaf reader — both the free-browse tab and the assigned-pages flow.
+  ayahInsight: {
+    hint: 'اضغط مطولاً على أي آية لعرض تفسيرها ومعاني كلماتها',
+    dismiss: 'إخفاء التلميح',
+    close: 'إغلاق التفسير',
+    tafsir: 'التفسير',
+    words: 'معاني الكلمات',
+    unavailable: 'التفسير غير متاح حالياً',
+    previous: 'الآية السابقة',
+    next: 'الآية التالية',
+    copy: 'نسخ الآية',
+    copied: 'تم نسخ الآية',
+    copyFailed: 'تعذر نسخ الآية',
+    version: 'الإصدار',
+  },
   reader: {
     browseTitle: 'المصحف الشريف',
     assignedTitle: 'صفحاتي اليومية',

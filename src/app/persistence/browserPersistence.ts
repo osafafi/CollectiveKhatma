@@ -8,6 +8,7 @@ import {
 import { DEFAULT_READING_SCALE, type ReadingScale } from '@/theme/reading';
 import type { ThemeMode } from '@/theme/tokens';
 
+const INSIGHT_HINT_KEY = 'khatma.ayahInsightSeen';
 const MEMBER_ID_KEY = 'khatma.memberId';
 const READING_SCALE_KEY = 'khatma.readingScale';
 const LAST_READ_PAGE_KEY = 'khatma.lastReadPage';
@@ -22,6 +23,15 @@ const ASSIGNED_READER_READ_PREFIX = 'khatma.assignedReaderRead.';
 export const TOTAL_QURAN_PAGES = 604;
 
 type PersistentValue<T> = readonly [value: T, setValue: (value: T) => void];
+
+export function useAyahInsightHint() {
+  const [visible, setVisible] = useState(() => read(INSIGHT_HINT_KEY) !== '1');
+  function dismiss() {
+    setVisible(false);
+    write(INSIGHT_HINT_KEY, '1');
+  }
+  return { visible, dismiss };
+}
 
 /** Remember or clear the trust-based member identity for this browser. */
 export function useRememberedMemberId(): PersistentValue<string | null> {

@@ -41,6 +41,7 @@ import {
   StickyChrome,
 } from './readerParts';
 import { clampIndex, openingIndex, prefetchNeighbors } from './readerPaging';
+import { useAyahInsight } from './insight/useAyahInsight';
 import { useQuranPage } from './useQuranPage';
 import { RecitationDock } from '@/components/recitation';
 import { useReaderRecitation } from '../recitation/useReaderRecitation';
@@ -212,6 +213,7 @@ function AssignedReaderCore({
   }, [pages]);
 
   const loaded = useQuranPage(page);
+  const insight = useAyahInsight(loaded, pages);
   const recitation = useReaderRecitation({
     displayedPage: page,
     loaded,
@@ -234,8 +236,11 @@ function AssignedReaderCore({
           imageName={imageName}
           pageCount={pages.length}
         />
+        {insight.hint}
         <RecitationDock {...recitation.dock} />
+        {insight.sheet}
         <QuranPageContent
+          {...insight.pageProps}
           loaded={loaded}
           showSurahName
           activeKey={recitation.activeKey}

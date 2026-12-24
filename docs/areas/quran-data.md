@@ -48,7 +48,9 @@ Hard rules:
   text and medallion (text content unchanged), and each bismillah line's text
   as `<span class="ayah" data-basmala="S">`. These are the recitation's
   highlight (`is-reciting`) and tap-to-start targets; the sajda overline sits
-  inside the ayah span.
+  inside the ayah span. Only `data-ayah` spans accept a long press. The open
+  sheet marks its verse with `is-selected` (blue tint and inset line), which
+  can coexist with the gold recitation glow.
 - Reader page, juz, surah, progress, and ayah-marker numbers use Western digits
   (`0–9`).
 - Both mushaf readers place previous on the right and next on the left, with
@@ -86,7 +88,8 @@ colon for display. Unexpected input stays intact in one entry with an empty word
 
 `tafsirPageUrl(id, page)` includes the deployed base. `getTafsirPage(id, page)`
 shares pending and successful loads per session and allows retries after failure.
-Pages enter the worker cache on demand, outside the mushaf sweep. Before refreshing,
+Pages enter the worker cache on demand or through idle prefetch for the
+assigned and Quran Wird page lists, outside the mushaf sweep. Before refreshing,
 check the publisher’s version and credit, update the catalog and fetch date, and
 use a fresh folder for any byte change (including layout-only revisions). The
 generator refuses to overwrite different content at an existing URL. Keep the

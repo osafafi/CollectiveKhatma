@@ -5,6 +5,7 @@ export {
   readAssignedReaderReadPages,
   rememberAssignedReaderPage,
   rememberAssignedReaderReadPages,
+  useAyahInsightHint,
   useDu3aAcknowledgement,
   useLastReadPage,
   useQariPreference,

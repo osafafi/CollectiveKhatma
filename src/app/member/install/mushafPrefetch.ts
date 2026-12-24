@@ -1,3 +1,4 @@
+import { TAFSIR_EDITIONS, tafsirPageUrl } from '@/content/quran/tafsir';
 import { TOTAL_QURAN_PAGES } from '@/app/persistence';
 import { quranMetadataUrls, quranPageUrl } from '@/content/quran/loader';
 
@@ -165,6 +166,30 @@ const browserEnvironment: MushafPrefetchEnvironment = {
     }
   },
 };
+
+/** Separate idle batches, limited to the open assignment or Quran Wird. */
+export function prefetchTafsir(pages: readonly number[], env = browserEnvironment) {
+  let stopped = false;
+  const allowed = () =>
+    !stopped && env.isControlled() && env.isOnline() && !env.savesData();
+  if (!allowed()) return;
+  const queue = [...new Set(pages)].flatMap((page) =>
+    TAFSIR_EDITIONS.map(({ id }) => tafsirPageUrl(id, page)),
+  );
+  function schedule() {
+    if (!queue.length || !allowed()) return;
+    env.scheduleIdle(() => {
+      if (!allowed()) return;
+      void Promise.all(
+        queue.splice(0, BATCH_SIZE).map((url) => env.warm(url).catch(() => undefined)),
+      ).then(schedule);
+    });
+  }
+  schedule();
+  return () => {
+    stopped = true;
+  };
+}
 
 const prefetch = createMushafPrefetch(browserEnvironment);
 
