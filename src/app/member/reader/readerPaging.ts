@@ -44,3 +44,32 @@ export function prefetchNeighbors(pages: readonly number[], index: number): void
   void getPage(pages[index + 1] ?? current);
   void getPage(pages[index - 1] ?? current);
 }
+
+/** Which side of the open mushaf a page lies on. */
+export type MushafSide = 'right' | 'left';
+
+/**
+ * The Madinah mushaf opens right to left with Al-Fatiha on a right-hand page,
+ * so every odd page is a right-hand page and every even page a left-hand one.
+ */
+export function mushafSide(page: number): MushafSide {
+  return page % 2 === 1 ? 'right' : 'left';
+}
+
+/** Most page-edge lines the reader draws beside a page. */
+export const MAX_PAGE_EDGE_LINES = 6;
+
+/**
+ * How thick the stack of leaves looks on a page's outer side. Under a
+ * right-hand page lie the leaves already turned; under a left-hand page, the
+ * leaves still to come. So the right stack grows and the left stack shrinks as
+ * the reading advances, the way the book feels in the hand. Never below one
+ * line: the edge is also what tells the two sides apart.
+ */
+export function pageEdgeLines(page: number): number {
+  const clamped = clampPage(page);
+  const leavesUnder =
+    mushafSide(clamped) === 'right' ? (clamped - 1) / 2 : (TOTAL_PAGES - clamped) / 2;
+  const mostLeaves = (TOTAL_PAGES - 2) / 2;
+  return 1 + Math.round((leavesUnder / mostLeaves) * (MAX_PAGE_EDGE_LINES - 1));
+}

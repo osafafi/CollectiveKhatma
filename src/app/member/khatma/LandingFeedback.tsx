@@ -1,6 +1,6 @@
 import { Stack, Typography } from '@mui/material';
 import { memberHash } from '@/app/routing/routes';
-import { ErrorState } from '@/components/feedback';
+import { ErrorState, KhatmaSkeleton } from '@/components/feedback';
 import { AppButton, SurfaceCard } from '@/components/primitives';
 import { strings } from '@/content/strings.ar';
 
@@ -24,13 +24,13 @@ export function LandingFeedback({ kind }: { kind: LandingFeedbackKind }) {
           {strings.member.khatmasHeading}
         </AppButton>
       )}
-      {kind === 'error' ? (
+      {kind === 'loading' ? (
+        <KhatmaSkeleton landing />
+      ) : kind === 'error' ? (
         <ErrorState message={strings.member.connectionError} />
       ) : (
         <SurfaceCard>
-          <Typography color="text.secondary">
-            {kind === 'loading' ? strings.common.loading : strings.member.noKhatmas}
-          </Typography>
+          <Typography color="text.secondary">{strings.member.noKhatmas}</Typography>
         </SurfaceCard>
       )}
     </Stack>

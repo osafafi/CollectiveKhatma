@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  prefetchTafsir,
   createMushafPrefetch,
   mushafPrefetchOrder,
   type MushafPrefetchEnvironment,
 } from '@/app/member/install/mushafPrefetch';
+import { TAFSIR_EDITIONS, tafsirPageUrl } from '@/content/quran/tafsir';
 import { quranMetadataUrls, quranPageUrl } from '@/content/quran/loader';
 
 const TOTAL_FILES = 604 + quranMetadataUrls.length;
@@ -48,6 +50,33 @@ async function drain(idle: (() => void)[]): Promise<void> {
     await runSlice(idle);
   }
 }
+
+describe('assignment tafsir prefetch', () => {
+  it('warms only the requested pages in both editions, once per list', async () => {
+    const { environment, warmed, idle } = harness();
+    prefetchTafsir([9, 2, 9], environment);
+    expect(warmed).toEqual([]);
+    await drain(idle);
+    expect(warmed).toEqual(
+      [9, 2].flatMap((page) => TAFSIR_EDITIONS.map(({ id }) => tafsirPageUrl(id, page))),
+    );
+  });
+  it('respects worker control, connectivity, Data Saver and reader unmount', async () => {
+    for (const overrides of [
+      { isControlled: () => false },
+      { isOnline: () => false },
+      { savesData: () => true },
+    ]) {
+      const { environment, idle } = harness(overrides);
+      prefetchTafsir([1], environment);
+      expect(idle).toHaveLength(0);
+    }
+    const { environment, idle, warmed } = harness();
+    prefetchTafsir([1], environment)?.();
+    await drain(idle);
+    expect(warmed).toEqual([]);
+  });
+});
 
 describe('mushaf prefetch order', () => {
   it('reads the given pages first, then the rest of the mushaf ascending', () => {

@@ -40,6 +40,10 @@ if (!serviceWorker.includes(MEMBER_ENTRY)) {
   );
 }
 
+if (serviceWorker.includes('quran/tafsir/')) {
+  failures.push('sw.js must leave tafsir pages out of the member shell precache.');
+}
+
 if (!serviceWorker.includes(QURAN_CACHE_NAME)) {
   failures.push(
     `sw.js has no "${QURAN_CACHE_NAME}" runtime route — mushaf pages would be ` +

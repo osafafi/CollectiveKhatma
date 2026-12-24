@@ -53,6 +53,9 @@ export interface CustomThemeTokens {
   btnShadow: string;
   ayahGlowTop: string;
   ayahGlowBottom: string;
+  pageEdgePaper: string;
+  pageEdgeLine: string;
+  pageSpineShade: string;
   /** Resolved card background — a gradient string, or a solid color for strength "none". */
   cardBg: string;
   primaryBtnGradient: string;
@@ -118,6 +121,9 @@ export function createKhatmaTheme(
     btnShadow: t.btnShadow,
     ayahGlowTop: t.ayahGlowTop,
     ayahGlowBottom: t.ayahGlowBottom,
+    pageEdgePaper: t.pageEdgePaper,
+    pageEdgeLine: t.pageEdgeLine,
+    pageSpineShade: t.pageSpineShade,
     cardBg: cardGradient(mode, opts.cardStrength ?? 'subtle', opts.cardAngle ?? 160),
     primaryBtnGradient: primaryBtnGradient(mode),
     medals: MEDALS[mode],

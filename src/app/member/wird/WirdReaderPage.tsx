@@ -20,13 +20,16 @@ import type { Khatma, WirdCompletion } from '@/domain/types';
 import { wirdCompletedOn } from '@/domain/wird';
 import { startMushafPrefetch } from '../install/mushafPrefetch';
 import { markAssignedPageRead } from '../readingPlace';
+import { KhatmaDuaButton } from '../reader/KhatmaDuaButton';
 import {
+  MushafPageFrame,
   QuranPageContent,
   ReaderBackground,
   ReaderNav,
   StickyChrome,
 } from '../reader/readerParts';
 import { clampIndex, openingIndex, prefetchNeighbors } from '../reader/readerPaging';
+import { useAyahInsight } from '../reader/insight/useAyahInsight';
 import { useQuranPage } from '../reader/useQuranPage';
 import { RecitationDock } from '@/components/recitation';
 import { useReaderRecitation } from '../recitation/useReaderRecitation';
@@ -129,6 +132,7 @@ function WirdQuranReader({
   useEffect(() => prefetchNeighbors(pages, index), [index, pages]);
   useEffect(() => startMushafPrefetch(pages), [pages]);
   const loaded = useQuranPage(page);
+  const insight = useAyahInsight(loaded, pages);
   const recitation = useReaderRecitation({
     displayedPage: page,
     loaded,
@@ -142,13 +146,24 @@ function WirdQuranReader({
       <ReaderBackground />
       <Box>
         <WirdReaderHeader wird={wird} memberName={memberName} />
+        {insight.hint}
         <RecitationDock {...recitation.dock} />
-        <QuranPageContent
-          loaded={loaded}
-          showSurahName
-          activeKey={recitation.activeKey}
-          onAyahTap={recitation.onAyahTap}
-        />
+        {insight.sheet}
+        <MushafPageFrame
+          page={page}
+          position={index}
+          onTurn={(turn) => go(index + (turn === 'next' ? 1 : -1))}
+          canNext={index < pages.length - 1}
+          canPrev={index > 0}
+        >
+          <QuranPageContent
+            {...insight.pageProps}
+            loaded={loaded}
+            showSurahName
+            activeKey={recitation.activeKey}
+            onAyahTap={recitation.onAyahTap}
+          />
+        </MushafPageFrame>
       </Box>
       <StickyChrome>
         <ReaderNav
@@ -158,6 +173,7 @@ function WirdQuranReader({
           atEnd={index === pages.length - 1}
           indicator={`${strings.reader.page} ${toWesternDigits(page)}`}
           progressIndicator={`${toWesternDigits(index + 1)} ${strings.reader.of} ${toWesternDigits(pages.length)}`}
+          extra={<KhatmaDuaButton />}
         />
       </StickyChrome>
       <WirdFinishAction

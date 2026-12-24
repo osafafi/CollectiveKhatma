@@ -116,7 +116,11 @@ function PendingWirdEntry({ wird, memberId }: { wird: Khatma; memberId: string }
           spacing={2}
           sx={{ flex: 1, alignItems: 'center', justifyContent: 'space-between' }}
         >
-          <Typography component="h3" variant="subtitle1" sx={{ fontWeight: 800 }}>
+          <Typography
+            component="h3"
+            variant="subtitle1"
+            sx={{ minWidth: 0, fontWeight: 800, overflowWrap: 'anywhere' }}
+          >
             {title}
           </Typography>
           <StatusChip
@@ -177,7 +181,11 @@ function PendingAssignmentEntry({
             justifyContent: 'space-between',
           }}
         >
-          <Typography component="h3" variant="subtitle1" sx={{ fontWeight: 800 }}>
+          <Typography
+            component="h3"
+            variant="subtitle1"
+            sx={{ minWidth: 0, fontWeight: 800, overflowWrap: 'anywhere' }}
+          >
             {title}
           </Typography>
           <StatusChip tone="accent" label={pagesCount(chunk.pages.length)} />

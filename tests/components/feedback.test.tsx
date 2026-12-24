@@ -8,6 +8,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  MushafPageSkeleton,
 } from '@/components/feedback';
 import { strings } from '@/content/strings.ar';
 
@@ -27,6 +28,16 @@ describe('Feedback primitives', () => {
       </AppThemeProvider>,
     );
     expect(screen.getByRole('status')).toHaveTextContent('Custom loading');
+  });
+
+  it('exposes one loading status and a page of reading-scale lines', () => {
+    renderThemed(<MushafPageSkeleton />);
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent(strings.common.loading);
+    expect(status.querySelectorAll('.quran-text .MuiSkeleton-root')).toHaveLength(15);
+    expect(status.querySelector('.quran-text')?.firstElementChild).toHaveStyle({
+      height: '2.5em',
+    });
   });
 
   it('EmptyState shows the default message plus an optional action', () => {

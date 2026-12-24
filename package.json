@@ -23,6 +23,7 @@
     "seed": "tsx scripts/seed-emulator.ts",
     "migrate:schema": "tsx scripts/migrate-firestore-schema.ts",
     "build:quran": "tsx scripts/build-quran-data.ts",
+    "build:tafsir": "tsx scripts/build-tafsir-data.ts",
     "deploy:rules": "firebase deploy --only firestore:rules --project collectivekhatma --non-interactive"
   },
   "engines": {

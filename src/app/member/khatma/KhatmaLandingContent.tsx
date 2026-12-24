@@ -1,13 +1,12 @@
+import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded';
 import { Stack, Typography } from '@mui/material';
-import { memberHash } from '@/app/routing/routes';
-import { HeroHeader } from '@/components/navigation';
-import { AppButton, KhatmaSeriesArtwork, NoticeBanner } from '@/components/primitives';
+import { NoticeBanner } from '@/components/primitives';
 import { strings } from '@/content/strings.ar';
 import { toWesternDigits } from '@/content/quran/symbols';
 import { warningLevel } from '@/domain/distribution';
-import { activeKhatmaIdsInSeries, completedInSeries, seriesTitle } from '@/domain/series';
+import { activeKhatmaIdsInSeries, completedInSeries } from '@/domain/series';
 import type { Assignment, Khatma, Person } from '@/domain/types';
-import { useMemberIdentity } from '../memberIdentityContext';
+import { SERIES_HERO_OVERLAP, SeriesLandingHero } from '../SeriesLandingHero';
 import { formatIsoDate } from './formatting';
 import { GroupProgressCard } from './GroupProgressCard';
 import { HistoryCard } from './HistoryCard';
@@ -31,53 +30,34 @@ export function KhatmaLandingContent({
   memberId,
   paused,
 }: KhatmaLandingContentProps) {
-  const { member } = useMemberIdentity();
   const mine = assignments.find((assignment) => assignment.memberId === memberId);
   const warning = mine ? warningLevel(mine.missedStreak) : 'none';
   const history = completedInSeries(allKhatmas, khatma.seriesId);
   const activeSeriesKhatmaIds = activeKhatmaIdsInSeries(allKhatmas, khatma.seriesId);
-  const title = seriesTitle(khatma, toWesternDigits);
+  // A notice is see-through, so one that leads the page stays clear of the hero.
+  const noticeLeads = warning !== 'none' || paused;
 
   return (
-    <Stack
-      component="section"
-      spacing={4}
-      data-react-surface="member"
-      data-route="khatma"
-    >
-      <HeroHeader
-        eyebrow={member?.name ? `${strings.member.greeting}، ${member.name}` : undefined}
-        title={title}
-        titleComponent="h1"
-        avatar={
-          <KhatmaSeriesArtwork
-            variant="avatar"
-            imageName={khatma.imageName}
-            alt={strings.admin.seriesImageAlt}
-            size={62}
-          />
-        }
-        avatarVariant="plain"
-        action={
-          <AppButton
-            quiet
-            variant="text"
-            href={memberHash.khatmas()}
-            sx={(theme) => ({ color: theme.custom.heroInk })}
-          >
-            {strings.member.khatmasHeading}
-          </AppButton>
-        }
-        sx={{ pb: 11 }}
-      >
+    <Stack component="section" data-react-surface="member" data-route="khatma">
+      <SeriesLandingHero series={khatma} overlapped={!noticeLeads}>
         <RoundLine khatma={khatma} />
-      </HeroHeader>
+      </SeriesLandingHero>
 
       {/* Cards overlap the hero's rounded bottom edge, per mock 2a. */}
-      <Stack spacing={4} sx={{ mt: -10, position: 'relative', zIndex: 1 }}>
+      <Stack
+        spacing={4}
+        sx={{
+          mt: noticeLeads ? 4 : -SERIES_HERO_OVERLAP,
+          position: 'relative',
+          zIndex: 1,
+        }}
+      >
         {warning !== 'none' ? (
-          <NoticeBanner tone={warning === 'red' ? 'danger' : 'warning'}>
-            ⚠ {strings.member.warningNote}
+          <NoticeBanner
+            icon={<WarningAmberRoundedIcon fontSize="inherit" />}
+            tone={warning === 'red' ? 'danger' : 'warning'}
+          >
+            {strings.member.warningNote}
           </NoticeBanner>
         ) : null}
 

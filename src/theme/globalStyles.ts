@@ -116,6 +116,19 @@ export function retainedGlobalStyles(theme: Theme) {
         `color ${theme.custom.motion.base} ${theme.custom.motion.easing}`,
       ].join(', '),
     },
+    '@media (pointer: coarse)': {
+      '.quran-text:has(.ayah)': {
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
+        WebkitTouchCallout: 'none',
+      },
+    },
+    // The ayah whose tafsir sheet is open: a translucent emerald wash, so it
+    // layers over the gold recitation glow and never reflows the lines.
+    '.ayah.is-selected': {
+      backgroundColor: theme.custom.tabActiveBg,
+      boxShadow: `inset 0 -2px ${theme.palette.primary.main}`,
+    },
     '.ayah.is-reciting': {
       '--ayah-glow-top': theme.custom.ayahGlowTop,
       '--ayah-glow-bottom': theme.custom.ayahGlowBottom,
@@ -176,6 +189,20 @@ export function retainedGlobalStyles(theme: Theme) {
       '90%, 100%': { transform: 'translateX(100%)' },
     },
 
+    // A mushaf page replacing another slides in from the side it lies on: the
+    // next page from the left, the previous one from the right. The RTL stylis
+    // pass mirrors `translateX`, so the offsets are written for LTR here: +32px
+    // in this file is 32px to the left on screen. Not filled forwards, so a
+    // swipe can move the page again once it has landed.
+    '@keyframes pageFromNext': {
+      from: { opacity: 0, transform: 'translateX(32px)' },
+      to: { opacity: 1, transform: 'none' },
+    },
+    '@keyframes pageFromPrev': {
+      from: { opacity: 0, transform: 'translateX(-32px)' },
+      to: { opacity: 1, transform: 'none' },
+    },
+
     // Reduced-motion users get the final state of everything immediately.
     '@media (prefers-reduced-motion: reduce)': {
       '*, *::before, *::after': {
@@ -183,5 +210,21 @@ export function retainedGlobalStyles(theme: Theme) {
         transition: 'none !important',
       },
     },
+    '@keyframes skeletonSweep': {
+      from: { transform: 'translateX(100%)' },
+      to: { transform: 'translateX(-100%)' },
+    },
+    '@keyframes screenEnter': {
+      from: { opacity: 0.55, transform: 'translateY(6px)' },
+      to: { opacity: 1, transform: 'none' },
+    },
+    ...(typeof window === 'undefined' || typeof window.matchMedia !== 'function'
+      ? {
+          '*, *::before, *::after': {
+            animation: 'none !important',
+            transition: 'none !important',
+          },
+        }
+      : {}),
   } as const;
 }

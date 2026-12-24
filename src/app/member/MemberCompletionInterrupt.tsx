@@ -1,18 +1,17 @@
-import { Box, Stack, Typography } from '@mui/material';
 import { shallowEqual } from 'react-redux';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useDu3aAcknowledgement } from '@/app/persistence';
 import {
   selectAssignmentsForKhatma,
+  selectAssignmentsListener,
   selectContent,
   selectKhatmas,
   useAppSelector,
 } from '@/app/store';
-import { AppButton } from '@/components/primitives';
-import { DEFAULT_DU3A_TEXT, strings } from '@/content/strings.ar';
-import { khatmaProgress } from '@/domain/progress';
+import { DEFAULT_DU3A_TEXT } from '@/content/strings.ar';
+import { owesKhatmaDua } from '@/domain/khatmaDua';
 import type { Khatma } from '@/domain/types';
-import { isKhatma } from '@/domain/wird';
+import { KhatmaCompletionScreen } from './KhatmaCompletionScreen';
 import { useMemberIdentity } from './memberIdentityContext';
 
 interface MemberCompletionInterruptProps {
@@ -23,18 +22,28 @@ interface MemberCompletionInterruptProps {
  * Replace the designated reciter’s route with the first unacknowledged completion.
  * Assignment subscriptions remain mounted above this boundary, while the shell
  * (including any reader and all navigation) is torn down until acknowledgement.
+ *
+ * A khatma is only `active` and fully read until the next distribution closes
+ * it, which can be minutes later, so a recently `completed` khatma still owes
+ * its reciter the du'a (rule: `owesKhatmaDua`).
  */
 export function MemberCompletionInterrupt({ children }: MemberCompletionInterruptProps) {
   const { memberId } = useMemberIdentity();
+  // Judged against the moment the app was opened, so the list stays stable.
+  const [now] = useState(() => Date.now());
   const completedKhatmas = useAppSelector(
     (state) =>
-      selectKhatmas(state).filter(
-        (khatma) =>
-          isKhatma(khatma) &&
-          khatma.status === 'active' &&
-          khatma.duaReciterId === memberId &&
-          khatma.memberIds.includes(memberId) &&
-          khatmaProgress(khatma, selectAssignmentsForKhatma(state, khatma.id)).complete,
+      selectKhatmas(state).filter((khatma) =>
+        owesKhatmaDua({
+          khatma,
+          memberId,
+          // Only a snapshot that has arrived can say that nothing is pending.
+          assignments:
+            selectAssignmentsListener(state, khatma.id)?.status === 'ready'
+              ? selectAssignmentsForKhatma(state, khatma.id)
+              : undefined,
+          now,
+        }),
       ),
     shallowEqual,
   );
@@ -96,37 +105,10 @@ function CompletionCandidate({
   if (acknowledged || khatma.duaReciterId !== memberId) return next;
 
   return (
-    <Box
-      component="main"
-      data-react-surface="member"
-      data-route="completion"
-      sx={{
-        minHeight: '70vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        p: 4,
-      }}
-    >
-      <Stack
-        spacing={6}
-        sx={{ mx: 'auto', width: '100%', maxWidth: 576, textAlign: 'center' }}
-      >
-        <Typography component="h1" variant="h2" color="primary.main">
-          {strings.member.khatmaComplete}
-        </Typography>
-
-        <Typography component="h2" variant="h3">
-          {strings.member.du3aHeading}
-        </Typography>
-        <Box component="p" className="quran-text" sx={{ m: 0 }}>
-          {content?.du3aText ?? DEFAULT_DU3A_TEXT}
-        </Box>
-
-        <AppButton onClick={acknowledge} sx={{ alignSelf: 'center' }}>
-          {strings.common.done}
-        </AppButton>
-      </Stack>
-    </Box>
+    <KhatmaCompletionScreen
+      khatma={khatma}
+      duaText={content?.du3aText ?? DEFAULT_DU3A_TEXT}
+      onDone={acknowledge}
+    />
   );
 }

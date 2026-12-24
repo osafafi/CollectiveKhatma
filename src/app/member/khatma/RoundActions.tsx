@@ -35,8 +35,12 @@ export function RoundActions({
 
   if (done) {
     return (
-      <NoticeBanner tone="success" sx={{ textAlign: 'center', fontWeight: 600 }}>
-        ✓ {strings.member.doneToday}
+      <NoticeBanner
+        icon={<CheckRoundedIcon fontSize="inherit" />}
+        tone="success"
+        sx={{ textAlign: 'center', fontWeight: 600 }}
+      >
+        {strings.member.doneToday}
       </NoticeBanner>
     );
   }
@@ -58,10 +62,20 @@ export function RoundActions({
         : null;
 
   return (
-    <Stack spacing={2}>
-      <ReadPagesButton seriesId={khatmaId} resumePage={resumePage} />
+    <Stack
+      spacing={2}
+      useFlexGap
+      sx={{
+        display: 'grid',
+        gridTemplateRows: 'repeat(2, 1fr)',
+        gridTemplateColumns: 'minmax(0, 1fr)',
+      }}
+    >
+      <ReadPagesButton hero seriesId={khatmaId} resumePage={resumePage} />
       <AppButton
         hero
+        gold
+        aria-busy={finish.isPending}
         startIcon={<CheckRoundedIcon />}
         disabled={finish.isPending}
         onClick={finish.run}

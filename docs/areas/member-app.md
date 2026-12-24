@@ -11,7 +11,8 @@ Start files:
 - Wird UI: `src/app/member/wird/`
 - Reader: `src/app/member/reader/`
 - Recitation: `src/app/member/recitation/` (engine, provider, Settings card)
-- Completion: `src/app/member/MemberCompletionInterrupt.tsx`
+- Completion: `src/app/member/MemberCompletionInterrupt.tsx` (who owes the
+  du'a), `KhatmaCompletionScreen.tsx` (what they see)
 - Feedback form: `src/app/member/MemberFeedbackSection.tsx`
 - Persistence: `src/app/persistence/browserPersistence.ts`
 
@@ -21,7 +22,7 @@ Tests: `member-identity`, `member-khatma-routes`, `member-reader`,
 `member-completion`, `member-personal-settings`, `member-integration`,
 `member-offline`, `finish-queue`, `recitation-engine`,
 `member-recitation-settings`, `member-recitation`, `recitation-playlist`,
-`recitation-bridges`.
+`recitation-bridges`, `page-swipe`, domain `khatma-summary`.
 
 Hard rules:
 
@@ -34,6 +35,16 @@ Hard rules:
   worker controls the page, so it never runs on a first visit, in development,
   or in tests, and it stands down for Data Saver and while offline. The
   assigned reader pushes the member's own chunk to the front of it.
+- Assigned and Quran Wird readers also warm both tafsir editions for their own
+  page list in separate idle batches under the same worker, network and Data
+  Saver conditions. Free browse loads them on demand. A failed load can be
+  retried from the sheet without reloading the mushaf.
+- In all three mushaf readers, hold an ayah for 450 ms to open its tafsir,
+  available word meanings and edition credits. Scrolling, movement over 10 px,
+  release or cancellation aborts the hold. A completed hold consumes the tap
+  so playback continues. Previous and next stay on the displayed page. Copy
+  includes the ayah and its surah and verse reference. Dismissing the inline
+  hint or opening the sheet stores `khatma.ayahInsightSeen` on this device.
 - `MemberShell` renders the offline banner above the shell frame rather than
   inside the content column, because routed heroes cancel that column's padding
   to bleed to the top edge and would ride up over it. `useOnlineStatus` owns the
@@ -54,8 +65,7 @@ Hard rules:
   member's completed-khatma assignment histories for read-only insights, then
   releases those historical listeners when the route unmounts. It likewise
   retains current and archived Wird logs involving the current or a past assignee.
-- Active Wirds appear beside khatmas as gold-toned cards (gold `SurfaceCard`
-  and `HeroHeader` tones) with an accent `ورد يومي` badge.
+- Active Wirds appear beside khatmas on blue cards with a blue daily Wird badge.
   A Quran Wird uses the assigned Quran reader over its fixed Surah/Juz page set;
   a custom-du'a Wird uses a text-reading view. Both expose
   `أتممت وردي اليومي` and the same rotating daily-du'a popup as khatma finishes.
@@ -69,6 +79,15 @@ Hard rules:
   date, tap timestamp, content kind, and exact page snapshot so an offline finish
   credits what the member actually read even if the admin edits the Wird before
   replay. Completion is idempotent per member/Wird/date.
+- The khatmas list shows two card placeholders until its first snapshot, then
+  shows the empty message only for a loaded list without active entries.
+  Landing loading feedback shows a hero and two cards. Both keep the loading
+  message in a status region. Stored entries render immediately. Personal
+  insights render from available snapshots and update as history arrives.
+- Member screen entry uses opacity and a short upward translation over
+  `motion.base`. Only the route name keys the content inside the shell, so
+  page turns keep the reader mounted and the offline banner and navigation
+  stay still. The settings disclosure state lives above that key.
 - Member tabs, right to left: khatmas, personal, settings, then the free-browse
   mushaf at the far left (bottom of the desktop rail). The mushaf tab is tinted
   gold (`tone: 'gold'`) even while idle, so a member reading their pages does
@@ -131,6 +150,23 @@ Hard rules:
 - Completion interrupts only the designated duaa reader and hides their normal
   nav until acknowledged. Other members, and khatmas without a designated reader,
   do not show the completion popup. The separate daily prayer is unchanged.
+- The rule is `owesKhatmaDua` (`src/domain/khatmaDua.ts`). An active khatma owes
+  the du'a once its pool is empty and no chunk is pending, judged only from an
+  assignments snapshot that has arrived and is not empty. A khatma already
+  flipped to `completed` (the next distribution does that, often minutes after
+  the last page is read) keeps owing it for 7 days after `completedAt`, provided
+  its pool is empty; an early admin close with pages left never asks. The
+  acknowledgement stays per device, so a second device asks again.
+- The screen (`KhatmaCompletionScreen`) names the khatma and its completion date
+  because it can open days later. Its hero sets the series artwork in an
+  eight-pointed star and states three figures read off the khatma document by
+  `khatmaSummary` (`src/domain/khatmaSummary.ts`): pages, participants, and days
+  from creation to closing. A khatma that is fully read but not closed yet has
+  no length, so its third figure is its round count. Nothing is estimated; the
+  figures count up with the shared `CountUp`. Below,
+  the du'a sits in a gold double frame headed `دعاء ختم القرآن`, with a line
+  telling the member they are this khatma's reciter, then the single `تم`
+  button.
 - Other members' warning levels are never shown.
 - Feedback is trimmed, must contain 10–500 characters, and creates a fresh unread
   document with the selected member id and current name on every submission.
@@ -142,8 +178,12 @@ Hard rules:
   JSON map of tuned voices only), `khatma.du3aAck.${khatmaId}`,
   `khatma.pendingFinishes` (the offline finish queue, owned by
   `src/app/operations/finishQueue.ts` rather than by `browserPersistence`).
-- `MemberHero` shows the member name app-wide (greeting variant on lists,
-  title variant on Settings); the khatmas list also shows a read-only
+- `SeriesLandingHero` gives khatmas and Wirds a compact emerald or blue hero.
+  A round right-arrow link returns to the list. The numbered title beside
+  the artwork uses at most two lines, with round or Wird details below.
+  The round card pairs equal-size emerald reading and gold finish actions.
+- `MemberHero` greets members on the list and personal page and shows the
+  Settings title with the member name. The khatmas list shows a read-only
   "previous" disclosure of completed khatmas the member took part in. It is
   collapsed by default so active and completed khatmas cannot read as one list;
   its rows are not links and show the series artwork, numbered series title,
@@ -154,14 +194,17 @@ Hard rules:
   that khatma's assigned reader where the member left off; its page tiles sit
   below the card link, never inside it. An empty message replaces the list when
   every current chunk is done.
-- The personal page has a standalone gradient `احتفظ بصفحاتي` switch card.
+- The personal page shows pending reading first, then totals and insights.
+  The final `حسابي` card groups identity switching, pause or resume and
+  the `احتفظ بصفحاتي` switch.
   While enabled it shows an orange accumulation warning, and unread rounds are
   combined into one pending card and one assigned-reader page set. Finishing
   that accumulated set switches the preference off automatically.
 - The personal page's Quran summary (`PersonalReadingInsights`) mirrors the
   reference donut layout and keeps its four gradient statistic tiles inside
-  the same completion card. It derives every value from existing snapshots, with
-  no persisted counters. Lifetime pages read count every credited page, repeats
+  the same completion card. The page number, ring percentage and four tile
+  totals count up together on entry. It derives every value from existing
+  snapshots, with no persisted counters. Lifetime pages read count every credited page, repeats
   included, and never fall below the roster's unique `completedPages` (which
   still holds pages from khatmas that no longer list the member). Full khatmas =
   lifetime pages ÷ 604, rounded down, shown as the counter at the title row's
@@ -280,9 +323,39 @@ Hard rules:
   chunks, and done marks an admin cleared never appear.
 - Assigned-reader navigation follows RTL book direction: previous is on the
   right, next is on the left, and both enabled actions share the primary style.
-- Every Quran page in both readers attaches a centered, content-width green tab
-  to the reader header with its earliest surah's name and Western-digit number.
-  On a shared boundary page, the later surah keeps its in-page heading.
+- Between those two buttons, beside the page indicator, the assigned reader and
+  the Quran Wird reader show one round du'a button (`KhatmaDuaButton`, the
+  drawn `DuaHandsIcon`, named `دعاء ختم القرآن`). It opens the admin's du'a of khatm
+  al-Quran from Settings (the starter text when none is saved) in the shared
+  `DuaDialog`, for members who read it after every round. It records nothing:
+  no finish, no acknowledgement. The free-browse reader has no such button. The
+  bar's centre holds the indicator and at most that one icon.
+- Every Quran page in the three readers sits in a `MushafPageFrame` that shows
+  which side of the open mushaf it is: odd pages are right-hand pages with the
+  stacked page edges on the right and the spine shade on the left, even pages
+  mirror that. The stack has 1 to 6 hairlines (`pageEdgeLines`): under a
+  right-hand page lie the leaves already turned, under a left-hand page the
+  leaves still to come, so the right stack thickens and the left one thins as
+  the reading advances. Decoration only: hidden from assistive tech, no pointer
+  events.
+- Every Quran page opens with a running head, as a printed mushaf does: the
+  page's earliest surah in a gold cartouche on the right and its juz on the
+  left (`PageRunningHead`), and closes on its page number between two hairlines
+  (`PageFolio`). The head is as tall as the floating play button, which rests
+  over its left end. On a shared boundary page, the later surah keeps its
+  in-page heading.
+- A sideways swipe turns the page in all three readers (`usePageSwipe`, touch
+  and pen only). The next page lies to the left, so dragging the page rightward
+  brings it in and dragging leftward goes back. The page follows the finger,
+  turns past 64px, and barely gives where the reader has no page that way. A
+  vertical drag stays a scroll, and the press-and-hold verse sheet is unaffected
+  (a hold cancels once the finger moves). The page that arrives slides in from
+  the side it lies on, by button or by swipe; in the assigned and Wird readers
+  that side follows the position in the chunk, since a chunk can wrap from page
+  604 to page 1.
+- The previous and next buttons carry rounded chevron icons that point the way
+  the page moves, not text glyphs, so their names are just `السابقة` and
+  `التالية`.
 - The free-browse reader keeps its surah and juz selects synchronized with the
   displayed page, including during previous/next navigation.
 - The assigned reader opens with a compact grid header: the daily-pages title

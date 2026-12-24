@@ -1,3 +1,5 @@
+import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
+import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded';
 import {
   Box,
   FormControlLabel,
@@ -151,7 +153,8 @@ function KhatmaMemberRow({
             <StatusChip
               size="small"
               tone={level === 'red' ? 'danger' : 'warning'}
-              label={`⚠ ${name} · ${
+              icon={<WarningAmberRoundedIcon fontSize="inherit" />}
+              label={`${name} · ${
                 level === 'red'
                   ? strings.admin.warningRedWord
                   : strings.admin.warningYellowWord
@@ -264,6 +267,7 @@ function ChunkChip({ assignment, chunk, done, onToggle }: ChunkChipProps) {
       size="small"
       clickable
       tone={done ? 'success' : 'neutral'}
+      icon={done ? <CheckRoundedIcon fontSize="inherit" /> : undefined}
       label={label}
       title={done ? strings.admin.undo : strings.admin.markDone}
       onClick={onToggle}

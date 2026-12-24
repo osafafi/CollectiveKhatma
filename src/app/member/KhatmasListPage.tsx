@@ -1,3 +1,4 @@
+import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
 import { useState } from 'react';
 import { Grid, Stack, Typography } from '@mui/material';
 import { shallowEqual } from 'react-redux';
@@ -10,7 +11,7 @@ import {
   selectWirdCompletions,
   useAppSelector,
 } from '@/app/store';
-import { ErrorState } from '@/components/feedback';
+import { ErrorState, KhatmaSkeleton } from '@/components/feedback';
 import {
   KhatmaSeriesArtwork,
   CollapsibleCard,
@@ -114,9 +115,9 @@ export function KhatmasListPage() {
 
       {listener.status === 'error' || assignmentError ? (
         <ErrorState message={strings.member.connectionError} />
+      ) : khatmas.length === 0 && listener.status !== 'ready' ? (
+        <KhatmaSkeleton />
       ) : activeCount === 0 ? (
-        // Preserve the baseline quirk: this empty card also appears before the
-        // global khatma listener's first snapshot; there is no list spinner.
         <SurfaceCard>
           <Typography color="text.secondary">{strings.member.noKhatmas}</Typography>
         </SurfaceCard>
@@ -244,7 +245,11 @@ function WirdSeriesCard({
         />
         <Stack spacing={1.5} sx={{ flex: 1, minWidth: 0 }}>
           <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between' }}>
-            <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 800 }}>
+            <Typography
+              component="h2"
+              variant="subtitle1"
+              sx={{ minWidth: 0, fontWeight: 800, overflowWrap: 'anywhere' }}
+            >
               {title}
             </Typography>
             <StatusChip tone="wird" label={strings.member.wirdBadge} />
@@ -254,10 +259,19 @@ function WirdSeriesCard({
             variant="body2"
             sx={(theme) => ({
               fontWeight: 700,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1,
               color: done ? theme.palette.success.dark : theme.custom.wirdInk,
             })}
           >
-            {done ? `✓ ${strings.member.wirdDoneToday}` : strings.member.wirdPendingToday}
+            {done ? (
+              <>
+                <CheckRoundedIcon fontSize="inherit" /> {strings.member.wirdDoneToday}
+              </>
+            ) : (
+              strings.member.wirdPendingToday
+            )}
           </Typography>
         </Stack>
       </Stack>
@@ -277,7 +291,11 @@ function ArchivedWirdCard({ wird, appear }: { wird: Khatma; appear: number }) {
           size={52}
         />
         <Stack spacing={1}>
-          <Typography component="h3" variant="subtitle1" sx={{ fontWeight: 700 }}>
+          <Typography
+            component="h3"
+            variant="subtitle1"
+            sx={{ minWidth: 0, fontWeight: 700, overflowWrap: 'anywhere' }}
+          >
             {title}
           </Typography>
           <StatusChip tone="wird" label={strings.member.wirdBadge} />
@@ -348,7 +366,11 @@ function KhatmaSeriesCard({
             spacing={2}
             sx={{ alignItems: 'center', justifyContent: 'space-between' }}
           >
-            <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 800 }}>
+            <Typography
+              component="h2"
+              variant="subtitle1"
+              sx={{ minWidth: 0, fontWeight: 800, overflowWrap: 'anywhere' }}
+            >
               {title}
             </Typography>
             <StatusChip tone="primary" label={strings.admin.statusActive} />
@@ -389,7 +411,11 @@ function CompletedKhatmaCard({
           size={52}
         />
         <Stack spacing={1} sx={{ flex: 1, minWidth: 0 }}>
-          <Typography component="h3" variant="subtitle1" sx={{ fontWeight: 700 }}>
+          <Typography
+            component="h3"
+            variant="subtitle1"
+            sx={{ minWidth: 0, fontWeight: 700, overflowWrap: 'anywhere' }}
+          >
             {title}
           </Typography>
           <Typography variant="body2" color="text.secondary">
@@ -420,8 +446,12 @@ function MemberProgressLine({
 
   if (isRoundDone(assignment, chunk.round)) {
     return (
-      <Typography variant="body2" color="success.main" sx={{ fontWeight: 600 }}>
-        ✓ {strings.member.doneToday}
+      <Typography
+        variant="body2"
+        color="success.main"
+        sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 600 }}
+      >
+        <CheckRoundedIcon fontSize="inherit" /> {strings.member.doneToday}
       </Typography>
     );
   }

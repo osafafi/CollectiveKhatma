@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
+import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import { Box, Stack, Typography } from '@mui/material';
 import {
   selectAssignmentsForKhatma,
@@ -34,13 +36,16 @@ import { useMemberIdentity } from '../memberIdentityContext';
 import { useOnlineStatus } from '../useOnlineStatus';
 import { isWird } from '@/domain/wird';
 import { WirdReaderPage } from '../wird/WirdReaderPage';
+import { KhatmaDuaButton } from './KhatmaDuaButton';
 import {
+  MushafPageFrame,
   QuranPageContent,
   ReaderBackground,
   ReaderNav,
   StickyChrome,
 } from './readerParts';
 import { clampIndex, openingIndex, prefetchNeighbors } from './readerPaging';
+import { useAyahInsight } from './insight/useAyahInsight';
 import { useQuranPage } from './useQuranPage';
 import { RecitationDock } from '@/components/recitation';
 import { useReaderRecitation } from '../recitation/useReaderRecitation';
@@ -212,6 +217,7 @@ function AssignedReaderCore({
   }, [pages]);
 
   const loaded = useQuranPage(page);
+  const insight = useAyahInsight(loaded, pages);
   const recitation = useReaderRecitation({
     displayedPage: page,
     loaded,
@@ -234,13 +240,24 @@ function AssignedReaderCore({
           imageName={imageName}
           pageCount={pages.length}
         />
+        {insight.hint}
         <RecitationDock {...recitation.dock} />
-        <QuranPageContent
-          loaded={loaded}
-          showSurahName
-          activeKey={recitation.activeKey}
-          onAyahTap={recitation.onAyahTap}
-        />
+        {insight.sheet}
+        <MushafPageFrame
+          page={page}
+          position={index}
+          onTurn={(turn) => go(index + (turn === 'next' ? 1 : -1))}
+          canNext={index < pages.length - 1}
+          canPrev={index > 0}
+        >
+          <QuranPageContent
+            {...insight.pageProps}
+            loaded={loaded}
+            showSurahName
+            activeKey={recitation.activeKey}
+            onAyahTap={recitation.onAyahTap}
+          />
+        </MushafPageFrame>
       </Box>
       <StickyChrome>
         <ReaderNav
@@ -250,6 +267,7 @@ function AssignedReaderCore({
           atEnd={index === pages.length - 1}
           indicator={indicator}
           progressIndicator={progressIndicator}
+          extra={<KhatmaDuaButton />}
         />
       </StickyChrome>
 
@@ -417,8 +435,18 @@ function FinishFooter({
 
   if (done) {
     return (
-      <NoticeBanner tone="success" sx={{ textAlign: 'center', fontWeight: 600 }}>
-        ✓ {strings.member.doneToday}
+      <NoticeBanner
+        tone="success"
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 1.5,
+          fontWeight: 600,
+        }}
+      >
+        <CheckRoundedIcon aria-hidden="true" fontSize="small" />
+        {strings.member.doneToday}
       </NoticeBanner>
     );
   }
@@ -435,7 +463,14 @@ function FinishFooter({
 
   return (
     <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 4 }}>
-      <AppButton hero disabled={finish.isPending} onClick={finish.run}>
+      <AppButton
+        hero
+        gold
+        aria-busy={finish.isPending}
+        startIcon={<CheckRoundedIcon />}
+        disabled={finish.isPending}
+        onClick={finish.run}
+      >
         {strings.member.finishedToday}
       </AppButton>
       {finish.error ? (
@@ -471,9 +506,10 @@ function ReaderNoticeView({ khatmaId, message }: { khatmaId: string; message: st
         quiet
         variant="text"
         href={memberHash.khatma(khatmaId)}
+        startIcon={<ChevronRightRoundedIcon />}
         sx={{ alignSelf: 'start' }}
       >
-        ‹ {strings.member.back}
+        {strings.member.back}
       </AppButton>
       <SurfaceCard>
         <Typography color="text.secondary">{message}</Typography>

@@ -1,9 +1,14 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemberIdentityBoundary } from '@/app/member/MemberIdentityBoundary';
 import { MemberExperience } from '@/app/member/MemberApp';
+import {
+  MAX_PAGE_EDGE_LINES,
+  mushafSide,
+  pageEdgeLines,
+} from '@/app/member/reader/readerPaging';
 import { writeOperations, type WriteOperations } from '@/app/operations';
-import { strings } from '@/content/strings.ar';
+import { DEFAULT_DU3A_TEXT, strings } from '@/content/strings.ar';
 import type { QuranIndex, QuranPage, Surah } from '@/content/quran/types';
 import type { Assignment, Khatma, Person, RoundChunk } from '@/domain/types';
 import sajdaPage from '../../public/quran/pages/480.json';
@@ -135,6 +140,45 @@ beforeEach(() => {
   loader.getSurahs.mockResolvedValue(SURAHS);
   loader.getQuranIndex.mockResolvedValue(INDEX);
   loader.getPage.mockImplementation((page: number) => Promise.resolve(makePage(page)));
+});
+
+describe('member screen transitions', () => {
+  it.each(['/quran', '/khatma/k1/read'])(
+    'keeps %s mounted through page turns',
+    async (path) => {
+      vi.stubGlobal('matchMedia', () => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }));
+      try {
+        const harness = renderMember({
+          route: path + '/48',
+          data: {
+            roster: [amina],
+            khatmas: [makeKhatma('k1')],
+            assignments: { k1: [makeAssignment(amina.id, [round(1, [48, 49])])] },
+          },
+        });
+        await screen.findByText(/page-body-48/);
+        const main = screen.getByRole('main');
+        const before = main.firstElementChild!;
+        const animation = getComputedStyle(before).animation;
+        expect(animation).toContain('screenEnter');
+        await harness.user.click(screen.getByRole('button', { name: /التالية/ }));
+        await screen.findByText(/page-body-49/);
+        expect(window.location.hash).toBe('#' + path + '/49');
+        expect(main.firstElementChild).toBe(before);
+        expect(getComputedStyle(before).animation).toBe(animation);
+        await harness.user.click(screen.getByRole('link', { name: strings.nav.khatmas }));
+        await waitFor(() => expect(main.firstElementChild).not.toBe(before));
+        expect(getComputedStyle(main.firstElementChild!).animation).toBe(animation);
+        harness.unmount();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 });
 
 describe('member browse reader', () => {
@@ -272,6 +316,56 @@ describe('member browse reader', () => {
 
     expect(await screen.findByText(strings.quran.loadError)).toBeVisible();
   });
+
+  it('frames each page as its side of the open mushaf', async () => {
+    const harness = renderMember({ route: '/quran/523', data: { roster: [amina] } });
+    const frame = () => document.querySelector<HTMLElement>('[data-mushaf-side]')!;
+
+    // Odd pages are right-hand pages; this late in the book the stack is thick.
+    expect(await screen.findByText(/page-body-523/)).toBeVisible();
+    expect(frame()).toHaveAttribute('data-mushaf-side', 'right');
+    expect(frame()).toHaveAttribute('data-page-edge-lines', '5');
+    expect(frame()).toContainElement(screen.getByText(/page-body-523/));
+    // The edge is decoration: never announced, never in the way of a tap.
+    expect(frame().querySelector('[data-page-edge]')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+    expect(frame().querySelector('[data-page-edge]')).toHaveStyle({
+      pointerEvents: 'none',
+    });
+
+    await harness.user.click(screen.getByRole('button', { name: /التالية/ }));
+
+    expect(await screen.findByText(/page-body-524/)).toBeVisible();
+    expect(frame()).toHaveAttribute('data-mushaf-side', 'left');
+    expect(frame()).toHaveAttribute('data-page-edge-lines', '2');
+  });
+});
+
+describe('mushaf page side', () => {
+  it('puts odd pages on the right and even pages on the left', () => {
+    expect(mushafSide(1)).toBe('right');
+    expect(mushafSide(2)).toBe('left');
+    expect(mushafSide(523)).toBe('right');
+    expect(mushafSide(604)).toBe('left');
+  });
+
+  it('thickens the right stack and thins the left stack as the reading advances', () => {
+    // Nothing is under page 1 yet and everything is under page 2.
+    expect(pageEdgeLines(1)).toBe(1);
+    expect(pageEdgeLines(2)).toBe(MAX_PAGE_EDGE_LINES);
+    expect(pageEdgeLines(603)).toBe(MAX_PAGE_EDGE_LINES);
+    expect(pageEdgeLines(604)).toBe(1);
+
+    const rightPages = Array.from({ length: 302 }, (_, index) => index * 2 + 1);
+    const leftPages = rightPages.map((page) => page + 1);
+    const lines = (pages: number[]) => pages.map(pageEdgeLines);
+    expect(lines(rightPages)).toEqual([...lines(rightPages)].sort((a, b) => a - b));
+    expect(lines(leftPages)).toEqual([...lines(leftPages)].sort((a, b) => b - a));
+    // The edge is what tells the two sides apart, so it never disappears.
+    expect(Math.min(...lines(rightPages), ...lines(leftPages))).toBe(1);
+  });
 });
 
 describe('member assigned reader', () => {
@@ -313,11 +407,11 @@ describe('member assigned reader', () => {
       name: 'سورة البقرة 2',
     });
     expect(surahLabel).toBeVisible();
-    expect(surahLabel).toHaveStyle({
-      width: 'fit-content',
-      minHeight: '40px',
-      alignSelf: 'center',
-    });
+    // The running head pairs the surah with the page's juz, and the page
+    // closes on its own number.
+    const head = surahLabel.closest<HTMLElement>('[data-page-head]')!;
+    expect(within(head).getByText(`${strings.reader.juz} 1`)).toBeVisible();
+    expect(screen.getByRole('img', { name: `${strings.reader.page} 10` })).toBeVisible();
     expect(await screen.findByText(/page-body-10/)).toBeVisible();
 
     await harness.user.click(screen.getByRole('button', { name: /التالية/ }));
@@ -337,6 +431,124 @@ describe('member assigned reader', () => {
     expect(
       screen.getByText((content) => content.includes(strings.member.doneToday)),
     ).toBeVisible();
+  });
+
+  it('turns the page on a sideways swipe, as the printed mushaf turns', async () => {
+    const khatma = makeKhatma('k1');
+    renderMember({
+      route: `/khatma/${khatma.id}/read`,
+      data: {
+        roster: [amina],
+        khatmas: [khatma],
+        assignments: {
+          [khatma.id]: [makeAssignment(amina.id, [round(1, [10, 11])])],
+        },
+      },
+    });
+    await screen.findByText(/page-body-10/);
+    // Each turn mounts a fresh page, so the finger lands on the one shown now.
+    const page = () => document.querySelector<HTMLElement>('[data-page-content]')!;
+    const swipe = (from: number, to: number, lift = true) => {
+      const touch = { pointerType: 'touch', pointerId: 1, isPrimary: true, clientY: 300 };
+      fireEvent.pointerDown(page(), { ...touch, clientX: from });
+      fireEvent.pointerMove(page(), { ...touch, clientX: (from + to) / 2 });
+      fireEvent.pointerMove(page(), { ...touch, clientX: to });
+      if (lift) fireEvent.pointerUp(page(), { ...touch, clientX: to });
+    };
+
+    // The next page lies to the left: dragging the page rightward brings it in.
+    swipe(100, 220);
+    expect(await screen.findByText(/page-body-11/)).toBeVisible();
+    expect(screen.getByText('2 من 2')).toBeVisible();
+    expect(page()).toHaveAttribute('data-page-turn', 'next');
+
+    // No page after the last one: the page barely gives, then settles back.
+    swipe(100, 220, false);
+    expect(page().style.transform).toBe('translateX(14px)');
+    fireEvent.pointerUp(page(), { pointerType: 'touch', pointerId: 1, clientX: 220 });
+    expect(page().style.transform).toBe('');
+    expect(screen.getByText('2 من 2')).toBeVisible();
+
+    swipe(220, 100);
+    expect(await screen.findByText(/page-body-10/)).toBeVisible();
+    expect(page()).toHaveAttribute('data-page-turn', 'prev');
+  });
+
+  it('opens the khatm du3a from the reader bar without finishing anything', async () => {
+    const khatma = makeKhatma('k1');
+    const markRoundDone = vi
+      .fn<WriteOperations['markRoundDone']>()
+      .mockResolvedValue(undefined);
+    const harness = renderMember({
+      route: `/khatma/${khatma.id}/read`,
+      data: {
+        roster: [amina],
+        content: { du3aText: 'دعاء الختم من إعدادات المشرف' },
+        khatmas: [khatma],
+        assignments: { [khatma.id]: [makeAssignment(amina.id, [round(1, [10, 11])])] },
+      },
+      operations: { ...writeOperations, markRoundDone },
+    });
+
+    // It sits in the bar between the two page buttons, beside the indicator.
+    const button = screen.getByRole('button', { name: strings.member.du3aHeading });
+    const previous = screen.getByRole('button', { name: /السابقة/ });
+    const next = screen.getByRole('button', { name: /التالية/ });
+    expect(previous.compareDocumentPosition(button)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(button.compareDocumentPosition(next)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    // A drawn icon, the same on every phone: no emoji and no text in the button.
+    expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(button).toHaveTextContent(/^$/);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await harness.user.click(button);
+
+    const dialog = await screen.findByRole('dialog', {
+      name: strings.member.du3aHeading,
+    });
+    expect(dialog).toHaveTextContent('دعاء الختم من إعدادات المشرف');
+    expect(document.getElementById('khatma-dua-text')).toHaveClass('quran-text');
+
+    // An admin edit reaches the open dialog; it is the live Settings text.
+    harness.subscriptions.content.emit({ du3aText: 'نص معدّل' });
+    await waitFor(() => expect(dialog).toHaveTextContent('نص معدّل'));
+
+    await harness.user.click(screen.getByRole('button', { name: strings.common.done }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(markRoundDone).not.toHaveBeenCalled();
+    expect(localStorage.getItem(`khatma.du3aAck.${khatma.id}`)).toBeNull();
+    expect(screen.getByText('1 من 2')).toBeVisible();
+  });
+
+  it('falls back to the starter du3a and keeps the button out of free browsing', async () => {
+    const khatma = makeKhatma('k1');
+    const harness = renderMember({
+      route: `/khatma/${khatma.id}/read`,
+      data: {
+        roster: [amina],
+        khatmas: [khatma],
+        assignments: { [khatma.id]: [makeAssignment(amina.id, [round(1, [10])])] },
+      },
+    });
+
+    await harness.user.click(
+      screen.getByRole('button', { name: strings.member.du3aHeading }),
+    );
+    expect(await screen.findByRole('dialog')).toHaveTextContent(DEFAULT_DU3A_TEXT);
+    await harness.user.click(screen.getByRole('button', { name: strings.common.done }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await harness.user.click(screen.getByRole('link', { name: strings.nav.quran }));
+
+    expect(
+      await screen.findByRole('heading', { name: strings.reader.browseTitle }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: strings.member.du3aHeading }),
+    ).not.toBeInTheDocument();
   });
 
   it('labels a two-surah page with the earliest surah on that page', async () => {
@@ -682,9 +894,10 @@ describe('member assigned reader', () => {
       },
     });
     expect(screen.getByText(strings.reader.noPagesToday)).toBeVisible();
-    expect(
-      screen.getByRole('link', { name: `‹ ${strings.member.back}` }),
-    ).toHaveAttribute('href', '#/khatma/k1');
+    expect(screen.getByRole('link', { name: strings.member.back })).toHaveAttribute(
+      'href',
+      '#/khatma/k1',
+    );
   });
 
   it('surfaces a save error when finishing fails', async () => {

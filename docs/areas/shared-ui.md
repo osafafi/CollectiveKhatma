@@ -33,7 +33,8 @@ Theme contract (redesign):
 - `retainedGlobalStyles(theme)` is a function of the theme: fonts (UNCHANGED —
   local Amiri Quran/Scheherazade, `--font-ui` Tajawal stack), mode-aware focus
   ring and `color-scheme`, `.quran-text`, `.ayah-marker` (gold Quran-font ayah
-  glyph), the redesign keyframes (fadeUp/shimmer/floaty/ringIn/glint), and a
+  glyph), the redesign keyframes (fadeUp/shimmer/floaty/ringIn/glint, plus the mushaf
+  page turn's pageFromNext/pageFromPrev), and a
   `prefers-reduced-motion` kill-switch. `glint` users park the band off-face at
   rest so the kill-switch leaves no band showing.
 - The card gradient reaches cards and dialog paper, but never `NestedSurface`,
@@ -42,8 +43,32 @@ Theme contract (redesign):
 
 Component recipes:
 
+- `CountUp value={number}` displays a whole number with Western digits. Its
+  final text reserves space and is accessible from the first frame. The
+  decorative number and `DonutChart` use an ease-out frame loop over
+  `motion.base`. The arc uses rotating halves while drawing. `ProgressBar`
+  (including `ProgressView`) and `SegmentBar` fill with transforms. Live
+  targets continue from current progress. Reduced motion or missing
+  `matchMedia` renders final values immediately and disables shimmer and
+  screen entry.
+- Feedback exports `KhatmaSkeleton` (optional boolean `landing`) and
+  `MushafPageSkeleton` (no props). Both expose the shared loading status
+  and one decorative sweep. The mushaf placeholder uses 15 lines at the
+  reading column's scaled font size and 2.5em line pitch.
+
+- `AppButton gold` is the filled achievement action. It uses goldInk over
+  goldSoft, a gold border, goldCardBg on hover and a stronger pressed border.
+  Pair with `hero` for the full-width large action. Disabled actions retain
+  the gold treatment at the theme's disabled opacity.
+- Use rounded MUI icons for status and navigation. Decorative icons inherit
+  the label color and size and stay hidden from assistive technology.
+  `NoticeBanner` accepts a leading `icon`, as does `StatusChip`.
+- `DuaHandsIcon` (`src/components/icons/`) is the one hand-drawn icon: two
+  cupped hands under a spark, outline only, for the reader's du'a button. The
+  user chose it over an emoji so it looks the same on every phone.
 - `HeroHeader` (navigation): emerald gradient hero, pure props
-  (eyebrow/title/avatar/action/children); `heroBleedSx` cancels the shell
+  (eyebrow/title/avatar/action/children). Optional `leading` comes before
+  the avatar and `titleSx` styles only the heading. `heroBleedSx` cancels the shell
   padding. `tone="wird"` swaps in the blue `wirdHeroGrad` and blue glow/shimmer
   for daily Wird; contrast tests cover the gradient and overlapping decoration,
   including the translucent eyebrow text, above 4.5:1 in both modes.
@@ -58,8 +83,8 @@ Component recipes:
   over `goldCardBg` (surface → goldSoft, text-contrast guarded); `StatusChip`
   adds the gold `accent` tone. `SurfaceCard` and `StatusChip` also accept
   `tone="wird"` for dedicated blue surfaces; card text, badges, and focus rings
-  are contrast guarded in both modes. `DonutChart` = the progress ring (ringIn,
-  cellRem track) and accepts an optional short center caption; `SegmentBar`
+  are contrast guarded in both modes. `DonutChart` = the progress ring with
+  a `cellRem` track and accepts an optional short center caption; `SegmentBar`
   neutral tone = cellRem; `AppNav` renders the 56×32 active pill on the bottom
   bar and the desktop rail. A `ShellTab` with `tone: 'gold'` keeps `goldInk`
   text and a `goldSoft` pill in both states and marks its active state with a
@@ -101,6 +126,9 @@ Hard rules:
   active medallion turns `goldInk` and an active bismillah turns ink (gold on
   the glow is too faint); theme tests guard ink ≥ 4.5:1 and the medallion
   ≥ 3:1 on both glow stops in both modes.
+- `.ayah.is-selected` adds a translucent emerald wash and inset line without
+  reflow. On
+  coarse pointers, mushaf runs disable text selection and the native callout.
 - `.sajda-overline` decorates exact Quran phrases with a thin, text-colored upper
   line that scales with the reading font and follows natural line wrapping.
 

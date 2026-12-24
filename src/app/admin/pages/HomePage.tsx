@@ -414,7 +414,8 @@ function Warnings({
             <StatusChip
               key={memberId}
               tone={level === 'red' ? 'danger' : 'warning'}
-              label={`⚠ ${memberName(roster, memberId)} · ${
+              icon={<WarningAmberRoundedIcon fontSize="inherit" />}
+              label={`${memberName(roster, memberId)} · ${
                 level === 'red'
                   ? strings.admin.warningRedWord
                   : strings.admin.warningYellowWord

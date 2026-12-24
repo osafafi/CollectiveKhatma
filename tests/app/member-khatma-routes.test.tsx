@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemberIdentityBoundary } from '@/app/member/MemberIdentityBoundary';
 import { MemberExperience as MemberRoutesExperience } from '@/app/member/MemberApp';
 import { writeOperations, type WriteOperations } from '@/app/operations';
+import { TOKENS } from '@/theme/tokens';
 import { strings } from '@/content/strings.ar';
 import { toWesternDigits } from '@/content/quran/symbols';
 import { ReleasedChunkError } from '@/data/assignments';
@@ -248,6 +249,9 @@ describe('member khatma routes', () => {
     expect(
       await screen.findByRole('heading', { name: strings.member.wirdTodayHeading }),
     ).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: strings.member.khatmasHeading }),
+    ).toHaveAttribute('href', '#/khatmas');
     expect(screen.getByText(wird.wirdDuaText!)).toBeVisible();
     await user.click(
       screen.getByRole('button', { name: strings.member.wirdFinishedToday }),
@@ -364,9 +368,14 @@ describe('member khatma routes', () => {
     });
   });
 
-  it('preserves the transient list-empty state and surfaces listener failures', () => {
+  it('distinguishes loading, a confirmed empty list and listener failures', () => {
     const harness = renderMember({ data: { roster: [amina] } });
 
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent(strings.common.loading);
+    expect(status.querySelectorAll('.MuiSkeleton-root')).toHaveLength(8);
+    expect(screen.queryByText(strings.member.noKhatmas)).toBeNull();
+    harness.subscriptions.khatmas.emit([]);
     expect(screen.getByText(strings.member.noKhatmas)).toBeVisible();
     expect(screen.queryByText(strings.common.loading)).not.toBeInTheDocument();
 
@@ -414,6 +423,13 @@ describe('member khatma routes', () => {
         name: seriesTitle(active, toWesternDigits),
       }),
     ).toBeVisible();
+    const back = screen.getByRole('link', { name: strings.member.khatmasHeading });
+    expect(back).toHaveAttribute('href', '#/khatmas');
+    expect(within(back).getByTestId('ArrowForwardRoundedIcon')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+    expect(screen.queryByText(strings.member.greeting, { exact: false })).toBeNull();
     // The hero folds round + start date into one line (mock 2a).
     expect(
       screen.getByText(
@@ -422,7 +438,12 @@ describe('member khatma routes', () => {
           content.includes(`${strings.member.roundWord} 2`),
       ),
     ).toBeVisible();
-    expect(screen.getByRole('alert')).toHaveTextContent(strings.member.warningNote);
+    const warning = screen.getByRole('alert');
+    expect(warning.textContent).toBe(strings.member.warningNote);
+    expect(within(warning).getByTestId('WarningAmberRoundedIcon')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
     expect(
       screen
         .getByRole('heading', { name: strings.member.todayHeading })
@@ -436,12 +457,18 @@ describe('member khatma routes', () => {
     expect(
       screen.getByRole('link', { name: `${strings.reader.readPage} 4` }),
     ).toHaveAttribute('href', '#/khatma/active/read/4');
-    expect(
-      screen.getByRole('link', { name: strings.reader.readMyPages }),
-    ).toHaveAttribute('href', '#/khatma/active/read');
-    expect(
-      screen.getByRole('button', { name: strings.member.finishedToday }),
-    ).toBeEnabled();
+    const read = screen.getByRole('link', { name: strings.reader.readMyPages });
+    const finish = screen.getByRole('button', { name: strings.member.finishedToday });
+    expect(read).toHaveAttribute('href', '#/khatma/active/read');
+    expect(finish).toBeEnabled();
+    for (const action of [read, finish])
+      expect(action).toHaveClass('MuiButton-sizeLarge', 'MuiButton-fullWidth');
+    expect(finish).toHaveStyle({
+      color: TOKENS.light.goldInk,
+      backgroundColor: TOKENS.light.goldSoft,
+    });
+    expect(read).toHaveClass('MuiButton-contained', 'MuiButton-colorPrimary');
+    expect(read).not.toHaveStyle({ backgroundColor: TOKENS.light.goldSoft });
     expect(screen.getByText(/1 من 2/)).toBeVisible();
     const pendingReaders = screen.getByRole('button', {
       name: `${strings.member.pendingReadersHeading} (${toWesternDigits(1)})`,
@@ -591,7 +618,9 @@ describe('member khatma routes', () => {
       route: '/khatma/missing',
       data: { roster: [amina] },
     });
-    expect(screen.getByText(strings.common.loading)).toBeVisible();
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent(strings.common.loading);
+    expect(status.querySelectorAll('.MuiSkeleton-root')).toHaveLength(7);
 
     loading.subscriptions.khatmas.emit([makeKhatma('other', { memberIds: [maryam.id] })]);
     expect(screen.getByText(strings.member.noKhatmas)).toBeVisible();
@@ -632,6 +661,7 @@ describe('member khatma routes', () => {
 
     await harness.user.click(finish);
     expect(finish).toBeDisabled();
+    expect(finish).toHaveAttribute('aria-busy', 'true');
     expect(markRoundDone).toHaveBeenCalledWith(
       active.id,
       amina.id,

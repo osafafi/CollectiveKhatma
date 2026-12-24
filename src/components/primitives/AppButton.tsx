@@ -4,6 +4,8 @@ import { mergeSx } from './mergeSx';
 export interface AppButtonProps extends ButtonProps {
   /** Full-width, 56px minimum-height action used for senior-facing hero CTAs. */
   hero?: boolean;
+  /** Filled achievement action. */
+  gold?: boolean;
   /** Underlined low-emphasis treatment used by legacy link-style actions. */
   quiet?: boolean;
 }
@@ -15,6 +17,7 @@ export interface AppButtonProps extends ButtonProps {
  */
 export function AppButton({
   hero = false,
+  gold = false,
   quiet = false,
   variant = 'contained',
   color = 'primary',
@@ -35,10 +38,33 @@ export function AppButton({
       fullWidth={hero || fullWidth}
       size={hero ? 'large' : size}
       sx={mergeSx(
-        {
+        ({ custom }) => ({
+          ...(gold
+            ? {
+                background: custom.goldSoft,
+                color: custom.goldInk,
+                border: '1px solid',
+                borderColor: custom.gold,
+                boxShadow: 'none',
+                '&:hover': {
+                  background: custom.goldCardBg,
+                  boxShadow: custom.cardShadow,
+                },
+                '&:active': {
+                  background: custom.goldSoft,
+                  borderColor: custom.goldInk,
+                  boxShadow: 'none',
+                },
+                '&.Mui-disabled': {
+                  color: custom.goldInk,
+                  background: custom.goldSoft,
+                  boxShadow: 'none',
+                },
+              }
+            : {}),
           ...(quiet ? { textDecoration: 'underline' } : undefined),
           ...(color === 'inherit' ? { color: 'text.secondary' } : undefined),
-        },
+        }),
         sx,
       )}
     />

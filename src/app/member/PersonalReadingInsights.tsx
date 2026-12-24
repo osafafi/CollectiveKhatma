@@ -1,6 +1,6 @@
 import { Box, Paper, Stack, Typography } from '@mui/material';
 import { DonutChart } from '@/components/charts';
-import { SurfaceCard, formatPercent } from '@/components/primitives';
+import { CountUp, SurfaceCard, formatPercent } from '@/components/primitives';
 import { strings } from '@/content/strings.ar';
 import { toWesternDigits } from '@/content/quran/symbols';
 import { khatmaShieldProgress, type MemberReadingInsights } from '@/domain/progress';
@@ -66,7 +66,7 @@ export function PersonalReadingInsights({
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              {toWesternDigits(insights.nextKhatmaPages)}
+              <CountUp value={insights.nextKhatmaPages} />
             </Typography>
             <Typography component="span" variant="body2" color="text.secondary">
               {strings.personal.quranPageTotal}
@@ -184,7 +184,7 @@ function ReadingStat({
           fontVariantNumeric: 'tabular-nums',
         })}
       >
-        {toWesternDigits(value)}
+        <CountUp value={value} />
       </Typography>
       <Typography component="p" variant="body2" color="text.secondary">
         {label}

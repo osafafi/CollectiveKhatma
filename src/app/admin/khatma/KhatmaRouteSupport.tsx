@@ -1,3 +1,4 @@
+import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import { Link, Stack, Typography } from '@mui/material';
 import { adminHash } from '@/app/routing/routes';
 import { SurfaceCard } from '@/components/primitives';
@@ -7,12 +8,14 @@ export function KhatmaBackLink() {
   return (
     <Link
       href={adminHash.khatmas()}
+      aria-label={`${strings.common.back} ${strings.admin.navKhatmas}`}
       underline="always"
       variant="body2"
       color="text.secondary"
-      sx={{ alignSelf: 'start' }}
+      sx={{ alignSelf: 'start', display: 'inline-flex', alignItems: 'center', gap: 1 }}
     >
-      {`‹ ${strings.admin.navKhatmas}`}
+      <ChevronRightRoundedIcon fontSize="inherit" />
+      {strings.admin.navKhatmas}
     </Link>
   );
 }

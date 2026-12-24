@@ -7,3 +7,4 @@ export {
 } from './iconSource';
 export type { IconName } from './iconSource';
 export { useIconUrl } from './useIconUrl';
+export { DuaHandsIcon } from './DuaHandsIcon';

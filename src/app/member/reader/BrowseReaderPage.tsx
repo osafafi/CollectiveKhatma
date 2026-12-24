@@ -15,6 +15,7 @@ import { getPage, getQuranIndex, getSurahs } from '@/content/quran/loader';
 import { toWesternDigits } from '@/content/quran/symbols';
 import { strings } from '@/content/strings.ar';
 import {
+  MushafPageFrame,
   QuranPageContent,
   ReaderBackground,
   ReaderNav,
@@ -26,6 +27,7 @@ import {
   isReadablePage,
   prefetchNeighbors,
 } from './readerPaging';
+import { useAyahInsight } from './insight/useAyahInsight';
 import { useQuranPage } from './useQuranPage';
 import { RecitationDock } from '@/components/recitation';
 import { useReaderRecitation } from '../recitation/useReaderRecitation';
@@ -60,6 +62,7 @@ export function BrowseReaderPage({ page: routePage }: { page: number | undefined
   );
 
   const loaded = useQuranPage(page);
+  const insight = useAyahInsight(loaded);
   // A long listen turns many pages; replacing keeps Back one step out.
   const recitation = useReaderRecitation({
     displayedPage: page,
@@ -98,12 +101,22 @@ export function BrowseReaderPage({ page: routePage }: { page: number | undefined
           </Typography>
           <JumpControls page={page} onJump={goToPage} />
         </StickyChrome>
-        <QuranPageContent
-          loaded={loaded}
-          showSurahName
-          activeKey={recitation.activeKey}
-          onAyahTap={recitation.onAyahTap}
-        />
+        {!recitation.dock.expanded && insight.hint}
+        {insight.sheet}
+        <MushafPageFrame
+          page={page}
+          onTurn={(turn) => goToPage(page + (turn === 'next' ? 1 : -1))}
+          canNext={page < TOTAL_PAGES}
+          canPrev={page > 1}
+        >
+          <QuranPageContent
+            {...insight.pageProps}
+            loaded={loaded}
+            showSurahName
+            activeKey={recitation.activeKey}
+            onAyahTap={recitation.onAyahTap}
+          />
+        </MushafPageFrame>
       </Box>
       <ReaderNav
         onPrev={() => goToPage(page - 1)}

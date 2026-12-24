@@ -186,13 +186,9 @@ describe('admin Home dashboard', () => {
       name: `${strings.admin.warningsHeading} (1)`,
     });
     expect(warnings.querySelectorAll('svg')).toHaveLength(2);
-    expect(
-      screen.queryByText(`⚠ Maryam · ${strings.admin.warningYellowWord}`),
-    ).toBeNull();
+    expect(screen.queryByText(`Maryam · ${strings.admin.warningYellowWord}`)).toBeNull();
     await user.click(warnings);
-    expect(
-      screen.getByText(`⚠ Maryam · ${strings.admin.warningYellowWord}`),
-    ).toBeVisible();
+    expect(screen.getByText(`Maryam · ${strings.admin.warningYellowWord}`)).toBeVisible();
   });
 
   it('shows the empty dashboard when no series is active', () => {
