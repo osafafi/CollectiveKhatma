@@ -11,7 +11,8 @@ Start files:
 - Wird UI: `src/app/member/wird/`
 - Reader: `src/app/member/reader/`
 - Recitation: `src/app/member/recitation/` (engine, provider, Settings card)
-- Completion: `src/app/member/MemberCompletionInterrupt.tsx`
+- Completion: `src/app/member/MemberCompletionInterrupt.tsx` (who owes the
+  du'a), `KhatmaCompletionScreen.tsx` (what they see)
 - Feedback form: `src/app/member/MemberFeedbackSection.tsx`
 - Persistence: `src/app/persistence/browserPersistence.ts`
 
@@ -21,7 +22,7 @@ Tests: `member-identity`, `member-khatma-routes`, `member-reader`,
 `member-completion`, `member-personal-settings`, `member-integration`,
 `member-offline`, `finish-queue`, `recitation-engine`,
 `member-recitation-settings`, `member-recitation`, `recitation-playlist`,
-`recitation-bridges`, `page-swipe`.
+`recitation-bridges`, `page-swipe`, domain `khatma-summary`.
 
 Hard rules:
 
@@ -146,9 +147,17 @@ Hard rules:
   assignments snapshot that has arrived and is not empty. A khatma already
   flipped to `completed` (the next distribution does that, often minutes after
   the last page is read) keeps owing it for 7 days after `completedAt`, provided
-  its pool is empty; an early admin close with pages left never asks. The screen
-  names the khatma and its completion date because it can open days later. The
+  its pool is empty; an early admin close with pages left never asks. The
   acknowledgement stays per device, so a second device asks again.
+- The screen (`KhatmaCompletionScreen`) names the khatma and its completion date
+  because it can open days later. Its hero sets the series artwork in an
+  eight-pointed star and states three figures read off the khatma document by
+  `khatmaSummary` (`src/domain/khatmaSummary.ts`): pages, participants, and days
+  from creation to closing. A khatma that is fully read but not closed yet has
+  no length, so its third figure is its round count. Nothing is estimated. Below,
+  the du'a sits in a gold double frame headed `دعاء ختم القرآن`, with a line
+  telling the member they are this khatma's reciter, then the single `تم`
+  button.
 - Other members' warning levels are never shown.
 - Feedback is trimmed, must contain 10–500 characters, and creates a fresh unread
   document with the selected member id and current name on every submission.

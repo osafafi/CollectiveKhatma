@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MemberIdentityBoundary } from '@/app/member/MemberIdentityBoundary';
 import { MemberExperience } from '@/app/member/MemberApp';
@@ -257,6 +257,50 @@ describe('member completion/du3a interrupt', () => {
     expect(
       screen.getByRole('navigation', { name: strings.common.appName }),
     ).toBeVisible();
+  });
+
+  it('says what the group read and frames the du3a for its reciter', () => {
+    const figure = (label: string) =>
+      screen.getByText(label, { selector: 'dt' }).nextElementSibling;
+    const closedAt = Date.now() - DAY_MS;
+    const closed = completedKhatma({
+      status: 'completed',
+      totalPages: 604,
+      roundCount: 9,
+      // Closed a little over eight days after it opened: nine days of reading.
+      createdAt: closedAt - 8.2 * DAY_MS,
+      completedAt: closedAt,
+    });
+    const view = renderMember({
+      route: '/khatmas',
+      data: {
+        roster: [amina, maryam],
+        content: { du3aText: 'دعاء الختم' },
+        khatmas: [closed],
+      },
+    });
+
+    expect(figure(strings.member.completionPages)).toHaveTextContent(/^604$/);
+    expect(figure(strings.member.completionReaders)).toHaveTextContent(/^2$/);
+    expect(figure(strings.member.completionDays)).toHaveTextContent(/^9$/);
+    expect(screen.queryByText(strings.member.completionRounds)).not.toBeInTheDocument();
+    const dua = screen.getByRole('region', { name: strings.member.du3aHeading });
+    expect(within(dua).getByText('دعاء الختم')).toHaveClass('quran-text');
+    expect(within(dua).getByText(strings.member.completionReciterNote)).toBeVisible();
+    view.unmount();
+
+    // Fully read but not closed yet: it has no length, so it counts rounds.
+    localStorage.clear();
+    renderMember({
+      route: '/khatmas',
+      data: {
+        roster: [amina, maryam],
+        khatmas: [completedKhatma({ roundCount: 4 })],
+        assignments: { 'khatma-1': [completedAssignment] },
+      },
+    });
+    expect(figure(strings.member.completionRounds)).toHaveTextContent(/^4$/);
+    expect(screen.queryByText(strings.member.completionDays)).not.toBeInTheDocument();
   });
 
   it('keeps the du3a on screen when the khatma closes while it is being read', () => {

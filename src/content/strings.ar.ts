@@ -129,6 +129,11 @@ export const strings = {
     // Completion
     khatmaComplete: 'اكتملت الختمة، تقبّل الله',
     du3aHeading: 'دعاء ختم القرآن',
+    completionReciterNote: 'أنت قارئ دعاء الختم لهذه الختمة',
+    completionPages: 'الصفحات',
+    completionReaders: 'المشاركون',
+    completionDays: 'الأيام',
+    completionRounds: 'الجولات',
     reciterLead: 'يقرأ دعاء ختم القرآن',
     pausedNote: 'أنت في استراحة من الختمة حاليًا، لا توجد صفحات مطلوبة منك',
   },

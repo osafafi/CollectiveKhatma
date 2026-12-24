@@ -8,7 +8,9 @@ Start files:
 - List/create route: `src/app/admin/pages/KhatmasPage.tsx`
 - List/create parts: `src/app/admin/khatmas/`
 - Detail: `src/app/admin/pages/KhatmaPage.tsx`, `src/app/admin/khatma/`
-- Rules: `src/domain/types.ts`, `src/domain/assignment.ts`, `src/domain/series.ts`
+- Rules: `src/domain/types.ts`, `src/domain/assignment.ts`, `src/domain/series.ts`,
+  `src/domain/khatmaSummary.ts` (pages, participants, rounds and days of one
+  khatma, for the member completion screen)
 - Wird admin UI: `src/app/admin/wird/`
 - Writes: `src/app/operations` -> `src/data/khatmas.ts` or `src/data/wirds.ts`
 
