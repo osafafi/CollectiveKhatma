@@ -43,6 +43,19 @@ Theme contract (redesign):
 
 Component recipes:
 
+- `CountUp value={number}` displays a whole number with Western digits. Its
+  final text reserves space and is accessible from the first frame. The
+  decorative number and `DonutChart` use an ease-out frame loop over
+  `motion.base`. The arc uses rotating halves while drawing. `ProgressBar`
+  (including `ProgressView`) and `SegmentBar` fill with transforms. Live
+  targets continue from current progress. Reduced motion or missing
+  `matchMedia` renders final values immediately and disables shimmer and
+  screen entry.
+- Feedback exports `KhatmaSkeleton` (optional boolean `landing`) and
+  `MushafPageSkeleton` (no props). Both expose the shared loading status
+  and one decorative sweep. The mushaf placeholder uses 15 lines at the
+  reading column's scaled font size and 2.5em line pitch.
+
 - `AppButton gold` is the filled achievement action. It uses goldInk over
   goldSoft, a gold border, goldCardBg on hover and a stronger pressed border.
   Pair with `hero` for the full-width large action. Disabled actions retain
@@ -67,8 +80,8 @@ Component recipes:
   over `goldCardBg` (surface → goldSoft, text-contrast guarded); `StatusChip`
   adds the gold `accent` tone. `SurfaceCard` and `StatusChip` also accept
   `tone="wird"` for dedicated blue surfaces; card text, badges, and focus rings
-  are contrast guarded in both modes. `DonutChart` = the progress ring (ringIn,
-  cellRem track) and accepts an optional short center caption; `SegmentBar`
+  are contrast guarded in both modes. `DonutChart` = the progress ring with
+  a `cellRem` track and accepts an optional short center caption; `SegmentBar`
   neutral tone = cellRem; `AppNav` renders the 56×32 active pill on the bottom
   bar and the desktop rail. A `ShellTab` with `tone: 'gold'` keeps `goldInk`
   text and a `goldSoft` pill in both states and marks its active state with a

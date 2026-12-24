@@ -1,3 +1,4 @@
+export { CountUp, type CountUpProps } from './CountUp';
 export { AppButton } from './AppButton';
 export type { AppButtonProps } from './AppButton';
 export { CollapsibleCard } from './CollapsibleCard';

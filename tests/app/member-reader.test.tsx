@@ -142,6 +142,45 @@ beforeEach(() => {
   loader.getPage.mockImplementation((page: number) => Promise.resolve(makePage(page)));
 });
 
+describe('member screen transitions', () => {
+  it.each(['/quran', '/khatma/k1/read'])(
+    'keeps %s mounted through page turns',
+    async (path) => {
+      vi.stubGlobal('matchMedia', () => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }));
+      try {
+        const harness = renderMember({
+          route: path + '/48',
+          data: {
+            roster: [amina],
+            khatmas: [makeKhatma('k1')],
+            assignments: { k1: [makeAssignment(amina.id, [round(1, [48, 49])])] },
+          },
+        });
+        await screen.findByText(/page-body-48/);
+        const main = screen.getByRole('main');
+        const before = main.firstElementChild!;
+        const animation = getComputedStyle(before).animation;
+        expect(animation).toContain('screenEnter');
+        await harness.user.click(screen.getByRole('button', { name: /التالية/ }));
+        await screen.findByText(/page-body-49/);
+        expect(window.location.hash).toBe('#' + path + '/49');
+        expect(main.firstElementChild).toBe(before);
+        expect(getComputedStyle(before).animation).toBe(animation);
+        await harness.user.click(screen.getByRole('link', { name: strings.nav.khatmas }));
+        await waitFor(() => expect(main.firstElementChild).not.toBe(before));
+        expect(getComputedStyle(main.firstElementChild!).animation).toBe(animation);
+        harness.unmount();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+});
+
 describe('member browse reader', () => {
   it.each(['browse', 'assigned'])(
     'overlines the earlier phrase in the %s reader and preserves icons and text',

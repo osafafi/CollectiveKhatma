@@ -79,6 +79,15 @@ Hard rules:
   date, tap timestamp, content kind, and exact page snapshot so an offline finish
   credits what the member actually read even if the admin edits the Wird before
   replay. Completion is idempotent per member/Wird/date.
+- The khatmas list shows two card placeholders until its first snapshot, then
+  shows the empty message only for a loaded list without active entries.
+  Landing loading feedback shows a hero and two cards. Both keep the loading
+  message in a status region. Stored entries render immediately. Personal
+  insights render from available snapshots and update as history arrives.
+- Member screen entry uses opacity and a short upward translation over
+  `motion.base`. Only the route name keys the content inside the shell, so
+  page turns keep the reader mounted and the offline banner and navigation
+  stay still. The settings disclosure state lives above that key.
 - Member tabs, right to left: khatmas, personal, settings, then the free-browse
   mushaf at the far left (bottom of the desktop rail). The mushaf tab is tinted
   gold (`tone: 'gold'`) even while idle, so a member reading their pages does
@@ -192,8 +201,9 @@ Hard rules:
   that accumulated set switches the preference off automatically.
 - The personal page's Quran summary (`PersonalReadingInsights`) mirrors the
   reference donut layout and keeps its four gradient statistic tiles inside
-  the same completion card. It derives every value from existing snapshots, with
-  no persisted counters. Lifetime pages read count every credited page, repeats
+  the same completion card. The page number, ring percentage and four tile
+  totals count up together on entry. It derives every value from existing
+  snapshots, with no persisted counters. Lifetime pages read count every credited page, repeats
   included, and never fall below the roster's unique `completedPages` (which
   still holds pages from khatmas that no longer list the member). Full khatmas =
   lifetime pages ÷ 604, rounded down, shown as the counter at the title row's
