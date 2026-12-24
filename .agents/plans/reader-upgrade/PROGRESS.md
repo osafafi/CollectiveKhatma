@@ -32,3 +32,7 @@ Format: `- YYYY-MM-DD HH:MM | who | task | what changed | checks run`
 - 2026-12-24 17:51 | Claude | C1+C2 | Mushaf running head and folio, swipe page turn with slide, chevron icons, 🤲 on the du'a button (a28cb25) | 56 reader/recitation/swipe tests; browser check at 375 px: swipe 10 to 11, slide side, light and dark
 - 2026-12-24 17:51 | Claude | C3 | Khatma completion screen rebuilt: star emblem, three figures from `khatmaSummary`, framed du'a (bfe9690) | 13 completion and summary tests; browser check light and dark with a completed khatma in the emulator
 - 2026-12-24 17:53 | Claude | P1 | Reviewed, committed (acdd02e) and merged Codex P1 (30b3cf5); gold finish button adopted in the assigned reader (ae52dd9) | tsc, eslint, 49 route/personal/reader tests; three review findings logged in PLAN.md
+- 2026-12-24 17:54 | Codex | P2 | Added accessible list and landing skeletons and exported scaled MushafPageSkeleton | feedback and member suites passed
+- 2026-12-24 17:54 | Codex | P2 | Added route-name screen entrance outside page changes | both readers turned 48 to 49 without remount, 49 focused tests passed
+- 2026-12-24 17:55 | Codex | P2 | Drew standalone dua-1, dua-2 and dua-3 SVGs | XML, path counts, stroke widths and 24px geometry reviewed
+- 2026-12-24 17:57 | Codex | P2 | Updated member-app and shared-ui docs, reviewed diff and rendered icons at 24px | npm run check passed (583 passed, 4 skipped), git diff --check clean
