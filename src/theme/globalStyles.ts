@@ -116,6 +116,17 @@ export function retainedGlobalStyles(theme: Theme) {
         `color ${theme.custom.motion.base} ${theme.custom.motion.easing}`,
       ].join(', '),
     },
+    '@media (pointer: coarse)': {
+      '.quran-text:has(.ayah)': {
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
+        WebkitTouchCallout: 'none',
+      },
+    },
+    '.ayah.is-selected': {
+      backgroundColor: theme.custom.wirdSoft,
+      boxShadow: `inset 0 -2px ${theme.custom.wirdInk}`,
+    },
     '.ayah.is-reciting': {
       '--ayah-glow-top': theme.custom.ayahGlowTop,
       '--ayah-glow-bottom': theme.custom.ayahGlowBottom,

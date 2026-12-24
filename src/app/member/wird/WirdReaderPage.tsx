@@ -29,6 +29,7 @@ import {
   StickyChrome,
 } from '../reader/readerParts';
 import { clampIndex, openingIndex, prefetchNeighbors } from '../reader/readerPaging';
+import { useAyahInsight } from '../reader/insight/useAyahInsight';
 import { useQuranPage } from '../reader/useQuranPage';
 import { RecitationDock } from '@/components/recitation';
 import { useReaderRecitation } from '../recitation/useReaderRecitation';
@@ -131,6 +132,7 @@ function WirdQuranReader({
   useEffect(() => prefetchNeighbors(pages, index), [index, pages]);
   useEffect(() => startMushafPrefetch(pages), [pages]);
   const loaded = useQuranPage(page);
+  const insight = useAyahInsight(loaded, pages);
   const recitation = useReaderRecitation({
     displayedPage: page,
     loaded,
@@ -144,9 +146,12 @@ function WirdQuranReader({
       <ReaderBackground />
       <Box>
         <WirdReaderHeader wird={wird} memberName={memberName} />
+        {insight.hint}
         <RecitationDock {...recitation.dock} />
+        {insight.sheet}
         <MushafPageFrame page={page}>
           <QuranPageContent
+            {...insight.pageProps}
             loaded={loaded}
             showSurahName
             activeKey={recitation.activeKey}

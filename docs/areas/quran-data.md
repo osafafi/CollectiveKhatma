@@ -30,7 +30,7 @@ Hard rules:
   `Surah.bismillahPre` is true (so never for 1 or 9), and later pages load one
   at a time as playback reaches them.
 - The dataset is offline-first. The service worker holds `public/quran/` in a
-  cache-first runtime cache and the app sweeps every page into it in the
+  cache-first runtime cache and the app sweeps every mushaf page into it in the
   background, so a reader that has been opened once survives a lost
   connection. `src/content/quran/loader.ts` owns the URLs both paths use; the
   sweep fetches them raw so the loader's in-memory `Map` stays a per-session
@@ -48,7 +48,9 @@ Hard rules:
   text and medallion (text content unchanged), and each bismillah line's text
   as `<span class="ayah" data-basmala="S">`. These are the recitation's
   highlight (`is-reciting`) and tap-to-start targets; the sajda overline sits
-  inside the ayah span.
+  inside the ayah span. Only `data-ayah` spans accept a long press. The open
+  sheet marks its verse with `is-selected` (blue tint and inset line), which
+  can coexist with the gold recitation glow.
 - Reader page, juz, surah, progress, and ayah-marker numbers use Western digits
   (`0–9`).
 - Both mushaf readers place previous on the right and next on the left, with
@@ -69,5 +71,34 @@ Hard rules:
 - Assigned Quran text is preceded by a compact header with centered member
   identity, a left artwork-and-series stack, and a height-matched page-total tile
   at the right; the free-browse reader keeps its jump header.
+
+## Tafsir and word meanings
+
+`src/content/quran/tafsir.ts` ships the catalog in the app shell. Each id is a
+QuranEnc API key. Digital publisher and source: موسوعة القرآن الكريم
+([QuranEnc.com](https://quranenc.com/ar/home/api)). Versions come from the
+edition pages, fetched 2026-12-24:
+
+- [التفسير الميسر](https://quranenc.com/ar/browse/arabic_moyassar/1) v1.0.1,
+  issued by مجمع الملك فهد لطباعة المصحف الشريف بالمدينة المنورة (`tafsir`).
+- [السراج في بيان غريب القرآن](https://quranenc.com/ar/browse/arabic_seraj/1)
+  v1.0.1 (`words`).
+
+`npm run build:tafsir` runs `scripts/build-tafsir-data.ts`. It fetches
+`https://quranenc.com/api/v1/translation/sura/{id}/{surah}` sequentially and uses
+the committed mushaf pages for boundaries and key order. Each edition has
+`public/quran/tafsir/{folder}/001.json` through `604.json`, compact objects
+mapping `"surah:ayah"` to the exact `translation` string, including empty strings
+for ayat without glosses. Only `splitWordMeanings` splits lines at their first
+colon for display. Unexpected input stays intact in one entry with an empty word.
+
+`tafsirPageUrl(id, page)` includes the deployed base. `getTafsirPage(id, page)`
+shares pending and successful loads per session and allows retries after failure.
+Pages enter the worker cache on demand or through idle prefetch for the
+assigned and Quran Wird page lists, outside the mushaf sweep. Before refreshing,
+check the publisher’s version and credit, update the catalog and fetch date, and
+use a fresh folder for any byte change (including layout-only revisions). The
+generator refuses to overwrite different content at an existing URL. Keep the
+source text intact and include the title, credit and version when republishing.
 
 Update this doc when dataset shape, loader, symbols, reader rendering, or scope mapping changes.

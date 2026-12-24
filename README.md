@@ -75,6 +75,7 @@ The production member and hidden admin pages both mount React.
 | `npm run emulators`        | Start the Firestore emulator + Emulator UI (port 4000)       |
 | `npm run seed`             | Seed intent-named distribution edge cases into the emulator  |
 | `npm run build:quran`      | (Re)generate the bundled Quran dataset under `public/quran/` |
+| `npm run build:tafsir`     | Generate QuranEnc pages under `public/quran/tafsir/`         |
 
 ## Firebase setup
 
@@ -180,6 +181,20 @@ a page range, a whole chapter, or both.
 - **Rendering:** ayah-end medallions come from
   [`src/content/quran/symbols.ts`](src/content/quran/symbols.ts); reading text
   reflows and scales with the font-size slider.
+
+### Tafsir and word meanings
+
+[موسوعة القرآن الكريم (QuranEnc.com)](https://quranenc.com/ar/home/api) publishes
+both digital editions, fetched on 2026-12-24. The bundled pages preserve each
+edition’s translation text unchanged.
+
+- [التفسير الميسر](https://quranenc.com/ar/browse/arabic_moyassar/1), version
+  1.0.1, issued by مجمع الملك فهد لطباعة المصحف الشريف بالمدينة المنورة.
+- [السراج في بيان غريب القرآن](https://quranenc.com/ar/browse/arabic_seraj/1),
+  version 1.0.1, published online as معاني الكلمات.
+
+See [Quran data](docs/areas/quran-data.md#tafsir-and-word-meanings) for regeneration
+and cache versioning.
 
 ## What is built
 

@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemberIdentityBoundary } from '@/app/member/MemberIdentityBoundary';
 import { MemberExperience } from '@/app/member/MemberApp';
+import * as tafsir from '@/content/quran/tafsir';
 import { strings } from '@/content/strings.ar';
 import type { QuranIndex, QuranPage, Surah } from '@/content/quran/types';
 import type { Assignment, Khatma, Person } from '@/domain/types';
@@ -342,6 +343,97 @@ describe('the recited verse on the page', () => {
     await act(async () => fake.audio.finish());
     expect(fake.audio.src).toBe(url(3, 1));
     expect(reciting()).toEqual(['3:1']);
+  });
+
+  const labels = strings.ayahInsight;
+  function mockTafsir() {
+    return vi
+      .spyOn(tafsir, 'getTafsirPage')
+      .mockImplementation(async (id) =>
+        id === 'arabic_moyassar'
+          ? { '2:60': 'first explanation', '2:61': 'second explanation' }
+          : { '2:60': 'term: meaning\nother: more', '2:61': '' },
+      );
+  }
+  function hold(key: string) {
+    const target = ayahSpan(key);
+    vi.useFakeTimers();
+    try {
+      fireEvent.pointerDown(target, { isPrimary: true, button: 0 });
+      act(() => vi.advanceTimersByTime(450));
+      fireEvent.pointerUp(target);
+      fireEvent.click(target);
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  it('opens attributed tafsir, steps within the page and copies the referenced ayah', async () => {
+    mockTafsir();
+    const { user } = renderAssigned([30, 31]);
+    const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    await screen.findByText(labels.hint);
+    hold('2:60');
+    expect(await screen.findByText('first explanation')).toBeVisible();
+    expect(screen.getByRole('dialog')).toHaveAccessibleName(/البقرة · 60/);
+    expect(
+      screen.getByRole('tab', { name: labels.tafsir, selected: true }),
+    ).toBeVisible();
+    expect(screen.getByText(labels.words)).toBeVisible();
+    expect(screen.getByText('term').parentElement).toHaveTextContent('term: meaning');
+    expect(screen.getByText('other').parentElement).toHaveTextContent('other: more');
+    for (const edition of tafsir.TAFSIR_EDITIONS) {
+      expect(screen.getByRole('tabpanel')).toHaveTextContent(edition.credit);
+      expect(screen.getByRole('tabpanel')).toHaveTextContent(edition.version);
+    }
+    const previous = screen.getByRole('button', { name: labels.previous });
+    const next = screen.getByRole('button', { name: labels.next });
+    expect(previous).toBeDisabled();
+    await user.click(next);
+    expect(await screen.findByText('second explanation')).toBeVisible();
+    expect(screen.queryByText(labels.words)).toBeNull();
+    expect(ayahSpan('2:61')).toHaveClass('is-selected');
+    expect(next).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: labels.copy }));
+    expect(copy).toHaveBeenCalledWith('نص-2-61\nالبقرة · 61');
+    expect(await screen.findByText(labels.copied)).toBeVisible();
+    await user.click(previous);
+    expect(await screen.findByText('first explanation')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: labels.close }));
+    expect(ayahSpan('2:60')).not.toHaveClass('is-selected');
+    expect(screen.queryByText(labels.hint)).toBeNull();
+    expect(localStorage.getItem('khatma.ayahInsightSeen')).toBe('1');
+  });
+
+  it('retries after an offline failure and keeps holds separate from taps', async () => {
+    mockTafsir().mockRejectedValueOnce(new Error('offline'));
+    const { user } = renderMember('/quran/30', { data: { roster: [amina] } });
+    await screen.findByText(/نص-2-60/);
+    await user.click(await playButton());
+    act(() => fake.audio.startPlaying());
+    hold('2:61');
+    expect(await screen.findByText(labels.unavailable)).toBeVisible();
+    expect(fake.audio.src).toBe(url(2, 60));
+    await user.click(screen.getByRole('button', { name: strings.feedback.retry }));
+    expect(await screen.findByText('second explanation')).toBeVisible();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.click(ayahSpan('2:61'));
+    expect(fake.audio.src).toBe(url(2, 61));
+  });
+
+  it('remembers hint dismissal across readers and opens in Quran Wird', async () => {
+    mockTafsir();
+    const first = renderAssigned([30]);
+    await first.user.click(await screen.findByRole('button', { name: labels.dismiss }));
+    first.unmount();
+    renderMember('/khatma/w1/read', {
+      data: { roster: [amina], khatmas: [makeWird({ kind: 'full' }, [30])] },
+    });
+    await screen.findByText(/نص-2-60/);
+    expect(screen.queryByText(labels.hint)).toBeNull();
+    hold('2:60');
+    expect(await screen.findByText('first explanation')).toBeVisible();
   });
 
   it('starts from a tapped verse only while the player is open', async () => {

@@ -101,6 +101,8 @@ Hard rules:
   active medallion turns `goldInk` and an active bismillah turns ink (gold on
   the glow is too faint); theme tests guard ink ≥ 4.5:1 and the medallion
   ≥ 3:1 on both glow stops in both modes.
+- `.ayah.is-selected` adds a blue tint and inset line without reflow. On
+  coarse pointers, mushaf runs disable text selection and the native callout.
 - `.sajda-overline` decorates exact Quran phrases with a thin, text-colored upper
   line that scales with the reading font and follows natural line wrapping.
 

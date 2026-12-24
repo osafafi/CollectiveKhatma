@@ -177,6 +177,10 @@ Hard rules:
   `scripts/sw-routes.ts` and deleting the superseded cache by hand —
   `cleanupOutdatedCaches` prunes precaches, not this one.
   `npm run check:service-worker` fails the build if the route goes missing.
+- `npm run build:tafsir` generates [versioned QuranEnc pages](quran-data.md#tafsir-and-word-meanings).
+  They use the same cache-first route on demand, outside the mushaf sweep.
+  Change the edition folder for new bytes. The worker gate rejects precached
+  `quran/tafsir/` files.
 - Streamed recitation audio is never cached. The MP3s come cross-origin from
   EveryAyah and its mirror, which no worker route matches (the mushaf route is
   scoped to the base path and to `.json`), so they go straight to the network;

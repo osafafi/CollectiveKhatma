@@ -5,6 +5,7 @@ import type { QuranPage, Surah } from '@/content/quran/types';
 import { ayahEndMarker, toWesternDigits } from '@/content/quran/symbols';
 import { splitSajdaPhrase } from '@/content/quran/sajda';
 import { strings } from '@/content/strings.ar';
+import { useAyahLongPress } from './insight/useAyahLongPress';
 import { mushafSide, pageEdgeLines } from './readerPaging';
 import type { LoadedQuranPage } from './useQuranPage';
 
@@ -291,6 +292,8 @@ export function QuranPageContent({
   showSurahName = false,
   activeKey,
   onAyahTap,
+  onAyahLongPress,
+  selectedKey,
 }: {
   loaded: LoadedQuranPage;
   showSurahName?: boolean;
@@ -298,13 +301,16 @@ export function QuranPageContent({
   activeKey?: string;
   /** While set, tapping an ayah or bismillah reports its key. */
   onAyahTap?: (key: string) => void;
+  selectedKey?: string;
+  onAyahLongPress?: (key: string) => void;
 }) {
+  const gestures = useAyahLongPress(loaded.page, onAyahLongPress);
   const blocks = useMemo(
     () =>
       loaded.status === 'ready'
-        ? composePageBlocks(loaded.data, loaded.surahsById, activeKey)
+        ? composePageBlocks(loaded.data, loaded.surahsById, activeKey, selectedKey)
         : null,
-    [loaded, activeKey],
+    [loaded, activeKey, selectedKey],
   );
 
   const onClick = (event: MouseEvent<HTMLElement>): void => {
@@ -326,6 +332,7 @@ export function QuranPageContent({
   return (
     <Stack
       spacing={2}
+      {...gestures}
       onClick={onAyahTap ? onClick : undefined}
       data-recitation-tappable={onAyahTap ? '' : undefined}
     >
@@ -378,6 +385,7 @@ function composePageBlocks(
   page: QuranPage,
   surahs: ReadonlyMap<number, Surah>,
   activeKey: string | undefined,
+  selectedKey: string | undefined,
 ): ReactNode[] {
   const blocks: ReactNode[] = [];
   let run: ReactNode[] = [];
@@ -417,7 +425,7 @@ function composePageBlocks(
     run.push(
       <span
         key={`ayah-${ayahKey}`}
-        className={activeKey === ayahKey ? 'ayah is-reciting' : 'ayah'}
+        className={`ayah${activeKey === ayahKey ? ' is-reciting' : ''}${selectedKey === ayahKey ? ' is-selected' : ''}`}
         data-ayah={ayahKey}
       >
         {sajda ? (

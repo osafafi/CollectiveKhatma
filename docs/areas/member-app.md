@@ -34,6 +34,16 @@ Hard rules:
   worker controls the page, so it never runs on a first visit, in development,
   or in tests, and it stands down for Data Saver and while offline. The
   assigned reader pushes the member's own chunk to the front of it.
+- Assigned and Quran Wird readers also warm both tafsir editions for their own
+  page list in separate idle batches under the same worker, network and Data
+  Saver conditions. Free browse loads them on demand. A failed load can be
+  retried from the sheet without reloading the mushaf.
+- In all three mushaf readers, hold an ayah for 450 ms to open its tafsir,
+  available word meanings and edition credits. Scrolling, movement over 10 px,
+  release or cancellation aborts the hold. A completed hold consumes the tap
+  so playback continues. Previous and next stay on the displayed page. Copy
+  includes the ayah and its surah and verse reference. Dismissing the inline
+  hint or opening the sheet stores `khatma.ayahInsightSeen` on this device.
 - `MemberShell` renders the offline banner above the shell frame rather than
   inside the content column, because routed heroes cancel that column's padding
   to bleed to the top edge and would ride up over it. `useOnlineStatus` owns the

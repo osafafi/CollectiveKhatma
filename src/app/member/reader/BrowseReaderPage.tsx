@@ -27,6 +27,7 @@ import {
   isReadablePage,
   prefetchNeighbors,
 } from './readerPaging';
+import { useAyahInsight } from './insight/useAyahInsight';
 import { useQuranPage } from './useQuranPage';
 import { RecitationDock } from '@/components/recitation';
 import { useReaderRecitation } from '../recitation/useReaderRecitation';
@@ -61,6 +62,7 @@ export function BrowseReaderPage({ page: routePage }: { page: number | undefined
   );
 
   const loaded = useQuranPage(page);
+  const insight = useAyahInsight(loaded);
   // A long listen turns many pages; replacing keeps Back one step out.
   const recitation = useReaderRecitation({
     displayedPage: page,
@@ -99,8 +101,11 @@ export function BrowseReaderPage({ page: routePage }: { page: number | undefined
           </Typography>
           <JumpControls page={page} onJump={goToPage} />
         </StickyChrome>
+        {!recitation.dock.expanded && insight.hint}
+        {insight.sheet}
         <MushafPageFrame page={page}>
           <QuranPageContent
+            {...insight.pageProps}
             loaded={loaded}
             showSurahName
             activeKey={recitation.activeKey}
