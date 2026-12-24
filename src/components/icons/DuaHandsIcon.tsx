@@ -1,9 +1,9 @@
 import { SvgIcon, type SvgIconProps } from '@mui/material';
 
 /**
- * Two open palms raised side by side, the du'a gesture, with a small spark
- * between them. Outline weight matches the navigation icons under
- * `public/icons/`.
+ * Two cupped hands held open under a four-pointed spark: the du'a gesture.
+ * Outline only, drawn in the current text color at the weight of the rounded
+ * icons beside it.
  */
 export function DuaHandsIcon(props: SvgIconProps) {
   return (
@@ -14,27 +14,23 @@ export function DuaHandsIcon(props: SvgIconProps) {
     >
       <g
         stroke="currentColor"
-        strokeWidth={1.6}
+        strokeWidth={1.65}
         strokeLinecap="round"
         strokeLinejoin="round"
         fill="none"
       >
-        <path d={PALM} transform={TILT} />
-        <path d={PALM} transform={`translate(24 0) scale(-1 1) ${TILT}`} />
+        {SHAPES.map((d) => (
+          <path key={d} d={d} />
+        ))}
       </g>
-      <path d={SPARK} fill="currentColor" />
     </SvgIcon>
   );
 }
 
-/** Each palm leans outward from the wrist, so the pair opens upward. */
-const TILT = 'rotate(-10 11.2 20)';
-
-/**
- * One palm, fingers together and the thumb turned outward; the second is its
- * mirror image. Fingers are not drawn apart: at 24px they merge into a crown.
- */
-const PALM =
-  'M11.2 20V6.15A2.35 2.35 0 0 0 6.5 6.15V11.4L5.3 9.2A1.25 1.25 0 0 0 3.1 10.3L5.6 15.6C6.4 17.6 8.2 19.3 11.2 20Z';
-
-const SPARK = 'M12 2.2l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7z';
+/** The outer edge of each hand, the two inner palms, then the spark. */
+const SHAPES = [
+  'M12 21C6.2 21 2 17.5 2 12V7.5C2 5.3 4.4 5.1 5 7.1L6.3 12',
+  'M12 21C17.8 21 22 17.5 22 12V7.5C22 5.3 19.6 5.1 19 7.1L17.7 12',
+  'M8.4 16 6 13.5C4.9 12.2 6.4 10.7 7.8 11.6L10 13C11.4 14 12 15.4 12 17.2V21M15.6 16 18 13.5C19.1 12.2 17.6 10.7 16.2 11.6L14 13C12.6 14 12 15.4 12 17.2',
+  'M12 2Q12.5 5 15.4 5.5 12.5 6 12 9 11.5 6 8.6 5.5 11.5 5 12 2Z',
+];

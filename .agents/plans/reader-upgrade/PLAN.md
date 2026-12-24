@@ -36,8 +36,6 @@ the lasting truth; this file only coordinates the work.
 
 ## Still open before merging to `main`
 
-- T8: the user picks the du'a button's icon (🤲 now, three drawn candidates in
-  `dua-icons/`).
 - Real-phone checks of the page swipe: iOS and Android edge-swipe back gestures,
   swipe against vertical scrolling, and the slide on a slow phone.
 - Real-phone checks of the press-and-hold sheet: iOS callout and selection,
@@ -129,5 +127,5 @@ Review findings on Codex's screens, all fixed by Claude (b4abb40, a57183c):
 long unbroken series names clipped in the landing hero, the pending card and
 the list cards; a leading notice banner sat on the hero's bottom edge.
 
-Left for the user: pick the du'a icon (🤲 is wired; `dua-icons/dua-1.svg` to
-`dua-3.svg` are Codex's candidates, its own pick is 1, Claude's is 3).
+Du'a icon: the user picked candidate 3 (cupped hands under a spark). It is
+now `DuaHandsIcon`; the emoji and the earlier drawing are gone.

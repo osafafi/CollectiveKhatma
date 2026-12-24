@@ -498,6 +498,9 @@ describe('member assigned reader', () => {
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     expect(button.compareDocumentPosition(next)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    // A drawn icon, the same on every phone: no emoji and no text in the button.
+    expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(button).toHaveTextContent(/^$/);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     await harness.user.click(button);

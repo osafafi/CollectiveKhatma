@@ -63,6 +63,9 @@ Component recipes:
 - Use rounded MUI icons for status and navigation. Decorative icons inherit
   the label color and size and stay hidden from assistive technology.
   `NoticeBanner` accepts a leading `icon`, as does `StatusChip`.
+- `DuaHandsIcon` (`src/components/icons/`) is the one hand-drawn icon: two
+  cupped hands under a spark, outline only, for the reader's du'a button. The
+  user chose it over an emoji so it looks the same on every phone.
 - `HeroHeader` (navigation): emerald gradient hero, pure props
   (eyebrow/title/avatar/action/children). Optional `leading` comes before
   the avatar and `titleSx` styles only the heading. `heroBleedSx` cancels the shell

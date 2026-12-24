@@ -324,8 +324,8 @@ Hard rules:
 - Assigned-reader navigation follows RTL book direction: previous is on the
   right, next is on the left, and both enabled actions share the primary style.
 - Between those two buttons, beside the page indicator, the assigned reader and
-  the Quran Wird reader show one round du'a button (`KhatmaDuaButton`, the 🤲
-  glyph, named `دعاء ختم القرآن`). It opens the admin's du'a of khatm
+  the Quran Wird reader show one round du'a button (`KhatmaDuaButton`, the
+  drawn `DuaHandsIcon`, named `دعاء ختم القرآن`). It opens the admin's du'a of khatm
   al-Quran from Settings (the starter text when none is saved) in the shared
   `DuaDialog`, for members who read it after every round. It records nothing:
   no finish, no acknowledgement. The free-browse reader has no such button. The
