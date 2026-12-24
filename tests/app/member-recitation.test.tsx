@@ -436,6 +436,32 @@ describe('the recited verse on the page', () => {
     expect(await screen.findByText('first explanation')).toBeVisible();
   });
 
+  it('folds a long quoted ayah so its tafsir stays in view', async () => {
+    mockTafsir();
+    // jsdom lays nothing out: pretend the quote overflows its folded height.
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(400);
+    const { user } = renderAssigned([30]);
+    await screen.findByText(/نص-2-60/);
+    hold('2:60');
+    const unfold = await screen.findByRole('button', { name: labels.showAyah });
+    expect(unfold).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('نص-2-60');
+    await user.click(unfold);
+    expect(screen.getByRole('button', { name: labels.foldAyah })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  });
+
+  it('leaves a short quoted ayah without a fold toggle', async () => {
+    mockTafsir();
+    renderAssigned([30]);
+    await screen.findByText(/نص-2-60/);
+    hold('2:60');
+    expect(await screen.findByText('first explanation')).toBeVisible();
+    expect(screen.queryByRole('button', { name: labels.showAyah })).toBeNull();
+  });
+
   it('starts from a tapped verse only while the player is open', async () => {
     const { user } = renderAssigned([30, 31]);
     await screen.findByText(/نص-2-61/);

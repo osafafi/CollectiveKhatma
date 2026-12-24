@@ -1,4 +1,11 @@
-import { useEffect, useEffectEvent, useId, useState } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import {
   Box,
@@ -30,6 +37,68 @@ interface Props {
   selectedKey: string;
   select(key: string): void;
   close(): void;
+}
+
+/** Lines of the quoted ayah shown before it folds. */
+const QUOTE_LINES = 4;
+const QUOTE_LINE_HEIGHT = 2.2;
+
+/**
+ * The held ayah, quoted on a mushaf-toned card above its tafsir. A long ayah
+ * folds to a few lines behind a fade, so the tafsir stays in view; the text
+ * itself is never cut or marked, only clipped.
+ */
+function AyahQuote({ text }: { text: string }) {
+  const theme = useTheme();
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [long, setLong] = useState(false);
+  const [folded, setFolded] = useState(true);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (element) setLong(element.scrollHeight > element.clientHeight + 1);
+  }, []);
+  const clipped = long && folded;
+
+  return (
+    <Box
+      sx={{
+        mb: 3,
+        px: 3,
+        py: 2,
+        bgcolor: theme.custom.readerBg,
+        borderRadius: `${theme.custom.radii.cardSm}px`,
+        textAlign: 'center',
+      }}
+    >
+      <Box
+        ref={ref}
+        component="p"
+        sx={{
+          m: 0,
+          fontFamily: 'var(--font-quran)',
+          fontSize: 'calc(1.3rem * var(--reading-scale))',
+          lineHeight: QUOTE_LINE_HEIGHT,
+          textAlign: 'justify',
+          textAlignLast: 'center',
+          overflow: 'hidden',
+          maxHeight: folded ? `${QUOTE_LINES * QUOTE_LINE_HEIGHT}em` : 'none',
+          maskImage: clipped ? 'linear-gradient(#000 55%, transparent)' : 'none',
+        }}
+      >
+        {text}
+      </Box>
+      {long && (
+        <Button
+          size="small"
+          aria-expanded={!folded}
+          onClick={() => setFolded(!folded)}
+          sx={{ minHeight: 36 }}
+        >
+          {folded ? labels.showAyah : labels.foldAyah}
+        </Button>
+      )}
+    </Box>
+  );
 }
 
 export function AyahSheet({ loaded, selectedKey, select, close }: Props) {
@@ -147,9 +216,7 @@ export function AyahSheet({ loaded, selectedKey, select, close }: Props) {
         aria-labelledby={`${id}-tab-${tab}`}
         sx={{ px: 4, py: 3, overscrollBehavior: 'contain', overflowWrap: 'anywhere' }}
       >
-        <Box component="p" className="quran-text" sx={{ mt: 0, mb: 3 }}>
-          {ayah.text}
-        </Box>
+        <AyahQuote text={ayah.text} />
         <Panel page={loaded.page} ayahKey={selectedKey} />
       </DialogContent>
       <DialogActions

@@ -14,24 +14,32 @@ the lasting truth; this file only coordinates the work.
 
 | ID  | Task                                         | Owner  | Status | Depends on |
 | --- | -------------------------------------------- | ------ | ------ | ---------- |
-| T1  | Fix missed du'a al-khatma screen             | Claude | doing  | none       |
-| T2  | Du'a button in the reader's bottom bar       | Claude | todo   | Q2         |
-| T3  | Book-edge effect on mushaf pages             | Claude | todo   | Q1         |
-| T4  | Tafsir + word-meaning dataset, loader, tests | Codex  | doing  | Q3 default |
-| T5  | Long-press verse sheet with tabs             | Codex  | todo   | T4         |
-| T6  | Merge T4/T5, visual pass on the sheet        | Claude | todo   | T5         |
-| T7  | UI/UX audit and proposal list                | Claude | doing  | none       |
+| T1  | Fix missed du'a al-khatma screen             | Claude | done   | none       |
+| T2  | Du'a button in the reader's bottom bar       | Claude | done   | Q2         |
+| T3  | Book-edge effect on mushaf pages             | Claude | done   | Q1         |
+| T4  | Tafsir + word-meaning dataset, loader, tests | Codex  | done   | Q3         |
+| T5  | Long-press verse sheet with tabs             | Codex  | done   | T4         |
+| T6  | Merge T4/T5, visual pass on the sheet        | Claude | done   | T5         |
+| T7  | UI/UX audit and proposal list                | Claude | review | none       |
 | T8  | Build the audit items the user picks         | Split  | todo   | T7 answer  |
-| T9  | `npm run check`, docs, delete this folder    | Claude | todo   | all        |
+| T9  | `npm run check`, docs, delete this folder    | Claude | doing  | all        |
 
-## Open questions for the user
+## Answers from the user (2026-12-24)
 
-- Q1: book edge. Odd pages are right-hand pages, so the page stack shows on the
-  right and the spine shadow on the left; even pages mirror it. Should the stack
-  thickness follow the position in the mushaf?
-- Q2: which du'a the new button opens: du'a khatm al-Quran or the daily du'a.
-- Q3: tafsir editions. Default while unanswered: التفسير الميسر plus السراج في
-  بيان غريب القرآن, both from QuranEnc.
+- Q1, book edge: yes, proportional. Odd pages show the page stack on the right
+  and the spine shade on the left, even pages mirror it, and the thickness
+  follows the position in the mushaf.
+- Q2, the new button opens the du'a of khatm al-Quran from admin Settings.
+- Q3, tafsir editions: التفسير الميسر plus السراج في بيان غريب القرآن, both from
+  QuranEnc, bundled offline.
+
+## Still open before merging to `main`
+
+- T7: the user picks which audit proposals to build (T8).
+- Real-phone checks of the press-and-hold sheet: iOS callout and selection,
+  Android context menu and vibration, clipboard, offline tafsir in the
+  installed PWA.
+- Delete `.agents/plans/reader-upgrade/` and the worktree `C:\tmp\Ranqur-codex`.
 
 ## T1. Missed du'a al-khatma screen (Claude)
 
@@ -46,7 +54,7 @@ Fix:
 
 - Rule moves to `src/domain` (pure): a khatma owes its reciter the du'a when it
   is active, fully read, and its assignments have really loaded; or when it is
-  `completed` and `completedAt` is within the last 14 days.
+  `completed` and `completedAt` is within the last 7 days.
 - The acknowledgement stays per device (`khatma.du3aAck.{id}`).
 - Second bug: an assignments listener that has not answered yet reads as "no
   pending chunk", so a drained pool flashed the screen early and an early `تم`

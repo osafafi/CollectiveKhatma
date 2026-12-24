@@ -190,6 +190,8 @@ export const strings = {
     copied: 'تم نسخ الآية',
     copyFailed: 'تعذر نسخ الآية',
     version: 'الإصدار',
+    showAyah: 'عرض الآية كاملة',
+    foldAyah: 'طيّ الآية',
   },
   reader: {
     browseTitle: 'المصحف الشريف',

@@ -49,7 +49,7 @@ Hard rules:
   as `<span class="ayah" data-basmala="S">`. These are the recitation's
   highlight (`is-reciting`) and tap-to-start targets; the sajda overline sits
   inside the ayah span. Only `data-ayah` spans accept a long press. The open
-  sheet marks its verse with `is-selected` (blue tint and inset line), which
+  sheet marks its verse with `is-selected` (emerald wash and inset line), which
   can coexist with the gold recitation glow.
 - Reader page, juz, surah, progress, and ayah-marker numbers use Western digits
   (`0–9`).

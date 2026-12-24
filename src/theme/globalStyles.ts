@@ -123,9 +123,11 @@ export function retainedGlobalStyles(theme: Theme) {
         WebkitTouchCallout: 'none',
       },
     },
+    // The ayah whose tafsir sheet is open: a translucent emerald wash, so it
+    // layers over the gold recitation glow and never reflows the lines.
     '.ayah.is-selected': {
-      backgroundColor: theme.custom.wirdSoft,
-      boxShadow: `inset 0 -2px ${theme.custom.wirdInk}`,
+      backgroundColor: theme.custom.tabActiveBg,
+      boxShadow: `inset 0 -2px ${theme.palette.primary.main}`,
     },
     '.ayah.is-reciting': {
       '--ayah-glow-top': theme.custom.ayahGlowTop,

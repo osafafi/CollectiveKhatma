@@ -18,3 +18,9 @@ Format: `- YYYY-MM-DD HH:MM | who | task | what changed | checks run`
 - 2026-12-24 16:25 | Codex | T5 | Added responsive sheet, attribution, copying, retry and system Back support | typecheck passed after correcting retry label
 - 2026-12-24 16:25 | Codex | T5 | Added gesture, reader and idle queue tests, fixed focus after retry and documented behavior | 50 focused tests passed across four files
 - 2026-12-24 16:26 | Codex | T5 | Reviewed final reader diff and verified build, service worker, docs and formatting | git diff --check and npm run check passed, 560 tests passed and 4 skipped
+- 2026-12-24 16:23 | Claude | T1 | Du'a rule moved to `src/domain/khatmaDua.ts`; reciter is asked for 7 days after the khatma closes; unanswered listener no longer counts as drained; commit e932919 | 15 focused tests, old code fails 3 of them
+- 2026-12-24 16:28 | Claude | T2, T3 | Du'a button in the assigned and Wird reader bars, shared `DuaDialog`, `MushafPageFrame` book edge in all three readers; commit 2ab8601 | 58 focused tests, typecheck, lint, browser check at 375 px
+- 2026-12-24 16:31 | Claude | T4, T5 | Reviewed Codex's diffs and committed them on feat/reader-upgrade-tafsir (2b3d931, d87d96d) | read every changed file
+- 2026-12-24 16:32 | Claude | T6 | Merged feat/reader-upgrade-tafsir into feat/reader-upgrade, four conflicts resolved (page frame wraps the page, sheet props stay); commit c1a0031 | 83 focused tests
+- 2026-12-24 16:38 | Claude | T6 | Visual pass: long quoted ayat fold behind a fade, selected ayah uses the emerald wash, du'a icon redrawn as two open palms | browser check light, dark, 375 px and 1280 px; 2 new tests
+- 2026-12-24 16:40 | Claude | T9 | Full check on the integration branch | typecheck, lint, 576 tests (4 skipped), build, service worker, docs pass; format fixed for this log and AGENTS.md line endings
