@@ -463,7 +463,14 @@ function FinishFooter({
 
   return (
     <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 4 }}>
-      <AppButton hero disabled={finish.isPending} onClick={finish.run}>
+      <AppButton
+        hero
+        gold
+        aria-busy={finish.isPending}
+        startIcon={<CheckRoundedIcon />}
+        disabled={finish.isPending}
+        onClick={finish.run}
+      >
         {strings.member.finishedToday}
       </AppButton>
       {finish.error ? (
