@@ -36,3 +36,5 @@ Format: `- YYYY-MM-DD HH:MM | who | task | what changed | checks run`
 - 2026-12-24 17:54 | Codex | P2 | Added route-name screen entrance outside page changes | both readers turned 48 to 49 without remount, 49 focused tests passed
 - 2026-12-24 17:55 | Codex | P2 | Drew standalone dua-1, dua-2 and dua-3 SVGs | XML, path counts, stroke widths and 24px geometry reviewed
 - 2026-12-24 17:57 | Codex | P2 | Updated member-app and shared-ui docs, reviewed diff and rendered icons at 24px | npm run check passed (583 passed, 4 skipped), git diff --check clean
+- 2026-12-24 18:01 | Claude | C5 | Reviewed, committed (b00b922) and merged Codex P2 (03c373b); page skeleton wired into the readers, completion figures count up, P1 review findings fixed (b4abb40, a57183c) | browser check at 375 px of list, landing, personal, reader and completion screens
+- 2026-12-24 18:01 | Claude | T9 | Full check on the integration branch after both merges | `npm run check` exit 0: typecheck, lint, 595 tests (4 skipped), build, service worker, docs, format

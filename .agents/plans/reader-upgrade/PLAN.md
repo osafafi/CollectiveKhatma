@@ -116,18 +116,18 @@ The user chose "quick wins + showpieces". Numbers are the audit's.
 | P1b | 9: read stays emerald, finish becomes gold            | Codex  | done   |
 | P1c | 10: personal page, reading first and account last     | Codex  | done   |
 | P1d | 8: rounded icons instead of text glyphs               | Codex  | done   |
-| P2a | 4: count-up numbers, ring draw, bars fill             | Codex  | doing  |
-| P2b | 5: skeleton placeholders and a soft screen fade       | Codex  | doing  |
-| P2c | Three drawn du'a icon candidates (not wired)          | Codex  | doing  |
+| P2a | 4: count-up numbers, ring draw, bars fill             | Codex  | done   |
+| P2b | 5: skeleton placeholders and a soft screen fade       | Codex  | done   |
+| P2c | Three drawn du'a icon candidates (not wired)          | Codex  | done   |
 | C1  | 6: mushaf running head (surah, juz) and page folio    | Claude | done   |
 | C2  | 1: swipe page turn with a slide                       | Claude | done   |
 | C3  | 3: khatma completion screen                           | Claude | done   |
 | C4  | Du'a button shows 🤲 until the user picks an icon     | Claude | done   |
-| C5  | Merge P2, wire the page skeleton, fix review findings | Claude | todo   |
+| C5  | Merge P2, wire the page skeleton, fix review findings | Claude | done   |
 
-Review findings on P1 to fix after P2 merges (same files):
+Review findings on Codex's screens, all fixed by Claude (b4abb40, a57183c):
+long unbroken series names clipped in the landing hero, the pending card and
+the list cards; a leading notice banner sat on the hero's bottom edge.
 
-- Landing hero title clips a long unbroken name (`overflowWrap: 'normal'`).
-- A notice banner that comes first overlaps the hero's bottom edge and is
-  translucent, so its first line sits on the emerald.
-- The pending-pages card on the personal page clips a long unbroken title.
+Left for the user: pick the du'a icon (🤲 is wired; `dua-icons/dua-1.svg` to
+`dua-3.svg` are Codex's candidates, its own pick is 1, Claude's is 3).
