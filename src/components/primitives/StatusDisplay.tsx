@@ -17,6 +17,7 @@ export function StatusChip({ tone = 'neutral', sx, ...props }: StatusChipProps) 
 
 export interface NoticeBannerProps {
   children: ReactNode;
+  icon?: ReactNode;
   tone?: StatusTone;
   role?: 'status' | 'alert' | 'note';
   sx?: SxProps<Theme>;
@@ -25,6 +26,7 @@ export interface NoticeBannerProps {
 /** Tinted paused/awaiting/done/warning banner matching the legacy surfaces. */
 export function NoticeBanner({
   children,
+  icon,
   tone = 'primary',
   role,
   sx,
@@ -40,11 +42,20 @@ export function NoticeBanner({
           borderRadius: `${theme.custom.radii.button}px`,
           bgcolor: alpha(color, 0.1),
           color,
+          ...(icon
+            ? {
+                display: 'flex',
+                gap: 1.5,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }
+            : {}),
           px: 4,
           py: 3,
         };
       }, sx)}
     >
+      {icon}
       {children}
     </Box>
   );
@@ -54,6 +65,7 @@ function statusSx(tone: StatusTone): SxProps<Theme> {
   return (theme) => {
     const color = toneColor(theme, tone);
     return {
+      '& .MuiChip-icon': { color: 'inherit', fontSize: 'inherit' },
       // Accent and Wird badges have solid tinted surfaces, including on heroes;
       // other status tones use a translucent tint over the ambient background.
       bgcolor:

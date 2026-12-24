@@ -95,6 +95,21 @@ describe('member personal and settings routes', () => {
     const completion = screen.getByRole('region', {
       name: strings.personal.quranCompletionHeading,
     });
+    const pending = screen.getByRole('region', {
+      name: strings.personal.pendingAssignmentsHeading,
+    });
+    const account = screen.getByRole('region', { name: strings.personal.accountHeading });
+    expect(pending).toAppearBefore(completion);
+    expect(completion).toAppearBefore(account);
+    expect(
+      within(account).getByRole('button', { name: strings.member.switchPerson }),
+    ).toBeVisible();
+    expect(
+      within(account).getByRole('button', { name: strings.admin.disable }),
+    ).toBeVisible();
+    expect(
+      within(account).getByRole('switch', { name: strings.personal.holdPages }),
+    ).toBeEnabled();
     expect(
       within(
         within(completion).getByRole('group', { name: strings.personal.fullKhatmas }),

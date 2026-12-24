@@ -64,8 +64,7 @@ Hard rules:
   member's completed-khatma assignment histories for read-only insights, then
   releases those historical listeners when the route unmounts. It likewise
   retains current and archived Wird logs involving the current or a past assignee.
-- Active Wirds appear beside khatmas as gold-toned cards (gold `SurfaceCard`
-  and `HeroHeader` tones) with an accent `ورد يومي` badge.
+- Active Wirds appear beside khatmas on blue cards with a blue daily Wird badge.
   A Quran Wird uses the assigned Quran reader over its fixed Surah/Juz page set;
   a custom-du'a Wird uses a text-reading view. Both expose
   `أتممت وردي اليومي` and the same rotating daily-du'a popup as khatma finishes.
@@ -160,8 +159,12 @@ Hard rules:
   JSON map of tuned voices only), `khatma.du3aAck.${khatmaId}`,
   `khatma.pendingFinishes` (the offline finish queue, owned by
   `src/app/operations/finishQueue.ts` rather than by `browserPersistence`).
-- `MemberHero` shows the member name app-wide (greeting variant on lists,
-  title variant on Settings); the khatmas list also shows a read-only
+- `SeriesLandingHero` gives khatmas and Wirds a compact emerald or blue hero.
+  A round right-arrow link returns to the list. The numbered title beside
+  the artwork uses at most two lines, with round or Wird details below.
+  The round card pairs equal-size emerald reading and gold finish actions.
+- `MemberHero` greets members on the list and personal page and shows the
+  Settings title with the member name. The khatmas list shows a read-only
   "previous" disclosure of completed khatmas the member took part in. It is
   collapsed by default so active and completed khatmas cannot read as one list;
   its rows are not links and show the series artwork, numbered series title,
@@ -172,7 +175,9 @@ Hard rules:
   that khatma's assigned reader where the member left off; its page tiles sit
   below the card link, never inside it. An empty message replaces the list when
   every current chunk is done.
-- The personal page has a standalone gradient `احتفظ بصفحاتي` switch card.
+- The personal page shows pending reading first, then totals and insights.
+  The final `حسابي` card groups identity switching, pause or resume and
+  the `احتفظ بصفحاتي` switch.
   While enabled it shows an orange accumulation warning, and unread rounds are
   combined into one pending card and one assigned-reader page set. Finishing
   that accumulated set switches the preference off automatically.
