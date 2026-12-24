@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemberIdentityBoundary } from '@/app/member/MemberIdentityBoundary';
 import { MemberExperience } from '@/app/member/MemberApp';
@@ -368,11 +368,11 @@ describe('member assigned reader', () => {
       name: 'سورة البقرة 2',
     });
     expect(surahLabel).toBeVisible();
-    expect(surahLabel).toHaveStyle({
-      width: 'fit-content',
-      minHeight: '40px',
-      alignSelf: 'center',
-    });
+    // The running head pairs the surah with the page's juz, and the page
+    // closes on its own number.
+    const head = surahLabel.closest<HTMLElement>('[data-page-head]')!;
+    expect(within(head).getByText(`${strings.reader.juz} 1`)).toBeVisible();
+    expect(screen.getByRole('img', { name: `${strings.reader.page} 10` })).toBeVisible();
     expect(await screen.findByText(/page-body-10/)).toBeVisible();
 
     await harness.user.click(screen.getByRole('button', { name: /التالية/ }));
@@ -392,6 +392,47 @@ describe('member assigned reader', () => {
     expect(
       screen.getByText((content) => content.includes(strings.member.doneToday)),
     ).toBeVisible();
+  });
+
+  it('turns the page on a sideways swipe, as the printed mushaf turns', async () => {
+    const khatma = makeKhatma('k1');
+    renderMember({
+      route: `/khatma/${khatma.id}/read`,
+      data: {
+        roster: [amina],
+        khatmas: [khatma],
+        assignments: {
+          [khatma.id]: [makeAssignment(amina.id, [round(1, [10, 11])])],
+        },
+      },
+    });
+    await screen.findByText(/page-body-10/);
+    // Each turn mounts a fresh page, so the finger lands on the one shown now.
+    const page = () => document.querySelector<HTMLElement>('[data-page-content]')!;
+    const swipe = (from: number, to: number, lift = true) => {
+      const touch = { pointerType: 'touch', pointerId: 1, isPrimary: true, clientY: 300 };
+      fireEvent.pointerDown(page(), { ...touch, clientX: from });
+      fireEvent.pointerMove(page(), { ...touch, clientX: (from + to) / 2 });
+      fireEvent.pointerMove(page(), { ...touch, clientX: to });
+      if (lift) fireEvent.pointerUp(page(), { ...touch, clientX: to });
+    };
+
+    // The next page lies to the left: dragging the page rightward brings it in.
+    swipe(100, 220);
+    expect(await screen.findByText(/page-body-11/)).toBeVisible();
+    expect(screen.getByText('2 من 2')).toBeVisible();
+    expect(page()).toHaveAttribute('data-page-turn', 'next');
+
+    // No page after the last one: the page barely gives, then settles back.
+    swipe(100, 220, false);
+    expect(page().style.transform).toBe('translateX(14px)');
+    fireEvent.pointerUp(page(), { pointerType: 'touch', pointerId: 1, clientX: 220 });
+    expect(page().style.transform).toBe('');
+    expect(screen.getByText('2 من 2')).toBeVisible();
+
+    swipe(220, 100);
+    expect(await screen.findByText(/page-body-10/)).toBeVisible();
+    expect(page()).toHaveAttribute('data-page-turn', 'prev');
   });
 
   it('opens the khatm du3a from the reader bar without finishing anything', async () => {
@@ -811,9 +852,10 @@ describe('member assigned reader', () => {
       },
     });
     expect(screen.getByText(strings.reader.noPagesToday)).toBeVisible();
-    expect(
-      screen.getByRole('link', { name: `‹ ${strings.member.back}` }),
-    ).toHaveAttribute('href', '#/khatma/k1');
+    expect(screen.getByRole('link', { name: strings.member.back })).toHaveAttribute(
+      'href',
+      '#/khatma/k1',
+    );
   });
 
   it('surfaces a save error when finishing fails', async () => {

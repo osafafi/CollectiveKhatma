@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
+import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import { Box, Stack, Typography } from '@mui/material';
 import {
   selectAssignmentsForKhatma,
@@ -241,7 +243,13 @@ function AssignedReaderCore({
         {insight.hint}
         <RecitationDock {...recitation.dock} />
         {insight.sheet}
-        <MushafPageFrame page={page}>
+        <MushafPageFrame
+          page={page}
+          position={index}
+          onTurn={(turn) => go(index + (turn === 'next' ? 1 : -1))}
+          canNext={index < pages.length - 1}
+          canPrev={index > 0}
+        >
           <QuranPageContent
             {...insight.pageProps}
             loaded={loaded}
@@ -427,8 +435,18 @@ function FinishFooter({
 
   if (done) {
     return (
-      <NoticeBanner tone="success" sx={{ textAlign: 'center', fontWeight: 600 }}>
-        ✓ {strings.member.doneToday}
+      <NoticeBanner
+        tone="success"
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 1.5,
+          fontWeight: 600,
+        }}
+      >
+        <CheckRoundedIcon aria-hidden="true" fontSize="small" />
+        {strings.member.doneToday}
       </NoticeBanner>
     );
   }
@@ -481,9 +499,10 @@ function ReaderNoticeView({ khatmaId, message }: { khatmaId: string; message: st
         quiet
         variant="text"
         href={memberHash.khatma(khatmaId)}
+        startIcon={<ChevronRightRoundedIcon />}
         sx={{ alignSelf: 'start' }}
       >
-        ‹ {strings.member.back}
+        {strings.member.back}
       </AppButton>
       <SurfaceCard>
         <Typography color="text.secondary">{message}</Typography>

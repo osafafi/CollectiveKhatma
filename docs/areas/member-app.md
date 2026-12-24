@@ -21,7 +21,7 @@ Tests: `member-identity`, `member-khatma-routes`, `member-reader`,
 `member-completion`, `member-personal-settings`, `member-integration`,
 `member-offline`, `finish-queue`, `recitation-engine`,
 `member-recitation-settings`, `member-recitation`, `recitation-playlist`,
-`recitation-bridges`.
+`recitation-bridges`, `page-swipe`.
 
 Hard rules:
 
@@ -299,8 +299,8 @@ Hard rules:
 - Assigned-reader navigation follows RTL book direction: previous is on the
   right, next is on the left, and both enabled actions share the primary style.
 - Between those two buttons, beside the page indicator, the assigned reader and
-  the Quran Wird reader show one round du'a button (`KhatmaDuaButton`, raised
-  hands icon, named `دعاء ختم القرآن`). It opens the admin's du'a of khatm
+  the Quran Wird reader show one round du'a button (`KhatmaDuaButton`, the 🤲
+  glyph, named `دعاء ختم القرآن`). It opens the admin's du'a of khatm
   al-Quran from Settings (the starter text when none is saved) in the shared
   `DuaDialog`, for members who read it after every round. It records nothing:
   no finish, no acknowledgement. The free-browse reader has no such button. The
@@ -313,9 +313,24 @@ Hard rules:
   leaves still to come, so the right stack thickens and the left one thins as
   the reading advances. Decoration only: hidden from assistive tech, no pointer
   events.
-- Every Quran page in both readers attaches a centered, content-width green tab
-  to the reader header with its earliest surah's name and Western-digit number.
-  On a shared boundary page, the later surah keeps its in-page heading.
+- Every Quran page opens with a running head, as a printed mushaf does: the
+  page's earliest surah in a gold cartouche on the right and its juz on the
+  left (`PageRunningHead`), and closes on its page number between two hairlines
+  (`PageFolio`). The head is as tall as the floating play button, which rests
+  over its left end. On a shared boundary page, the later surah keeps its
+  in-page heading.
+- A sideways swipe turns the page in all three readers (`usePageSwipe`, touch
+  and pen only). The next page lies to the left, so dragging the page rightward
+  brings it in and dragging leftward goes back. The page follows the finger,
+  turns past 64px, and barely gives where the reader has no page that way. A
+  vertical drag stays a scroll, and the press-and-hold verse sheet is unaffected
+  (a hold cancels once the finger moves). The page that arrives slides in from
+  the side it lies on, by button or by swipe; in the assigned and Wird readers
+  that side follows the position in the chunk, since a chunk can wrap from page
+  604 to page 1.
+- The previous and next buttons carry rounded chevron icons that point the way
+  the page moves, not text glyphs, so their names are just `السابقة` and
+  `التالية`.
 - The free-browse reader keeps its surah and juz selects synchronized with the
   displayed page, including during previous/next navigation.
 - The assigned reader opens with a compact grid header: the daily-pages title

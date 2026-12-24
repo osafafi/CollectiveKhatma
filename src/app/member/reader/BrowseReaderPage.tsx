@@ -103,7 +103,12 @@ export function BrowseReaderPage({ page: routePage }: { page: number | undefined
         </StickyChrome>
         {!recitation.dock.expanded && insight.hint}
         {insight.sheet}
-        <MushafPageFrame page={page}>
+        <MushafPageFrame
+          page={page}
+          onTurn={(turn) => goToPage(page + (turn === 'next' ? 1 : -1))}
+          canNext={page < TOTAL_PAGES}
+          canPrev={page > 1}
+        >
           <QuranPageContent
             {...insight.pageProps}
             loaded={loaded}

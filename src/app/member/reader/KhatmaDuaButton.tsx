@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { IconButton } from '@mui/material';
+import { Box, IconButton } from '@mui/material';
 import { selectContent, useAppSelector } from '@/app/store';
-import { DuaHandsIcon } from '@/components/icons';
 import { DEFAULT_DU3A_TEXT, strings } from '@/content/strings.ar';
 import { DuaDialog } from '../DuaDialog';
+
+/** The raised open hands every phone already draws for du'a. */
+const DUA_GLYPH = '🤲';
 
 /**
  * The reader bar's du'a button: opens the du'a of khatm al-Quran the admin
@@ -34,7 +36,13 @@ export function KhatmaDuaButton() {
           '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
         })}
       >
-        <DuaHandsIcon sx={{ fontSize: 26 }} />
+        <Box
+          component="span"
+          aria-hidden="true"
+          sx={{ fontSize: '1.5rem', lineHeight: 1 }}
+        >
+          {DUA_GLYPH}
+        </Box>
       </IconButton>
       <DuaDialog
         id="khatma-dua"

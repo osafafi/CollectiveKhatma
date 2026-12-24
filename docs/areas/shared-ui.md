@@ -33,7 +33,8 @@ Theme contract (redesign):
 - `retainedGlobalStyles(theme)` is a function of the theme: fonts (UNCHANGED —
   local Amiri Quran/Scheherazade, `--font-ui` Tajawal stack), mode-aware focus
   ring and `color-scheme`, `.quran-text`, `.ayah-marker` (gold Quran-font ayah
-  glyph), the redesign keyframes (fadeUp/shimmer/floaty/ringIn/glint), and a
+  glyph), the redesign keyframes (fadeUp/shimmer/floaty/ringIn/glint, plus the mushaf
+  page turn's pageFromNext/pageFromPrev), and a
   `prefers-reduced-motion` kill-switch. `glint` users park the band off-face at
   rest so the kill-switch leaves no band showing.
 - The card gradient reaches cards and dialog paper, but never `NestedSurface`,

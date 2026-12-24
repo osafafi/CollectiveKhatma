@@ -63,9 +63,19 @@ Hard rules:
   angles, because the RTL stylis pass flips neither; `left`/`right` or
   `to left` there would put the stack on the wrong side. Its colors are the
   `pageEdgePaper`, `pageEdgeLine`, and `pageSpineShade` tokens.
-- Both mushaf readers label the first entry in the page's ordered `surahIds` with
-  a name-and-number tab attached to the reader header; when a page contains two
-  surahs, the later one is still introduced by its normal in-page surah band.
+- Every reader heads the page with the first entry in its ordered `surahIds` and
+  the page's `juz` (`PageRunningHead`), and ends it with the page number
+  (`PageFolio`). The heading's accessible name keeps the surah number
+  (`سورة البقرة 2`); the visible label is the name alone. When a page contains
+  two surahs, the later one is still introduced by its normal in-page surah
+  band.
+- `MushafPageFrame` also owns the page turn: `usePageSwipe` moves its
+  `[data-page-content]` child with the finger, and a new page mounts with
+  `data-page-turn` (`next`/`prev`) to play `pageFromNext`/`pageFromPrev`. Those
+  keyframes are written with the offsets mirrored, because the RTL stylis pass
+  flips `translateX` inside keyframes; inline styles set from script are not
+  flipped. The frame takes `position` (the index in a chunk) to tell which way
+  a turn went when page numbers alone cannot.
 - The free-browse reader's surah and juz selects reflect the displayed page and
   update automatically during previous/next navigation.
 - Assigned Quran text is preceded by a compact header with centered member

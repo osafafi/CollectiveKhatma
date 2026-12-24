@@ -1,5 +1,8 @@
-import { useMemo, type MouseEvent, type ReactNode } from 'react';
-import { Box, GlobalStyles, Stack, Typography } from '@mui/material';
+import { useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
+import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
+import { Box, GlobalStyles, Stack, Typography, type Theme } from '@mui/material';
+import { recitationDockLayout } from '@/components/navigation/layoutContracts';
 import { AppButton } from '@/components/primitives';
 import type { QuranPage, Surah } from '@/content/quran/types';
 import { ayahEndMarker, toWesternDigits } from '@/content/quran/symbols';
@@ -7,6 +10,7 @@ import { splitSajdaPhrase } from '@/content/quran/sajda';
 import { strings } from '@/content/strings.ar';
 import { useAyahLongPress } from './insight/useAyahLongPress';
 import { mushafSide, pageEdgeLines } from './readerPaging';
+import { usePageSwipe, type PageTurn } from './usePageSwipe';
 import type { LoadedQuranPage } from './useQuranPage';
 
 /**
@@ -104,6 +108,7 @@ interface ReaderNavProps {
 
 /**
  * RTL book navigation: السابقة sits on the right and التالية on the left,
+ * each with a chevron pointing its own way (MUI icons do not mirror), and
  * with matching primary treatments whenever each action is enabled. Assigned
  * reading adds its chunk progress above the mushaf page label. The centre
  * holds the indicator and, at most, one icon action, so the row keeps three
@@ -127,9 +132,10 @@ export function ReaderNav({
       <AppButton
         onClick={onPrev}
         disabled={atStart}
+        startIcon={<ChevronRightRoundedIcon />}
         sx={{ flex: 'none', opacity: atStart ? 0.4 : 1 }}
       >
-        ‹ {strings.reader.prev}
+        {strings.reader.prev}
       </AppButton>
       <Stack
         direction="row"
@@ -175,9 +181,10 @@ export function ReaderNav({
       <AppButton
         onClick={onNext}
         disabled={atEnd}
+        endIcon={<ChevronLeftRoundedIcon />}
         sx={{ flex: 'none', opacity: atEnd ? 0.4 : 1 }}
       >
-        {strings.reader.next} ›
+        {strings.reader.next}
       </AppButton>
     </Stack>
   );
@@ -198,14 +205,40 @@ const PAGE_SPINE_SHADE_PX = 30;
  * The app is RTL only, so inline-start is the physical right. Sides are set
  * with logical properties and gradients with angles: the RTL stylis pass flips
  * neither, which keeps a right-hand page on the right.
+ *
+ * With `onTurn`, a sideways swipe turns the page (`usePageSwipe`), and a page
+ * that replaces another slides in from the side it lies on: the next page from
+ * the left, the previous one from the right. The first page shown does not
+ * animate.
  */
 export function MushafPageFrame({
   page,
   children,
+  onTurn,
+  canNext = false,
+  canPrev = false,
+  position = page,
 }: {
   page: number;
   children: ReactNode;
+  /**
+   * Where the page stands in the reader's own sequence, when that is not the
+   * mushaf order (an assigned chunk can wrap from 604 to 1). Decides which
+   * side a new page slides in from.
+   */
+  position?: number;
+  /** Sideways swipes turn the page through this; omit for no gesture. */
+  onTurn?: (turn: PageTurn) => void;
+  canNext?: boolean;
+  canPrev?: boolean;
 }) {
+  const swipeHandlers = usePageSwipe({ onTurn, canNext, canPrev });
+  const [shown, setShown] = useState<{ at: number; turn?: PageTurn }>({
+    at: position,
+  });
+  const turn: PageTurn | undefined =
+    shown.at === position ? shown.turn : position > shown.at ? 'next' : 'prev';
+  if (shown.at !== position) setShown({ at: position, turn });
   const side = mushafSide(page);
   const lines = pageEdgeLines(page);
   const edgeWidth = lines * PAGE_EDGE_LEAF_PX;
@@ -224,10 +257,14 @@ export function MushafPageFrame({
     <Box
       data-mushaf-side={side}
       data-page-edge-lines={lines}
+      {...swipeHandlers}
       sx={(theme) => ({
         position: 'relative',
         mx: -4,
         minHeight: '70svh',
+        // Vertical scrolling and pinch stay the browser's; sideways is ours.
+        touchAction: onTurn ? 'pan-y pinch-zoom' : undefined,
+        overflowX: 'clip',
         [`paddingInline${inner}`]: theme.spacing(4),
         [`paddingInline${outer}`]: `calc(${theme.spacing(3)} + ${edgeWidth}px)`,
       })}
@@ -265,7 +302,23 @@ export function MushafPageFrame({
           WebkitMaskImage: fadeEnds,
         })}
       />
-      {children}
+      <Box
+        key={page}
+        data-page-content=""
+        data-page-turn={turn}
+        sx={(theme) => {
+          const { fast, easing } = theme.custom.motion;
+          return {
+            // The settle after a swipe that did not turn the page.
+            transition: `transform ${fast} ${easing}, opacity ${fast} ${easing}`,
+            '&[data-swiping]': { transition: 'none' },
+            '&[data-page-turn="next"]': { animation: `pageFromNext ${fast} ${easing}` },
+            '&[data-page-turn="prev"]': { animation: `pageFromPrev ${fast} ${easing}` },
+          };
+        }}
+      >
+        {children}
+      </Box>
     </Box>
   );
 }
@@ -283,7 +336,8 @@ function ReaderMessage({ text, danger = false }: { text: string; danger?: boolea
 }
 
 /**
- * Render one loaded mushaf page: the surah tab, then its blocks. Composition
+ * Render one loaded mushaf page: its running head (surah and juz), its
+ * blocks, then its folio. Composition
  * happens in render (memoised on the loaded page), so later props such as the
  * recitation highlight re-render it without reloading anything.
  */
@@ -337,41 +391,112 @@ export function QuranPageContent({
       data-recitation-tappable={onAyahTap ? '' : undefined}
     >
       {showSurahName && loaded.firstSurah ? (
-        <Typography
-          component="h2"
-          aria-label={`${strings.reader.surahHeading} ${loaded.firstSurah.name} ${toWesternDigits(loaded.firstSurah.id)}`}
-          sx={(theme) => ({
-            width: 'fit-content',
-            maxWidth: '100%',
-            minHeight: 40,
-            boxSizing: 'border-box',
-            display: 'inline-flex',
-            alignSelf: 'center',
-            alignItems: 'center',
-            gap: 1,
-            mx: 'auto',
-            px: 3,
-            py: 1,
-            borderRadius: `0 0 ${theme.custom.radii.button}px ${theme.custom.radii.button}px`,
-            background: theme.custom.heroGrad,
-            color: theme.custom.heroInk,
-            fontFamily: 'var(--font-quran)',
-            fontSize: '1.125rem',
-            fontWeight: 600,
-            lineHeight: 1.4,
-            whiteSpace: 'nowrap',
-          })}
-        >
-          <span>
-            {strings.reader.surahHeading} {loaded.firstSurah.name}
-          </span>
-          <Box component="span" dir="ltr">
-            {toWesternDigits(loaded.firstSurah.id)}
-          </Box>
-        </Typography>
+        <PageRunningHead surah={loaded.firstSurah} juz={loaded.data.juz} />
       ) : null}
       {blocks}
+      <PageFolio page={loaded.page} />
     </Stack>
+  );
+}
+
+/** The gold cartouche shared by the page's running head and its folio. */
+function cartoucheSx(theme: Theme) {
+  return {
+    minHeight: 32,
+    boxSizing: 'border-box',
+    display: 'inline-flex',
+    alignItems: 'center',
+    px: 3,
+    border: `1px solid ${theme.custom.gold}`,
+    borderRadius: `${theme.custom.radii.pill}px`,
+    bgcolor: theme.custom.goldSoft,
+    color: theme.custom.goldInk,
+    fontFamily: 'var(--font-quran)',
+    fontWeight: 600,
+    lineHeight: 1.4,
+    whiteSpace: 'nowrap',
+  } as const;
+}
+
+/**
+ * The line a printed mushaf runs along the top of every page: the surah the
+ * page opens in on the right, its juz on the left. The row is as tall as the
+ * floating play button, which rests over its left end, so the juz label keeps
+ * clear of it.
+ */
+function PageRunningHead({ surah, juz }: { surah: Surah; juz: number }) {
+  return (
+    <Box
+      data-page-head=""
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 2,
+        minHeight: recitationDockLayout.buttonSize,
+        paddingInlineEnd: `${recitationDockLayout.buttonSize + 8}px`,
+      }}
+    >
+      <Typography
+        component="h2"
+        aria-label={`${strings.reader.surahHeading} ${surah.name} ${toWesternDigits(surah.id)}`}
+        sx={(theme) => ({
+          ...cartoucheSx(theme),
+          minWidth: 0,
+          fontSize: '1.0625rem',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        })}
+      >
+        {strings.reader.surahHeading} {surah.name}
+      </Typography>
+      <Typography
+        component="span"
+        sx={(theme) => ({
+          ...cartoucheSx(theme),
+          flex: 'none',
+          fontSize: '0.9375rem',
+        })}
+      >
+        {strings.reader.juz} {toWesternDigits(juz)}
+      </Typography>
+    </Box>
+  );
+}
+
+/** The page number at the foot of the page, between two hairlines. */
+function PageFolio({ page }: { page: number }) {
+  const rule = (
+    <Box
+      aria-hidden="true"
+      sx={(theme) => ({ flex: 1, height: '1px', bgcolor: theme.custom.pageEdgeLine })}
+    />
+  );
+  return (
+    <Box
+      data-page-folio=""
+      aria-label={`${strings.reader.page} ${toWesternDigits(page)}`}
+      role="img"
+      sx={{ display: 'flex', alignItems: 'center', gap: 3, pt: 2 }}
+    >
+      {rule}
+      <Box
+        component="span"
+        aria-hidden="true"
+        dir="ltr"
+        sx={(theme) => ({
+          ...cartoucheSx(theme),
+          minWidth: 44,
+          justifyContent: 'center',
+          fontFamily: 'inherit',
+          fontSize: '0.875rem',
+          fontVariantNumeric: 'tabular-nums',
+        })}
+      >
+        {toWesternDigits(page)}
+      </Box>
+      {rule}
+    </Box>
   );
 }
 

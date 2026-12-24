@@ -184,7 +184,7 @@ describe('member recitation in the readers', () => {
     await user.click(await playButton());
     act(() => fake.audio.startPlaying());
 
-    await user.click(screen.getByRole('button', { name: `${strings.reader.next} ›` }));
+    await user.click(screen.getByRole('button', { name: strings.reader.next }));
     await screen.findByText(/نص-2-62/);
     await waitFor(() => expect(fake.audio.src).toBe(url(2, 62)));
     expect(screen.getByRole('button', { name: strings.recitation.pause })).toBeVisible();

@@ -149,7 +149,13 @@ function WirdQuranReader({
         {insight.hint}
         <RecitationDock {...recitation.dock} />
         {insight.sheet}
-        <MushafPageFrame page={page}>
+        <MushafPageFrame
+          page={page}
+          position={index}
+          onTurn={(turn) => go(index + (turn === 'next' ? 1 : -1))}
+          canNext={index < pages.length - 1}
+          canPrev={index > 0}
+        >
           <QuranPageContent
             {...insight.pageProps}
             loaded={loaded}
