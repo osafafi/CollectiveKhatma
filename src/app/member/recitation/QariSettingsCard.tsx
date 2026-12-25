@@ -82,6 +82,7 @@ export function QariSettingsCard({ open, onOpenChange }: QariSettingsCardProps) 
 
   return (
     <CollapsibleCard
+      icon="volume"
       title={strings.recitation.title}
       open={open}
       onOpenChange={onOpenChange}

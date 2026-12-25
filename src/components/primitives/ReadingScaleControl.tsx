@@ -30,6 +30,7 @@ export function ReadingScaleControl({
 }: ReadingScaleControlProps) {
   return (
     <CollapsibleCard
+      icon="text-size"
       title={strings.settings.fontSize}
       open={open}
       onOpenChange={onOpenChange}

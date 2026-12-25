@@ -43,6 +43,7 @@ export function MemberFeedbackSection({
 
   return (
     <CollapsibleCard
+      icon="message"
       title={strings.settings.feedbackTitle}
       open={open}
       onOpenChange={onOpenChange}

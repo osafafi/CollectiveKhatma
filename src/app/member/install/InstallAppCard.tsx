@@ -40,7 +40,7 @@ export function InstallAppCard() {
 
   return (
     <>
-      <SurfaceCard title={strings.settings.installTitle}>
+      <SurfaceCard icon="install" title={strings.settings.installTitle}>
         <Stack spacing={3} sx={{ alignItems: 'center', textAlign: 'center' }}>
           <Box
             component="img"
