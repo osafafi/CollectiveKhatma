@@ -29,6 +29,8 @@ describe('splitNameEmoji', () => {
     expect(splitNameEmoji('سارة 👩‍👧 ⭐️')).toEqual({ name: 'سارة', emoji: '👩‍👧' });
     expect(splitNameEmoji('ليلى 🤲🏽')).toEqual({ name: 'ليلى', emoji: '🤲🏽' });
     expect(splitNameEmoji('فاطمة ❤️')).toEqual({ name: 'فاطمة', emoji: '❤️' });
+    expect(splitNameEmoji('هدى 🇱🇧')).toEqual({ name: 'هدى', emoji: '🇱🇧' });
+    expect(splitNameEmoji('سلمى 1️⃣')).toEqual({ name: 'سلمى', emoji: '1️⃣' });
   });
 
   it('answers an empty name for a name made only of pictures', () => {
