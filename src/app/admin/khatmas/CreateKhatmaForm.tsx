@@ -1,5 +1,5 @@
+import { AppIcon } from '@/components/icons';
 import { useEffect, useState } from 'react';
-import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import { Box } from '@mui/material';
 import { useWriteOperation } from '@/app/operations';
 import { selectRoster, useAppSelector } from '@/app/store';
@@ -55,7 +55,11 @@ export function CreateKhatmaForm({ khatmas }: { khatmas: readonly Khatma[] }) {
   if (!showCreateForm) {
     return (
       <Box>
-        <AppButton startIcon={<AddRoundedIcon />} onClick={() => setShowCreateForm(true)}>
+        <AppButton
+          fullWidth
+          startIcon={<AppIcon name="add" size={20} />}
+          onClick={() => setShowCreateForm(true)}
+        >
           {strings.admin.createNewButton}
         </AppButton>
       </Box>

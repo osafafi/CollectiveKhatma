@@ -1,5 +1,5 @@
+import { AppIcon } from '@/components/icons';
 import { useState } from 'react';
-import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
 import { Box, Stack, Typography } from '@mui/material';
 import { useWriteOperation } from '@/app/operations';
 import { useConfirmation } from '@/app/providers';
@@ -74,16 +74,16 @@ export function WirdHeaderCard({
           variant="avatar"
           imageName={wird.imageName}
           alt={strings.admin.seriesImageAlt}
-          size={88}
+          size={64}
         />
         <Stack spacing={1} sx={{ flex: 1, minWidth: 0 }}>
           <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: 'wrap' }}>
-            <Typography component="h1" variant="h2">
+            <Typography component="h1" variant="h2" sx={{ overflowWrap: 'anywhere' }}>
               {title}
             </Typography>
             <StatusChip tone="wird" label={strings.member.wirdBadge} />
             <StatusChip
-              tone={wird.status === 'active' ? 'primary' : 'neutral'}
+              tone={wird.status === 'active' ? 'wird' : 'neutral'}
               label={
                 wird.status === 'active'
                   ? strings.admin.statusActive
@@ -117,6 +117,7 @@ export function WirdEditorCard({
 }) {
   // Seeded once, like the metadata editor, so live snapshots never overwrite
   // an edit in progress.
+  const [open, setOpen] = useState(false);
   const [memberId, setMemberId] = useState(wird.memberIds[0] ?? '');
   const [content, setContent] = useState(() =>
     wirdContentDraft(wird.scope, wird.wirdDuaText),
@@ -147,7 +148,16 @@ export function WirdEditorCard({
   };
 
   return (
-    <SurfaceCard title={strings.admin.editWirdContentHeading}>
+    <CollapsibleCard
+      open={open}
+      onOpenChange={setOpen}
+      headingComponent="h2"
+      sx={(theme) => ({
+        backgroundImage: theme.custom.wirdCardBg,
+        '& summary h2': { color: theme.custom.wirdInk },
+      })}
+      title={strings.admin.editWirdContentHeading}
+    >
       <Stack spacing={3}>
         <AppSelectField
           label={strings.admin.wirdMemberLabel}
@@ -157,7 +167,14 @@ export function WirdEditorCard({
         />
         <WirdContentFields draft={content} surahs={surahs} onChange={setContent} />
         <Box>
-          <AppButton disabled={updateWird.isPending} onClick={() => void save()}>
+          <AppButton
+            sx={(theme) => ({
+              background: theme.custom.wirdHeroGrad,
+              color: theme.custom.heroInk,
+            })}
+            disabled={updateWird.isPending}
+            onClick={() => void save()}
+          >
             {strings.admin.saveWird}
           </AppButton>
         </Box>
@@ -170,7 +187,7 @@ export function WirdEditorCard({
           </Typography>
         ) : null}
       </Stack>
-    </SurfaceCard>
+    </CollapsibleCard>
   );
 }
 
@@ -192,7 +209,14 @@ export function WirdControls({ wird }: { wird: Khatma }) {
   return (
     <SurfaceCard>
       <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
-        <AppButton onClick={() => void archive()}>
+        <AppButton
+          variant="outlined"
+          sx={(theme) => ({
+            color: theme.custom.wirdInk,
+            borderColor: theme.custom.wird,
+          })}
+          onClick={() => void archive()}
+        >
           {wird.status === 'active'
             ? strings.admin.archiveWird
             : strings.admin.reactivateWird}
@@ -223,10 +247,7 @@ export function WirdCompletionLogCard({
           component="span"
           sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.5 }}
         >
-          <HistoryRoundedIcon
-            sx={(theme) => ({ color: theme.custom.wird })}
-            fontSize="small"
-          />
+          <AppIcon name="history" size={20} />
           <Box component="span">{strings.admin.wirdCompletionLogHeading}</Box>
         </Box>
       }
@@ -250,7 +271,7 @@ export function WirdCompletionLogCard({
             <Box
               component="li"
               key={entry.id}
-              sx={{ py: 2, borderTop: 1, borderColor: 'divider' }}
+              sx={{ py: 2, borderBlockStart: 1, borderColor: 'divider' }}
             >
               <Typography sx={{ fontWeight: 600 }}>
                 {roster.find((person) => person.id === entry.memberId)?.name ??

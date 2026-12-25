@@ -1,5 +1,5 @@
-import { useId, useState, type ReactNode } from 'react';
-import { Box, Dialog, Stack, Typography } from '@mui/material';
+import { useId, useState } from 'react';
+import { IconButton, Box, Dialog, Stack, Typography } from '@mui/material';
 import { useWriteOperation } from '@/app/operations';
 import { useConfirmation } from '@/app/providers/useConfirmation';
 import { useSnackbar } from '@/app/providers/useSnackbar';
@@ -10,7 +10,8 @@ import {
   selectUnreadFeedbackCount,
 } from '@/app/store/feedbackSelectors';
 import { useFeedbackSubscription } from '@/app/store/useFeedbackSubscription';
-import { NestedSurface } from '@/components/primitives';
+import { AppIcon } from '@/components/icons';
+import { AppButton, StatusChip, NestedSurface } from '@/components/primitives';
 import { strings } from '@/content/strings.ar';
 import { toWesternDigits } from '@/content/quran/symbols';
 import type { MemberFeedback } from '@/domain/types';
@@ -22,7 +23,7 @@ export const ADMIN_FEEDBACK_DRAWER_HEIGHT_PERCENT = 70;
 export function AdminFeedbackInbox() {
   useFeedbackSubscription();
   const [open, setOpen] = useState(false);
-  const [drawerOrigin, setDrawerOrigin] = useState({ x: 0, y: 0 });
+  const [drawerOrigin, setDrawerOrigin] = useState({ y: 0 });
   const drawerTitleId = useId();
   const unreadCount = useAppSelector(selectUnreadFeedbackCount);
   const feedback = useAppSelector(selectFeedback);
@@ -40,7 +41,6 @@ export function AdminFeedbackInbox() {
         onClick={(event) => {
           const iconBounds = event.currentTarget.getBoundingClientRect();
           setDrawerOrigin({
-            x: iconBounds.left + iconBounds.width / 2,
             y: iconBounds.top + iconBounds.height / 2,
           });
           setOpen(true);
@@ -65,15 +65,15 @@ export function AdminFeedbackInbox() {
           component="span"
           sx={{ position: 'relative', display: 'inline-flex', lineHeight: 0 }}
         >
-          <BellIcon />
+          <AppIcon name="bell" />
           {unreadCount > 0 ? (
             <Box
               component="span"
               aria-hidden="true"
               sx={{
                 position: 'absolute',
-                top: -7,
-                right: -9,
+                insetBlockStart: -7,
+                insetInlineEnd: -9,
                 display: 'grid',
                 minWidth: 18,
                 height: 18,
@@ -105,9 +105,9 @@ export function AdminFeedbackInbox() {
           },
           '& .MuiDialog-paper': {
             position: 'absolute',
-            top: `${drawerOrigin.y}px`,
-            insetInlineStart: `${drawerOrigin.x}px`,
-            insetInlineEnd: `${drawerOrigin.x}px`,
+            insetBlockStart: `${drawerOrigin.y}px`,
+            insetInlineStart: 12,
+            insetInlineEnd: 12,
             width: 'auto',
             maxWidth: 'none',
             height: `${ADMIN_FEEDBACK_DRAWER_HEIGHT_PERCENT}vh`,
@@ -133,12 +133,13 @@ export function AdminFeedbackInbox() {
               <Typography id={drawerTitleId} component="h2" variant="h3">
                 {strings.admin.feedbackInboxHeading}
               </Typography>
-              <IconActionButton
-                label={strings.admin.closeFeedback}
+              <IconButton
+                sx={{ minWidth: 44, minHeight: 44 }}
+                aria-label={strings.admin.closeFeedback}
                 onClick={() => setOpen(false)}
               >
-                <CloseIcon />
-              </IconActionButton>
+                <AppIcon name="close" />
+              </IconButton>
             </Stack>
 
             {listener.status === 'error' ? (
@@ -199,47 +200,67 @@ function FeedbackMessage({ feedback }: { feedback: MemberFeedback }) {
           useFlexGap
           sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}
         >
-          <Stack direction="row" spacing={5} sx={{ alignItems: 'center' }}>
-            <Typography component="h1" sx={{ fontWeight: feedback.isRead ? 600 : 800 }}>
+          <Stack
+            direction="row"
+            useFlexGap
+            spacing={2}
+            sx={{ flexWrap: 'wrap', overflowWrap: 'anywhere', alignItems: 'center' }}
+          >
+            <Typography component="h3" sx={{ fontWeight: feedback.isRead ? 600 : 800 }}>
               {feedback.memberName}
             </Typography>
             {!feedback.isRead ? (
-              <Typography variant="body2" color="error.main">
-                {strings.admin.unreadFeedback}
-              </Typography>
+              <StatusChip tone="primary" label={strings.admin.unreadFeedback} />
             ) : null}
-          </Stack>
-          <Stack direction="row" spacing={0.5}>
-            <IconActionButton
-              label={
-                feedback.isRead
-                  ? strings.admin.markFeedbackUnread
-                  : strings.admin.markFeedbackRead
-              }
-              disabled={busy}
-              onClick={() => void setFeedbackRead.execute(feedback.id, !feedback.isRead)}
-            >
-              {feedback.isRead ? <UnreadIcon /> : <ReadIcon />}
-            </IconActionButton>
-            <IconActionButton
-              label={strings.admin.copyFeedback}
-              onClick={() => void onCopy()}
-            >
-              <CopyIcon />
-            </IconActionButton>
-            <IconActionButton
-              label={strings.admin.deleteFeedback}
-              color="error.main"
-              disabled={busy}
-              onClick={() => void onDelete()}
-            >
-              <DeleteIcon />
-            </IconActionButton>
           </Stack>
         </Stack>
         <Typography sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
           {feedback.message}
         </Typography>
+        <Stack
+          direction="row"
+          sx={{
+            flexWrap: 'wrap',
+            gap: 1,
+            '& button': {
+              px: 1,
+              minWidth: 44,
+              minHeight: 44,
+              gap: 1,
+              fontSize: '0.8125rem',
+            },
+          }}
+        >
+          <AppButton
+            variant="text"
+            disabled={busy}
+            onClick={() => void setFeedbackRead.execute(feedback.id, !feedback.isRead)}
+          >
+            <AppIcon name={feedback.isRead ? 'undo' : 'check-circle'} size={16} />
+            {feedback.isRead
+              ? strings.admin.markFeedbackUnread
+              : strings.admin.markFeedbackRead}
+          </AppButton>
+          <AppButton
+            variant="text"
+            color="inherit"
+            aria-label={strings.admin.copyFeedback}
+            onClick={() => void onCopy()}
+          >
+            <AppIcon name="copy" size={16} />
+            {strings.admin.copyShort}
+          </AppButton>
+          <AppButton
+            variant="text"
+            color="error"
+            aria-label={strings.admin.deleteFeedback}
+            disabled={busy}
+            onClick={() => void onDelete()}
+          >
+            <AppIcon name="delete" size={16} />
+            {strings.admin.deleteShort}
+          </AppButton>
+        </Stack>
         {actionFailed ? (
           <Typography role="alert" color="error.main">
             {strings.admin.feedbackActionError}
@@ -247,119 +268,5 @@ function FeedbackMessage({ feedback }: { feedback: MemberFeedback }) {
         ) : null}
       </Stack>
     </NestedSurface>
-  );
-}
-
-interface IconActionButtonProps {
-  label: string;
-  children: ReactNode;
-  onClick: () => void;
-  disabled?: boolean;
-  color?: string;
-}
-
-function IconActionButton({
-  label,
-  children,
-  onClick,
-  disabled = false,
-  color = 'text.primary',
-}: IconActionButtonProps) {
-  return (
-    <Box
-      component="button"
-      type="button"
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      sx={{
-        display: 'grid',
-        width: 40,
-        height: 40,
-        p: 0,
-        placeItems: 'center',
-        border: 0,
-        borderRadius: '50%',
-        bgcolor: 'transparent',
-        color,
-        cursor: disabled ? 'default' : 'pointer',
-        opacity: disabled ? 0.45 : 1,
-        '&:hover': disabled ? undefined : { bgcolor: 'action.hover' },
-      }}
-    >
-      {children}
-    </Box>
-  );
-}
-
-function LineIcon({ children }: { children: ReactNode }) {
-  return (
-    <svg
-      aria-hidden="true"
-      focusable="false"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      {children}
-    </svg>
-  );
-}
-
-function BellIcon() {
-  return (
-    <LineIcon>
-      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
-      <path d="M10 21h4" />
-    </LineIcon>
-  );
-}
-
-function CloseIcon() {
-  return (
-    <LineIcon>
-      <path d="m6 6 12 12M18 6 6 18" />
-    </LineIcon>
-  );
-}
-
-function CopyIcon() {
-  return (
-    <LineIcon>
-      <rect x="9" y="9" width="11" height="11" rx="2" />
-      <path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3" />
-    </LineIcon>
-  );
-}
-
-function ReadIcon() {
-  return (
-    <LineIcon>
-      <path d="M3 7 12 13 21 7" />
-      <path d="M21 12v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h14" />
-      <path d="m15 10 2 2 4-4" />
-    </LineIcon>
-  );
-}
-
-function UnreadIcon() {
-  return (
-    <LineIcon>
-      <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path d="M3 7 12 13 21 7" />
-    </LineIcon>
-  );
-}
-
-function DeleteIcon() {
-  return (
-    <LineIcon>
-      <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5" />
-    </LineIcon>
   );
 }

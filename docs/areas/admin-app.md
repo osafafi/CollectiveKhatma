@@ -30,10 +30,12 @@ Hard rules:
   per-round page capacity, per-reader target khatma, reliability grade,
   pending-page policy, and skipped-reader details live
   in collapsed optional sections so the common path remains short.
-- The round-control dialog has no flat visual sections: its shell, title,
-  summary, optional controls, proposed assignments and rows, skipped/release
-  notices, rollover confirmation, and action footer use the shared token-based
-  emerald/gold/card gradients to make section boundaries scannable.
+- Home and active detail share the compact series launcher. Preparation is
+  outlined while any active round in that series has pending pages and filled
+  once all are clear. Detail retains the same legacy history when needed.
+  The dialog keeps confirmation in the footer. Proposed rows show avatar,
+  recipient, exact ranges and destination. Skipped readers have a counted
+  disclosure and the optional adjustment editor starts collapsed.
 - An assignment row offers “swap pages with” only when another proposed
   recipient is in the same khatma and has exactly equal loose-page, Surah, and
   Juz capacity settings. The admin swaps whole proposed chunks;
@@ -84,12 +86,22 @@ Hard rules:
   date and dua reciter.
 - The feedback listener is retained only by the mounted admin shell. Its header
   badge counts unread messages; the top drawer lists every message and supports
-  read/unread, clipboard copy, and confirmed deletion. Drawer height is controlled
+  labelled read/unread, clipboard copy, and confirmed deletion. Drawer height is controlled
   by `ADMIN_FEEDBACK_DRAWER_HEIGHT_PERCENT` (default 70).
 - The Khatmas route starts with a shared create action, then shows independently
   collapsible Khatma and Wird lists. The Khatma list hides completed rounds
   already represented by a later or active round, retaining only the last round
-  of a fully ended series.
+  of a fully ended series. Active entries show round, pending reader count
+  and progress. Archived Wirds and completed khatmas keep a status label.
+- Creation opens a full-screen dialog on phones with a fixed action footer.
+  Cancel retains the route draft. The date shows today without overriding the
+  default creation timestamp until edited. Scope uses Western digits. Select
+  all includes visibly paused members and preserves existing capacity edits.
+- Detail keeps metadata and Wird editing collapsed. The shared Wird picker
+  searches Surahs by name or number and Juz by number. Selected chips stay
+  removable when search closes. Active khatma rows show the latest readable
+  round, exact ranges, state and warnings. Expand to manage a member.
+- Settings groups reading, appearance and content in that order.
 - The shell hero owns the route title as the page `h1` (pages dropped their own
   heading; the khatma detail keeps its series-name `h1`) and hosts the feedback
   bell in its action slot.

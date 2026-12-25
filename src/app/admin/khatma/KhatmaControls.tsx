@@ -110,6 +110,7 @@ export function ActiveKhatmaControls({
                 onChange={(value) => rememberAssigneeId(value)}
               />
               <AppButton
+                variant="outlined"
                 disabled={!remainderAssigneeId || assignRemainingPages.isPending}
                 onClick={() => void onAssignRemaining()}
               >
@@ -125,7 +126,7 @@ export function ActiveKhatmaControls({
         ) : null}
         <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
           <StartNextKhatmaButton khatma={khatma} />
-          <AppButton onClick={() => void onComplete()}>
+          <AppButton gold onClick={() => void onComplete()}>
             {strings.admin.markComplete}
           </AppButton>
           <AppButton variant="text" quiet color="error" onClick={() => void onDelete()}>

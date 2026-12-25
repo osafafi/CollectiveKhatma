@@ -1,11 +1,6 @@
 import { Box, Stack, Typography } from '@mui/material';
 import { DonutChart, QuranPageGrid } from '@/components/charts';
-import {
-  KhatmaSeriesArtwork,
-  ProgressBar,
-  StatusChip,
-  SurfaceCard,
-} from '@/components/primitives';
+import { KhatmaSeriesArtwork, StatusChip, SurfaceCard } from '@/components/primitives';
 import { toWesternDigits } from '@/content/quran/symbols';
 import { strings } from '@/content/strings.ar';
 import { khatmaProgress } from '@/domain/progress';
@@ -13,13 +8,19 @@ import { seriesTitle } from '@/domain/series';
 import type { Assignment, Khatma, Person } from '@/domain/types';
 
 interface KhatmaHeaderCardProps {
+  children?: React.ReactNode;
   khatma: Khatma;
   assignments: readonly Assignment[];
   roster: readonly Person[];
 }
 
 /** Overview for one khatma: identity, state, progress, and page ownership. */
-export function KhatmaHeaderCard({ khatma, assignments, roster }: KhatmaHeaderCardProps) {
+export function KhatmaHeaderCard({
+  khatma,
+  assignments,
+  roster,
+  children,
+}: KhatmaHeaderCardProps) {
   const percent =
     khatma.status === 'completed' ? 100 : khatmaProgress(khatma, assignments).percent;
   const title = seriesTitle(khatma, toWesternDigits);
@@ -27,7 +28,7 @@ export function KhatmaHeaderCard({ khatma, assignments, roster }: KhatmaHeaderCa
     `${toWesternDigits(khatma.remainingPages.length)} ${strings.admin.pagesRemaining}` +
     ` · ${strings.admin.roundWord} ${toWesternDigits(khatma.roundCount)}` +
     (khatma.lastDistributionDate
-      ? ` · ${strings.admin.lastDistribution}: ${khatma.lastDistributionDate}`
+      ? ` · ${strings.admin.lastDistribution}: \u2066${khatma.lastDistributionDate}\u2069`
       : '');
 
   return (
@@ -43,11 +44,16 @@ export function KhatmaHeaderCard({ khatma, assignments, roster }: KhatmaHeaderCa
             variant="avatar"
             imageName={khatma.imageName}
             alt={strings.admin.seriesImageAlt}
-            size={88}
+            size={48}
           />
-          <DonutChart percent={percent} size={88} />
+
           <Stack spacing={1} sx={{ flex: 1, minWidth: 0 }}>
-            <Typography component="h1" variant="h2" color="primary.main">
+            <Typography
+              component="h1"
+              variant="h3"
+              sx={{ overflowWrap: 'anywhere' }}
+              color="primary.main"
+            >
               {title}
             </Typography>
             <Box>
@@ -65,9 +71,10 @@ export function KhatmaHeaderCard({ khatma, assignments, roster }: KhatmaHeaderCa
               {facts}
             </Typography>
           </Stack>
+          <DonutChart percent={percent} size={64} />
         </Stack>
-        <ProgressBar value={percent} label={title} />
         <QuranPageGrid khatma={khatma} assignments={assignments} roster={roster} />
+        {children}
       </Stack>
     </SurfaceCard>
   );
