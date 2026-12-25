@@ -155,6 +155,8 @@ function WirdQuranReader({
           onTurn={(turn) => go(index + (turn === 'next' ? 1 : -1))}
           canNext={index < pages.length - 1}
           canPrev={index > 0}
+          nextPage={pages[index + 1]}
+          prevPage={pages[index - 1]}
         >
           <QuranPageContent
             {...insight.pageProps}

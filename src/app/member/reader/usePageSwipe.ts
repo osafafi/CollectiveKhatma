@@ -1,69 +1,145 @@
-import { useRef, type PointerEvent } from 'react';
+import { useCallback, useRef, type PointerEvent } from 'react';
 
 /** Which way the reader moves: `next` is the following mushaf page. */
 export type PageTurn = 'next' | 'prev';
 
 /** Sideways travel before a touch counts as a page swipe rather than a tap. */
 const SWIPE_START_PX = 12;
-/** Sideways travel that turns the page when the finger lifts. */
-const SWIPE_COMMIT_PX = 64;
-/** The page follows the finger at this share of its travel. */
-const FOLLOW = 0.45;
+/** Share of the page's width the finger must cover to turn it on release. */
+const COMMIT_SHARE = 0.26;
+/** …but never more than this, so a wide tablet page turns as easily. */
+const COMMIT_MAX_PX = 110;
+/** A flick this fast turns the page from much less travel. */
+const FLICK_PX_PER_MS = 0.45;
+const FLICK_MIN_PX = 28;
+/** Speed is read over at least this long, so one jittery sample is no flick. */
+const SPEED_SAMPLE_MS = 12;
+/** A finger that rested this long before lifting was not flicking. */
+const FLICK_STALE_MS = 120;
 /** With no page that way, it barely gives: the book has ended. */
-const RESISTED_FOLLOW = 0.12;
-/** The part of the frame that moves: the page, not its book edge. */
-const PAGE_CONTENT = '[data-page-content]';
+const RESISTED_FOLLOW = 0.14;
+/** The longest the page takes to finish sliding once the finger lifts. */
+const SETTLE_MS = 260;
+const SETTLE_EASING = 'cubic-bezier(.2,.7,.3,1)';
+/** If the reader never turns the page after a swipe, the track gives up. */
+const STUCK_MS = 900;
+/** The strip that carries the page and its two neighbours sideways. */
+const PAGE_TRACK = '[data-page-track]';
 
 interface PageSwipeOptions {
   /** Turn the page. Omit to switch the gesture off. */
   onTurn?: (turn: PageTurn) => void;
   canNext: boolean;
   canPrev: boolean;
+  /** A touch has landed on the page: time to get the neighbours ready. */
+  onArm?: () => void;
+}
+
+interface Gesture {
+  id: number;
+  x: number;
+  y: number;
+  swiping: boolean;
+  frame: HTMLElement;
+  track: HTMLElement | null;
+  /** Last two samples, for the flick speed. */
+  lastX: number;
+  lastT: number;
+  speed: number;
+}
+
+/** Whether sliding should happen at all (and whether timers can be trusted). */
+function motionAllowed(): boolean {
+  return (
+    typeof window.matchMedia === 'function' &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
 }
 
 /**
  * Swipe sideways to turn the page, as in the printed mushaf: the next page
- * lies to the left, so dragging the page to the right brings it in, and
- * dragging left goes back. Touch and pen only; a mouse drag stays a text
- * selection. The element needs `touch-action: pan-y` so the browser keeps
- * vertical scrolling and hands sideways travel to these handlers.
+ * lies to the left, so dragging to the right brings it in, and dragging left
+ * goes back. Touch and pen only; a mouse drag stays a text selection. The
+ * frame needs `touch-action: pan-y` so the browser keeps vertical scrolling
+ * and hands sideways travel to these handlers.
  *
- * The handlers go on the page frame. While the finger is down, the frame's
- * `[data-page-content]` child follows it through inline styles (no
- * re-render); `data-swiping` lets the stylesheet drop its transition for that
- * time and animate the settle afterwards.
+ * The frame holds a `[data-page-track]` strip: the page in the middle, the
+ * next page off its left side, the previous one off its right. While the
+ * finger is down the strip follows it one-to-one through inline styles (no
+ * re-render), so the neighbour is in view before anything turns. On release
+ * the strip either slides the rest of the way and then turns the page, or
+ * slides back. `reset` drops the strip back to rest without animation: the
+ * frame calls it in the same commit that shows the new page, which is what
+ * makes the hand-over invisible. It answers whether a swipe had just turned
+ * the page, so the frame can scroll to the page's top in that same commit.
  */
-export function usePageSwipe({ onTurn, canNext, canPrev }: PageSwipeOptions) {
-  const touch = useRef<{
-    id: number;
-    x: number;
-    y: number;
-    swiping: boolean;
-    content: HTMLElement | null;
-  }>(null);
+export function usePageSwipe({ onTurn, canNext, canPrev, onArm }: PageSwipeOptions) {
+  const touch = useRef<Gesture | null>(null);
+  const settle = useRef<{ timer: number; frame: HTMLElement; turned: boolean } | null>(
+    null,
+  );
 
-  function release(): void {
-    const content = touch.current?.content;
+  /**
+   * Back to rest, instantly. Answers whether a swipe had just turned the page
+   * and was waiting for the frame to show it.
+   */
+  const reset = useCallback((): boolean => {
+    const pending = settle.current;
+    settle.current = null;
+    if (pending) {
+      window.clearTimeout(pending.timer);
+      clear(pending.frame);
+    }
+    const live = touch.current;
     touch.current = null;
-    if (!content) return;
-    delete content.dataset.swiping;
-    content.style.transform = '';
-    content.style.opacity = '';
+    if (live) clear(live.frame);
+    return pending?.turned ?? false;
+  }, []);
+
+  /** Slide the strip to `offset`, then run `done`. */
+  function slideTo(
+    gesture: Gesture,
+    offset: number,
+    from: number,
+    done: (frame: HTMLElement) => void,
+  ): void {
+    const { frame, track } = gesture;
+    if (!track || !motionAllowed()) return done(frame);
+    // Shorter travel left, shorter slide: a near-finished swipe never drags.
+    const width = pageWidth(frame);
+    const share = Math.min(1, Math.abs(offset - from) / width);
+    const duration = Math.round(SETTLE_MS * (0.45 + 0.55 * share));
+    track.style.transition = `transform ${duration}ms ${SETTLE_EASING}`;
+    track.style.transform = offset === 0 ? '' : `translate3d(${offset}px, 0, 0)`;
+    settle.current = {
+      frame,
+      turned: false,
+      timer: window.setTimeout(() => {
+        settle.current = null;
+        done(frame);
+      }, duration + 30),
+    };
   }
 
-  if (!onTurn) return {};
+  if (!onTurn) return { handlers: {}, reset };
 
-  return {
+  const handlers = {
     onPointerDown(event: PointerEvent<HTMLElement>) {
-      // A second finger is a pinch, not a swipe.
-      release();
+      // A second finger is a pinch, not a swipe; a new touch ends any slide.
+      reset();
       if (event.pointerType === 'mouse' || !event.isPrimary) return;
+      onArm?.();
+      const frame = event.currentTarget;
       touch.current = {
         id: event.pointerId,
         x: event.clientX,
         y: event.clientY,
         swiping: false,
-        content: event.currentTarget.querySelector<HTMLElement>(PAGE_CONTENT),
+        frame,
+        track: frame.querySelector<HTMLElement>(PAGE_TRACK),
+        lastX: event.clientX,
+        lastT: event.timeStamp,
+        speed: 0,
       };
     },
     onPointerMove(event: PointerEvent<HTMLElement>) {
@@ -73,32 +149,96 @@ export function usePageSwipe({ onTurn, canNext, canPrev }: PageSwipeOptions) {
       const dy = event.clientY - start.y;
       if (!start.swiping) {
         // Mostly vertical travel is a scroll; leave it to the browser.
-        if (Math.abs(dy) > SWIPE_START_PX && Math.abs(dy) >= Math.abs(dx))
-          return release();
+        if (Math.abs(dy) > SWIPE_START_PX && Math.abs(dy) >= Math.abs(dx)) {
+          reset();
+          return;
+        }
         if (Math.abs(dx) < SWIPE_START_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return;
         start.swiping = true;
+        start.frame.dataset.swiping = '';
+        // The neighbour shows its top where the new page's top will be once
+        // the reader has scrolled back up: nothing jumps when it lands.
+        start.frame.style.setProperty('--peek-top', `${peekTop(start.frame)}px`);
       }
-      const { content } = start;
-      if (!content) return;
+      const elapsed = event.timeStamp - start.lastT;
+      if (elapsed >= SPEED_SAMPLE_MS) {
+        start.speed = (event.clientX - start.lastX) / elapsed;
+        start.lastX = event.clientX;
+        start.lastT = event.timeStamp;
+      }
+      const { track } = start;
+      if (!track) return;
       const allowed = dx > 0 ? canNext : canPrev;
-      content.dataset.swiping = '';
-      content.style.transform = `translateX(${Math.round(dx * (allowed ? FOLLOW : RESISTED_FOLLOW))}px)`;
-      content.style.opacity = allowed
-        ? String(Math.max(0.55, 1 - Math.abs(dx) / 480))
-        : '';
+      track.style.transition = 'none';
+      track.style.transform = `translate3d(${Math.round(allowed ? dx : dx * RESISTED_FOLLOW)}px, 0, 0)`;
     },
     onPointerUp(event: PointerEvent<HTMLElement>) {
       const start = touch.current;
       if (!start || start.id !== event.pointerId) return;
+      touch.current = null;
+      if (!start.swiping) return;
       const dx = event.clientX - start.x;
       const turn: PageTurn = dx > 0 ? 'next' : 'prev';
-      const commit =
-        start.swiping &&
-        Math.abs(dx) >= SWIPE_COMMIT_PX &&
-        (turn === 'next' ? canNext : canPrev);
-      release();
-      if (commit) onTurn(turn);
+      const allowed = turn === 'next' ? canNext : canPrev;
+      const width = pageWidth(start.frame);
+      const flicked =
+        event.timeStamp - start.lastT <= FLICK_STALE_MS &&
+        Math.abs(dx) >= FLICK_MIN_PX &&
+        Math.abs(start.speed) >= FLICK_PX_PER_MS &&
+        Math.sign(start.speed) === Math.sign(dx);
+      const far = Math.abs(dx) >= Math.min(COMMIT_MAX_PX, width * COMMIT_SHARE);
+      if (allowed && (far || flicked)) {
+        slideTo(start, turn === 'next' ? width : -width, dx, (frame) => {
+          // The strip stays where it is, showing the neighbour, until the
+          // frame shows the new page and calls `reset` in the same commit.
+          onTurn(turn);
+          if (!motionAllowed()) return clear(frame);
+          // A reader that scrolled to the top while turning moved the frame:
+          // keep the neighbour where the new page is about to appear.
+          frame.style.setProperty('--peek-top', `${peekTop(frame)}px`);
+          settle.current = {
+            frame,
+            turned: true,
+            timer: window.setTimeout(() => {
+              settle.current = null;
+              clear(frame);
+            }, STUCK_MS),
+          };
+        });
+      } else {
+        slideTo(start, 0, allowed ? dx : dx * RESISTED_FOLLOW, clear);
+      }
     },
-    onPointerCancel: release,
+    onPointerCancel() {
+      reset();
+    },
   };
+
+  return { handlers, reset };
+}
+
+/** Back to rest, instantly. */
+function clear(frame: HTMLElement): void {
+  const track = frame.querySelector<HTMLElement>(PAGE_TRACK);
+  if (track) {
+    track.style.transition = '';
+    track.style.transform = '';
+  }
+  delete frame.dataset.swiping;
+  frame.style.removeProperty('--peek-top');
+}
+
+/** The page's width: how far the strip travels for one turn. */
+function pageWidth(frame: HTMLElement): number {
+  return frame.getBoundingClientRect().width || window.innerWidth || 360;
+}
+
+/**
+ * How far down the frame a neighbour's top should sit while it slides in. The
+ * reader scrolls to the top after a turn, so the neighbour is drawn where the
+ * new page will then be: the current scroll offset, kept inside the frame.
+ */
+function peekTop(frame: HTMLElement): number {
+  const most = Math.max(0, frame.getBoundingClientRect().height - 240);
+  return Math.round(Math.max(0, Math.min(window.scrollY || 0, most)));
 }

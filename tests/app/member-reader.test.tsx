@@ -448,6 +448,12 @@ describe('member assigned reader', () => {
     await screen.findByText(/page-body-10/);
     // Each turn mounts a fresh page, so the finger lands on the one shown now.
     const page = () => document.querySelector<HTMLElement>('[data-page-content]')!;
+    const track = () => document.querySelector<HTMLElement>('[data-page-track]')!;
+    const leaves = () =>
+      [...document.querySelectorAll<HTMLElement>('[data-page-leaf]')].map(
+        (leaf) =>
+          `${leaf.dataset.pageLeaf}:${/page-body-(\d+)/.exec(leaf.textContent)?.[1]}`,
+      );
     const swipe = (from: number, to: number, lift = true) => {
       const touch = { pointerType: 'touch', pointerId: 1, isPrimary: true, clientY: 300 };
       fireEvent.pointerDown(page(), { ...touch, clientX: from });
@@ -456,22 +462,42 @@ describe('member assigned reader', () => {
       if (lift) fireEvent.pointerUp(page(), { ...touch, clientX: to });
     };
 
+    // A finger on the page lays the next page beside it, out of reach of
+    // screen readers and taps, ready to come in with the drag.
+    expect(leaves()).toEqual(['current:10']);
+    swipe(100, 160, false);
+    await waitFor(() => expect(leaves()).toEqual(['current:10', 'next:11']));
+    const peek = document.querySelector<HTMLElement>('[data-page-leaf="next"]')!;
+    expect(peek).toHaveAttribute('aria-hidden', 'true');
+    expect(peek).toHaveAttribute('inert');
+    expect(track().style.transform).toBe('translate3d(60px, 0, 0)');
+    fireEvent.pointerUp(page(), { pointerType: 'touch', pointerId: 1, clientX: 160 });
+    expect(track().style.transform).toBe('');
+    expect(screen.getByText('1 من 2')).toBeVisible();
+
     // The next page lies to the left: dragging the page rightward brings it in.
     swipe(100, 220);
-    expect(await screen.findByText(/page-body-11/)).toBeVisible();
+    await waitFor(() => expect(page()).toHaveTextContent(/page-body-11/));
     expect(screen.getByText('2 من 2')).toBeVisible();
-    expect(page()).toHaveAttribute('data-page-turn', 'next');
+    expect(leaves()).toEqual(['current:11', 'prev:10']);
+    // The drag already slid the page in: it must not slide in a second time.
+    expect(page()).not.toHaveAttribute('data-page-turn');
 
     // No page after the last one: the page barely gives, then settles back.
     swipe(100, 220, false);
-    expect(page().style.transform).toBe('translateX(14px)');
+    expect(track().style.transform).toBe('translate3d(17px, 0, 0)');
     fireEvent.pointerUp(page(), { pointerType: 'touch', pointerId: 1, clientX: 220 });
-    expect(page().style.transform).toBe('');
+    expect(track().style.transform).toBe('');
     expect(screen.getByText('2 من 2')).toBeVisible();
 
     swipe(220, 100);
-    expect(await screen.findByText(/page-body-10/)).toBeVisible();
-    expect(page()).toHaveAttribute('data-page-turn', 'prev');
+    await waitFor(() => expect(page()).toHaveTextContent(/page-body-10/));
+    expect(page()).not.toHaveAttribute('data-page-turn');
+
+    // The buttons still slide the page in from the side it lies on.
+    fireEvent.click(screen.getByRole('button', { name: strings.reader.next }));
+    await waitFor(() => expect(page()).toHaveTextContent(/page-body-11/));
+    expect(page()).toHaveAttribute('data-page-turn', 'next');
   });
 
   it('opens the khatm du3a from the reader bar without finishing anything', async () => {

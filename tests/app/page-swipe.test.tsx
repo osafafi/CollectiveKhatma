@@ -1,17 +1,22 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { usePageSwipe } from '@/app/member/reader/usePageSwipe';
 
 const turn = vi.fn();
+const arm = vi.fn();
 function Frame({ canNext = true, canPrev = true }) {
-  const handlers = usePageSwipe({ onTurn: turn, canNext, canPrev });
+  const swipe = usePageSwipe({ onTurn: turn, canNext, canPrev, onArm: arm });
   return (
-    <section {...handlers}>
-      <div data-page-content="">page</div>
+    <section data-testid="frame" {...swipe.handlers}>
+      <div data-page-track="">
+        <div data-page-content="">page</div>
+      </div>
     </section>
   );
 }
 const page = () => screen.getByText('page');
+const frame = () => screen.getByTestId('frame');
+const track = () => page().parentElement!;
 const touch = { pointerType: 'touch', pointerId: 7, isPrimary: true };
 function drag(dx: number, dy = 0, lift = true) {
   fireEvent.pointerDown(page(), { ...touch, clientX: 200, clientY: 300 });
@@ -24,7 +29,22 @@ function drag(dx: number, dy = 0, lift = true) {
   if (lift)
     fireEvent.pointerUp(page(), { ...touch, clientX: 200 + dx, clientY: 300 + dy });
 }
+/** One pointer event at a chosen moment, for gestures where speed matters. */
+function at(ms: number, type: 'pointerDown' | 'pointerMove' | 'pointerUp', x: number) {
+  const event = createEvent[type](page(), { ...touch, clientX: x, clientY: 300 });
+  Object.defineProperty(event, 'timeStamp', { value: ms });
+  fireEvent(page(), event);
+}
+/** A browser where motion is allowed: the strip slides instead of jumping. */
+function allowMotion() {
+  vi.useFakeTimers();
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+}
 beforeEach(() => vi.clearAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 it('turns to the next page on a rightward drag and back on a leftward one', () => {
   render(<Frame />);
@@ -34,15 +54,85 @@ it('turns to the next page on a rightward drag and back on a leftward one', () =
   expect(turn).toHaveBeenLastCalledWith('prev');
 });
 
-it('follows the finger, then lets go of the page when the touch ends', () => {
+it('follows the finger one to one, then lets go when the touch ends', () => {
   render(<Frame />);
   drag(40, 0, false);
-  expect(page().style.transform).toBe('translateX(18px)');
-  expect(page()).toHaveAttribute('data-swiping');
+  expect(track().style.transform).toBe('translate3d(40px, 0, 0)');
+  expect(frame()).toHaveAttribute('data-swiping');
   fireEvent.pointerUp(page(), { ...touch, clientX: 240, clientY: 300 });
-  expect(page().style.transform).toBe('');
-  expect(page()).not.toHaveAttribute('data-swiping');
+  expect(track().style.transform).toBe('');
+  expect(frame()).not.toHaveAttribute('data-swiping');
   // Forty pixels is a nudge, not a turn.
+  expect(turn).not.toHaveBeenCalled();
+});
+
+it('asks for the neighbouring pages as soon as a finger lands', () => {
+  render(<Frame />);
+  fireEvent.pointerDown(page(), { ...touch, clientX: 200, clientY: 300 });
+  expect(arm).toHaveBeenCalledOnce();
+});
+
+it('turns on a quick flick that covers little ground', () => {
+  render(<Frame />);
+  at(1000, 'pointerDown', 200);
+  at(1016, 'pointerMove', 216);
+  at(1032, 'pointerMove', 240);
+  at(1040, 'pointerUp', 240);
+  expect(turn).toHaveBeenCalledExactlyOnceWith('next');
+});
+
+it('does not turn when the same short drag is slow, or rests before lifting', () => {
+  render(<Frame />);
+  at(1000, 'pointerDown', 200);
+  at(1200, 'pointerMove', 216);
+  at(1400, 'pointerMove', 240);
+  at(1410, 'pointerUp', 240);
+  // Fast, but the finger then stayed put: a look at the next page, not a turn.
+  at(2000, 'pointerDown', 200);
+  at(2016, 'pointerMove', 216);
+  at(2032, 'pointerMove', 240);
+  at(2400, 'pointerUp', 240);
+  expect(turn).not.toHaveBeenCalled();
+});
+
+it('slides the rest of the way, turns, and waits for the new page', () => {
+  allowMotion();
+  render(<Frame />);
+  drag(150);
+  // The strip is on its way to a full page width; nothing has turned yet.
+  expect(track().style.transition).toMatch(/^transform \d+ms/);
+  expect(track().style.transform).toBe(`translate3d(${window.innerWidth}px, 0, 0)`);
+  expect(turn).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(300);
+  expect(turn).toHaveBeenCalledExactlyOnceWith('next');
+  // It stays on the neighbour until the frame shows the page (`reset`)…
+  expect(track().style.transform).toBe(`translate3d(${window.innerWidth}px, 0, 0)`);
+  // …and gives up by itself if no page ever comes.
+  vi.advanceTimersByTime(1000);
+  expect(track().style.transform).toBe('');
+  expect(frame()).not.toHaveAttribute('data-swiping');
+});
+
+it('slides back when the drag was too short to turn', () => {
+  allowMotion();
+  render(<Frame />);
+  drag(40);
+  expect(track().style.transition).toMatch(/^transform \d+ms/);
+  expect(track().style.transform).toBe('');
+  expect(frame()).toHaveAttribute('data-swiping');
+  vi.advanceTimersByTime(300);
+  expect(track().style.transition).toBe('');
+  expect(frame()).not.toHaveAttribute('data-swiping');
+  expect(turn).not.toHaveBeenCalled();
+});
+
+it('drops a slide in progress when a new touch lands', () => {
+  allowMotion();
+  render(<Frame />);
+  drag(150);
+  fireEvent.pointerDown(page(), { ...touch, clientX: 200, clientY: 300 });
+  expect(track().style.transform).toBe('');
+  vi.advanceTimersByTime(2000);
   expect(turn).not.toHaveBeenCalled();
 });
 
@@ -70,13 +160,13 @@ it.each([
   render(<Frame />);
   gesture();
   expect(turn).not.toHaveBeenCalled();
-  expect(page().style.transform).toBe('');
+  expect(track().style.transform).toBe('');
 });
 
 it('resists and does not turn where the reader has no page', () => {
   render(<Frame canNext={false} />);
   drag(150, 0, false);
-  expect(page().style.transform).toBe('translateX(18px)');
+  expect(track().style.transform).toBe('translate3d(21px, 0, 0)');
   fireEvent.pointerUp(page(), { ...touch, clientX: 350, clientY: 300 });
   expect(turn).not.toHaveBeenCalled();
 });

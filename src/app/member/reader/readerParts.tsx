@@ -1,4 +1,10 @@
-import { useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import {
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
 import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import { Box, GlobalStyles, Stack, Typography, type Theme } from '@mui/material';
@@ -12,7 +18,7 @@ import { strings } from '@/content/strings.ar';
 import { useAyahLongPress } from './insight/useAyahLongPress';
 import { mushafSide, pageEdgeLines } from './readerPaging';
 import { usePageSwipe, type PageTurn } from './usePageSwipe';
-import type { LoadedQuranPage } from './useQuranPage';
+import { useQuranPage, type LoadedQuranPage } from './useQuranPage';
 
 /**
  * Shared building blocks for the mushaf readers. Each reader owns its current
@@ -207,10 +213,14 @@ const PAGE_SPINE_SHADE_PX = 30;
  * with logical properties and gradients with angles: the RTL stylis pass flips
  * neither, which keeps a right-hand page on the right.
  *
- * With `onTurn`, a sideways swipe turns the page (`usePageSwipe`), and a page
- * that replaces another slides in from the side it lies on: the next page from
- * the left, the previous one from the right. The first page shown does not
- * animate.
+ * With `onTurn`, a sideways swipe turns the page (`usePageSwipe`) like a page
+ * carousel: the page and its neighbours ride one strip, the next page waiting
+ * off the left side and the previous one off the right (`nextPage`,
+ * `prevPage`), so the neighbour is in view while the finger is still down and
+ * the turn lands without a jump. The neighbours are drawn only once a touch
+ * has landed on the page. A page turned any other way (the buttons, the
+ * recitation) slides in from the side it lies on; the first page shown does
+ * not animate.
  */
 export function MushafPageFrame({
   page,
@@ -218,6 +228,8 @@ export function MushafPageFrame({
   onTurn,
   canNext = false,
   canPrev = false,
+  nextPage,
+  prevPage,
   position = page,
 }: {
   page: number;
@@ -232,14 +244,96 @@ export function MushafPageFrame({
   onTurn?: (turn: PageTurn) => void;
   canNext?: boolean;
   canPrev?: boolean;
+  /** The mushaf pages a swipe would bring in, shown while the finger drags. */
+  nextPage?: number;
+  prevPage?: number;
 }) {
-  const swipeHandlers = usePageSwipe({ onTurn, canNext, canPrev });
+  // Neighbours cost two more pages of layout, so they wait for a first touch.
+  const [armed, setArmed] = useState(false);
+  // A swipe has already slid the new page into place: it must not slide again.
+  const [swiped, setSwiped] = useState(false);
+  const swipe = usePageSwipe({
+    onTurn: onTurn
+      ? (turn) => {
+          setSwiped(true);
+          onTurn(turn);
+        }
+      : undefined,
+    canNext,
+    canPrev,
+    onArm: () => setArmed(true),
+  });
   const [shown, setShown] = useState<{ at: number; turn?: PageTurn }>({
     at: position,
   });
   const turn: PageTurn | undefined =
-    shown.at === position ? shown.turn : position > shown.at ? 'next' : 'prev';
-  if (shown.at !== position) setShown({ at: position, turn });
+    shown.at === position
+      ? shown.turn
+      : swiped
+        ? undefined
+        : position > shown.at
+          ? 'next'
+          : 'prev';
+  if (shown.at !== position) {
+    setShown({ at: position, turn });
+    if (swiped) setSwiped(false);
+  }
+  // The strip snaps back to rest in the commit that shows the new page; after
+  // a swipe the page opens at its top in that same commit, so the neighbour
+  // that slid in and the page that replaces it are in the same place.
+  const resetSwipe = swipe.reset;
+  useLayoutEffect(() => {
+    if (resetSwipe()) window.scrollTo({ top: 0 });
+  }, [resetSwipe, page, position]);
+  const side = mushafSide(page);
+  const lines = pageEdgeLines(page);
+
+  return (
+    <Box
+      data-mushaf-side={side}
+      data-page-edge-lines={lines}
+      {...swipe.handlers}
+      sx={{
+        position: 'relative',
+        mx: -4,
+        // Vertical scrolling and pinch stay the browser's; sideways is ours.
+        touchAction: onTurn ? 'pan-y pinch-zoom' : undefined,
+        // The neighbours wait just outside this box.
+        overflow: 'clip',
+      }}
+    >
+      <Box data-page-track="" sx={{ position: 'relative', willChange: 'transform' }}>
+        <PageLeaf page={page} turn={turn}>
+          {children}
+        </PageLeaf>
+        {armed && onTurn && canNext && nextPage !== undefined ? (
+          <PeekLeaf key={`next-${nextPage}`} page={nextPage} from="next" />
+        ) : null}
+        {armed && onTurn && canPrev && prevPage !== undefined ? (
+          <PeekLeaf key={`prev-${prevPage}`} page={prevPage} from="prev" />
+        ) : null}
+      </Box>
+    </Box>
+  );
+}
+
+/**
+ * One side of the open book: the page's content between its stack of leaf
+ * edges (outer side) and the shade of the spine (inner side). As `peek` it is
+ * a neighbour parked off one side of the strip, for the eyes only.
+ */
+function PageLeaf({
+  page,
+  children,
+  turn,
+  peek,
+}: {
+  page: number;
+  children: ReactNode;
+  /** How this page arrived, for the slide-in when a button turned it. */
+  turn?: PageTurn | undefined;
+  peek?: PageTurn;
+}) {
   const side = mushafSide(page);
   const lines = pageEdgeLines(page);
   const edgeWidth = lines * PAGE_EDGE_LEAF_PX;
@@ -256,18 +350,26 @@ export function MushafPageFrame({
 
   return (
     <Box
-      data-mushaf-side={side}
-      data-page-edge-lines={lines}
-      {...swipeHandlers}
+      data-page-leaf={peek ?? 'current'}
+      aria-hidden={peek ? true : undefined}
+      inert={peek ? true : undefined}
       sx={(theme) => ({
         position: 'relative',
-        mx: -4,
         minHeight: '70svh',
-        // Vertical scrolling and pinch stay the browser's; sideways is ours.
-        touchAction: onTurn ? 'pan-y pinch-zoom' : undefined,
-        overflowX: 'clip',
         [`paddingInline${inner}`]: theme.spacing(4),
         [`paddingInline${outer}`]: `calc(${theme.spacing(3)} + ${edgeWidth}px)`,
+        ...(peek
+          ? {
+              position: 'absolute',
+              top: 'var(--peek-top, 0px)',
+              width: '100%',
+              // The next page lies to the left of this one: in RTL that is
+              // past the inline end, so its inline-start side meets our edge.
+              [peek === 'next' ? 'insetInlineStart' : 'insetInlineEnd']: '100%',
+              pointerEvents: 'none',
+              userSelect: 'none',
+            }
+          : null),
       })}
     >
       <Box
@@ -303,24 +405,39 @@ export function MushafPageFrame({
           WebkitMaskImage: fadeEnds,
         })}
       />
-      <Box
-        key={page}
-        data-page-content=""
-        data-page-turn={turn}
-        sx={(theme) => {
-          const { fast, easing } = theme.custom.motion;
-          return {
-            // The settle after a swipe that did not turn the page.
-            transition: `transform ${fast} ${easing}, opacity ${fast} ${easing}`,
-            '&[data-swiping]': { transition: 'none' },
-            '&[data-page-turn="next"]': { animation: `pageFromNext ${fast} ${easing}` },
-            '&[data-page-turn="prev"]': { animation: `pageFromPrev ${fast} ${easing}` },
-          };
-        }}
-      >
-        {children}
-      </Box>
+      {peek ? (
+        children
+      ) : (
+        <Box
+          key={page}
+          data-page-content=""
+          data-page-turn={turn}
+          sx={(theme) => {
+            const { fast, easing } = theme.custom.motion;
+            return {
+              '&[data-page-turn="next"]': {
+                animation: `pageFromNext ${fast} ${easing}`,
+              },
+              '&[data-page-turn="prev"]': {
+                animation: `pageFromPrev ${fast} ${easing}`,
+              },
+            };
+          }}
+        >
+          {children}
+        </Box>
+      )}
     </Box>
+  );
+}
+
+/** A neighbouring page, loaded and drawn beside the open one for the swipe. */
+function PeekLeaf({ page, from }: { page: number; from: PageTurn }) {
+  const loaded = useQuranPage(page);
+  return (
+    <PageLeaf page={page} peek={from}>
+      <QuranPageContent loaded={loaded} showSurahName />
+    </PageLeaf>
   );
 }
 
