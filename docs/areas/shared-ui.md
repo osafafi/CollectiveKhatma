@@ -7,7 +7,7 @@ Start files:
 - UI: `src/components/`
 - Theme: `src/theme/` (`tokens.ts` → `muiTheme.ts` → `globalStyles.ts`)
 - Arabic copy: `src/content/strings.ar.ts`
-- Icons: `src/components/icons/`, `public/icons/`
+- Icons: `src/components/icons/` (`AppIcon` and its glyph data in `glyphs/`)
 
 Consumers: admin and member apps.
 
@@ -56,16 +56,32 @@ Component recipes:
   and one decorative sweep. The mushaf placeholder uses 15 lines at the
   reading column's scaled font size and 2.5em line pitch.
 
-- `AppButton gold` is the filled achievement action. It uses goldInk over
-  goldSoft, a gold border, goldCardBg on hover and a stronger pressed border.
-  Pair with `hero` for the full-width large action. Disabled actions retain
-  the gold treatment at the theme's disabled opacity.
-- Use rounded MUI icons for status and navigation. Decorative icons inherit
-  the label color and size and stay hidden from assistive technology.
+- `AppButton gold` is the filled achievement action: the gold gradient
+  (`goldBtnGrad`) with dark gold ink and a soft gold shadow. Pair with `hero`
+  for the full-width large action. Every "finish" (round, Wird) is gold; every
+  "read" is emerald. Disabled actions retain the gold treatment at the theme's
+  disabled opacity.
+- Every icon is an `AppIcon` (`src/components/icons/`): one component, one
+  glyph table, no icon package and no inline SVG in components. Glyphs are
+  drawn on a 24 grid with a 1.8 outline in the text color, a soft interior
+  fill and an optional gradient detail. `tone` colors the fill and detail,
+  `selected` strengthens the fill (active tab, transport buttons), `size`
+  takes a number or `inherit`, and `title` names the icon for assistive
+  technology (untitled icons are hidden from it). A missing glyph is added to
+  `glyphs/*.ts` in the same style, never drawn inside a component. Icons do
+  not mirror in RTL: pick `arrow-right` or `chevron-left` by where it points.
   `NoticeBanner` accepts a leading `icon`, as does `StatusChip`.
-- `DuaHandsIcon` (`src/components/icons/`) is the one hand-drawn icon: two
-  cupped hands under a spark, outline only, for the reader's du'a button. The
-  user chose it over an emoji so it looks the same on every phone.
+- The `dua-hands` glyph keeps the hand-drawn path the user chose for the
+  reader's du'a button (two cupped hands under a spark). Do not redraw it
+  unasked.
+- The file-based icon overrides (`public/icons/*.svg`, `useIconUrl`) are
+  retired: the navigation tabs take an `iconName` from the glyph table.
+- Signature details of the refresh: the hero's illuminated corner (a fine
+  medallion from `src/theme/ornaments/rosette.svg`, masked into the corner
+  away from the title, with the glow behind it), the floating navigation dock
+  with a pill that glides to the active tab, and `BookmarkRibbon`
+  (`SurfaceCard ribbon="emerald|wird|gold"`), the silk ribbon that marks the
+  card holding the member's reading.
 - `HeroHeader` (navigation): emerald gradient hero, pure props
   (eyebrow/title/avatar/action/children). Optional `leading` comes before
   the avatar and `titleSx` styles only the heading. `heroBleedSx` cancels the shell

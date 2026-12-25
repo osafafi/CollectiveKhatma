@@ -79,6 +79,19 @@ Hard rules:
   date, tap timestamp, content kind, and exact page snapshot so an offline finish
   credits what the member actually read even if the admin edits the Wird before
   replay. Completion is idempotent per member/Wird/date.
+- The home (`KhatmasListPage`, `home/`) is a "today" screen. `useMemberToday`
+  orders the member's series with pending reading first. The hero carries
+  pills that say what waits (pages, Wird) or that today is done
+  (`TodaySummary`). The first pending series is a featured card with the
+  bookmark ribbon, one bead per page read so far, the group's progress and the
+  read button, which pulses twice on arrival; the rest are compact rows with
+  one state line each (`TodayCards`). A series with two open khatmas still
+  targets the one with pending pages, else the newest.
+- The identity gate is a hero plus one tappable list (avatar, name, chevron).
+  From nine members on it offers a search box. Each row's accessible name is
+  the member's name alone.
+- The personal page lists waiting reading as flat cards under a heading, not a
+  card inside a card; the Wird entry and its page tiles are blue.
 - The khatmas list shows two card placeholders until its first snapshot, then
   shows the empty message only for a loaded list without active entries.
   Landing loading feedback shows a hero and two cards. Both keep the loading
@@ -181,7 +194,9 @@ Hard rules:
 - `SeriesLandingHero` gives khatmas and Wirds a compact emerald or blue hero.
   A round right-arrow link returns to the list. The numbered title beside
   the artwork uses at most two lines, with round or Wird details below.
-  The round card pairs equal-size emerald reading and gold finish actions.
+  The round card pairs equal-size emerald reading and gold finish actions and
+  wears the bookmark ribbon (gold once the round is done); the Wird card
+  wears a blue one and its finish is gold too.
 - `MemberHero` greets members on the list and personal page and shows the
   Settings title with the member name. The khatmas list shows a read-only
   "previous" disclosure of completed khatmas the member took part in. It is
@@ -325,7 +340,7 @@ Hard rules:
   right, next is on the left, and both enabled actions share the primary style.
 - Between those two buttons, beside the page indicator, the assigned reader and
   the Quran Wird reader show one round du'a button (`KhatmaDuaButton`, the
-  drawn `DuaHandsIcon`, named `دعاء ختم القرآن`). It opens the admin's du'a of khatm
+  `dua-hands` glyph, named `دعاء ختم القرآن`). It opens the admin's du'a of khatm
   al-Quran from Settings (the starter text when none is saved) in the shared
   `DuaDialog`, for members who read it after every round. It records nothing:
   no finish, no acknowledgement. The free-browse reader has no such button. The
@@ -345,13 +360,24 @@ Hard rules:
   over its left end. On a shared boundary page, the later surah keeps its
   in-page heading.
 - A sideways swipe turns the page in all three readers (`usePageSwipe`, touch
-  and pen only). The next page lies to the left, so dragging the page rightward
-  brings it in and dragging leftward goes back. The page follows the finger,
-  turns past 64px, and barely gives where the reader has no page that way. A
-  vertical drag stays a scroll, and the press-and-hold verse sheet is unaffected
-  (a hold cancels once the finger moves). The page that arrives slides in from
-  the side it lies on, by button or by swipe; in the assigned and Wird readers
-  that side follows the position in the chunk, since a chunk can wrap from page
+  and pen only) as a carousel. The next page lies to the left, so dragging the
+  page rightward brings it in and dragging leftward goes back. The frame holds
+  a strip (`[data-page-track]`) with the open page and, once a first touch has
+  landed, its two neighbours (`nextPage`, `prevPage`) drawn beside it, inert
+  and hidden from assistive technology. The strip follows the finger one to
+  one, so the neighbour is in view before anything turns. On release, a drag
+  past about a quarter of the page width (110px at most) or a quick flick
+  slides the rest of the way and then turns; anything shorter slides back.
+  Where the reader has no page that way the strip barely gives. The neighbour
+  is drawn where the new page's top will be, and the frame resets the strip
+  and scrolls to the top in the same commit that shows the new page, so the
+  hand-over does not jump. `useQuranPage` remembers the last pages it loaded,
+  so the page that slid in costs no loading frame. A vertical drag stays a
+  scroll, pinch zoom stays the browser's, and the press-and-hold verse sheet
+  is unaffected (a hold cancels once the finger moves). With reduced motion
+  the turn is immediate. A page turned by a button or by the recitation still
+  slides in from the side it lies on; in the assigned and Wird readers that
+  side follows the position in the chunk, since a chunk can wrap from page
   604 to page 1.
 - The previous and next buttons carry rounded chevron icons that point the way
   the page moves, not text glyphs, so their names are just `السابقة` and
