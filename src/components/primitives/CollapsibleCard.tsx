@@ -1,12 +1,16 @@
 import type { ReactNode } from 'react';
-import { AppIcon } from '@/components/icons';
+import { AppIcon, type AppIconName } from '@/components/icons';
 import { Box, Paper, Typography } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
 import { appearSx } from './appearSx';
+import { CardIcon, type CardIconTone } from './CardIcon';
 import { mergeSx } from './mergeSx';
 
 export interface CollapsibleCardProps {
   title: ReactNode;
+  /** Icon tile leading the title (`CardIcon`). */
+  icon?: AppIconName;
+  iconTone?: CardIconTone;
   /** Disclosure state is lifted so it survives route-change re-renders. */
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -28,6 +32,8 @@ export interface CollapsibleCardProps {
  */
 export function CollapsibleCard({
   title,
+  icon,
+  iconTone,
   open,
   onOpenChange,
   children,
@@ -75,12 +81,18 @@ export function CollapsibleCard({
           '&::-webkit-details-marker': { display: 'none' },
         }}
       >
-        <Typography
-          component={headingComponent}
-          sx={{ m: 0, fontSize: '1.0625rem', fontWeight: 800, color: 'text.primary' }}
+        <Box
+          component="span"
+          sx={{ display: 'flex', alignItems: 'center', gap: 2.5, minWidth: 0 }}
         >
-          {title}
-        </Typography>
+          {icon ? <CardIcon name={icon} tone={iconTone} /> : null}
+          <Typography
+            component={headingComponent}
+            sx={{ m: 0, fontSize: '1.0625rem', fontWeight: 800, color: 'text.primary' }}
+          >
+            {title}
+          </Typography>
+        </Box>
         <Box
           component="span"
           sx={{ display: 'flex', alignItems: 'center', gap: 3, flex: 'none' }}

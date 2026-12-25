@@ -9,13 +9,19 @@ import {
   type PaperProps,
 } from '@mui/material';
 import { alpha, type SxProps, type Theme } from '@mui/material/styles';
+import type { AppIconName } from '@/components/icons';
 import { appearSx } from './appearSx';
 import { BookmarkRibbon, type BookmarkRibbonTone } from './BookmarkRibbon';
+import { CardIcon, type CardIconTone } from './CardIcon';
 import { mergeSx } from './mergeSx';
 
 export interface SurfaceCardProps {
   children: ReactNode;
   title?: ReactNode;
+  /** Icon tile leading the title (`CardIcon`); needs a `title` to show. */
+  icon?: AppIconName;
+  /** Tint of the icon tile; follows the card's `tone` when omitted. */
+  iconTone?: CardIconTone;
   /**
    * Shown at the far end of the title row (the left edge in RTL). Not part of
    * the heading, so the card's accessible name stays the title alone.
@@ -59,6 +65,8 @@ const wirdToneSx: SxProps<Theme> = (theme) => ({
 export function SurfaceCard({
   children,
   title,
+  icon,
+  iconTone,
   titleEnd,
   actions,
   media,
@@ -72,11 +80,23 @@ export function SurfaceCard({
 }: SurfaceCardProps) {
   const generatedId = useId();
   const titleId = title ? `surface-card-${generatedId.replace(/:/g, '')}` : undefined;
-  const heading = title ? (
+  const titleText = title ? (
     <Typography id={titleId} component={headingComponent} variant="h3">
       {title}
     </Typography>
   ) : null;
+  const heading =
+    titleText && icon ? (
+      <Stack direction="row" sx={{ alignItems: 'center', gap: 2.5, minWidth: 0 }}>
+        <CardIcon
+          name={icon}
+          tone={iconTone ?? (tone === 'default' ? 'primary' : tone)}
+        />
+        {titleText}
+      </Stack>
+    ) : (
+      titleText
+    );
   const actionRow = actions ? (
     <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
       {actions}
