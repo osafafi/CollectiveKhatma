@@ -46,15 +46,15 @@ from `AGENTS.md`. No new runtime dependencies. No live Firebase.
 
 ## Tasks
 
-| #   | Task                                                              | Owner  | Status  |
-| --- | ----------------------------------------------------------------- | ------ | ------- |
-| 1   | Before screenshots, demo data, design consult                     | Claude | done    |
-| 2   | Icon set `AppIcon` (new files only)                               | Codex  | running |
-| 3   | Tokens, theme, global styles, shared components, navigation dock  | Claude | running |
-| 4   | Member home, landing, personal, settings, identity gate           | Claude | todo    |
-| 5   | Reader chrome and page-swipe carousel                             | Claude | todo    |
-| 6   | Admin dashboard, roster, khatmas, detail, settings, planner       | Codex  | todo    |
-| 7   | Replace every MUI icon and inline SVG, drop the dependency        | both   | todo    |
-| 8   | Docs, tests, `npm run check`, after screenshots, what's-new page  | Claude | todo    |
+| #   | Task                                                             | Owner  | Status  |
+| --- | ---------------------------------------------------------------- | ------ | ------- |
+| 1   | Before screenshots, demo data, design consult                    | Claude | done    |
+| 2   | Icon set `AppIcon` (new files only)                              | Codex  | running |
+| 3   | Tokens, theme, global styles, shared components, navigation dock | Claude | running |
+| 4   | Member home, landing, personal, settings, identity gate          | Claude | todo    |
+| 5   | Reader chrome and page-swipe carousel                            | Claude | todo    |
+| 6   | Admin dashboard, roster, khatmas, detail, settings, planner      | Codex  | todo    |
+| 7   | Replace every MUI icon and inline SVG, drop the dependency       | both   | todo    |
+| 8   | Docs, tests, `npm run check`, after screenshots, what's-new page | Claude | todo    |
 
 Log each finished step in `PROGRESS.md` (one line: date-time, who, what).
