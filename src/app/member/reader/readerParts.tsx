@@ -201,6 +201,8 @@ export function ReaderNav({
 const PAGE_EDGE_LEAF_PX = 3;
 /** How far the spine shade reaches into the page. */
 const PAGE_SPINE_SHADE_PX = 44;
+const FOLD_SHADOW = 0.36;
+const FOLD_HIGHLIGHT = 0.32;
 
 /**
  * Makes the page read as one side of an open mushaf, so a member following
@@ -213,8 +215,8 @@ const PAGE_SPINE_SHADE_PX = 44;
  * with logical properties and gradients with angles: the RTL stylis pass flips
  * neither, which keeps a right-hand page on the right.
  *
- * With `onTurn`, a sideways swipe turns the page (`usePageSwipe`) like a page
- * carousel: the page and its neighbours ride one strip, the next page waiting
+ * With `onTurn`, a sideways swipe slides across the spine or folds the outer
+ * edge over a stationary neighbour. Both use one strip, the next page waiting
  * off the left side and the previous one off the right (`nextPage`,
  * `prevPage`), so the neighbour is in view while the finger is still down and
  * the turn lands without a jump. The neighbours are drawn only once a touch
@@ -252,7 +254,9 @@ export function MushafPageFrame({
   const [armed, setArmed] = useState(false);
   // A swipe has already slid the new page into place: it must not slide again.
   const [swiped, setSwiped] = useState(false);
+  const side = mushafSide(page);
   const swipe = usePageSwipe({
+    side,
     onTurn: onTurn
       ? (turn) => {
           setSwiped(true);
@@ -285,7 +289,6 @@ export function MushafPageFrame({
   useLayoutEffect(() => {
     if (resetSwipe()) window.scrollTo({ top: 0 });
   }, [resetSwipe, page, position]);
-  const side = mushafSide(page);
   const lines = pageEdgeLines(page);
 
   return (
@@ -300,6 +303,22 @@ export function MushafPageFrame({
         touchAction: onTurn ? 'pan-y pinch-zoom' : undefined,
         // The neighbours wait just outside this box.
         overflow: 'clip',
+        // Clip both leaves at the crease. Above a scrolled preview and below
+        // a short one this exposes the reader background, never the old text.
+        '&[data-fold]': { overflowY: 'visible' },
+        '&[data-fold] [data-page-leaf="current"]': {
+          clipPath: 'var(--fold-front)',
+          transition: 'clip-path var(--fold-timing, 0s)',
+        },
+        '&:not([data-fold]) [data-page-fold]': { display: 'none' },
+        '&[data-fold="next"] [data-page-leaf="next"], &[data-fold="prev"] [data-page-leaf="prev"]':
+          {
+            insetInline: 0,
+            maxHeight: '100lvh',
+            overflow: 'clip',
+            clipPath: 'var(--fold-clip)',
+            transition: 'clip-path var(--fold-timing, 0s)',
+          },
       }}
     >
       <Box data-page-track="" sx={{ position: 'relative', willChange: 'transform' }}>
@@ -313,6 +332,7 @@ export function MushafPageFrame({
         {armed && onTurn && canPrev && prevPage !== undefined ? (
           <PeekLeaf key={`prev-${prevPage}`} page={prevPage} from="prev" />
         ) : null}
+        {armed && onTurn ? <PageFold /> : null}
       </Box>
     </Box>
   );
@@ -460,6 +480,44 @@ function PageGutter({ side }: { side: 'right' | 'left' }) {
             `linear-gradient(90deg, transparent calc(50% - 1px), ${crease} 50%, transparent calc(50% + 1px))`,
             `linear-gradient(90deg, ${shade}, ${crease} 50%, ${shade})`,
           ].join(', '),
+        };
+      }}
+    />
+  );
+}
+
+/** The left half casts shade on the exposed page. The right half is the
+ * curved back of the sheet, from the bright bend to its thin free edge.
+ * usePageSwipe mirrors this entire strip on the way back. */
+function PageFold() {
+  return (
+    <Box
+      aria-hidden="true"
+      data-page-fold=""
+      sx={(theme) => {
+        const { pageEdgePaper, pageSpineShade, pageEdgeLine } = theme.custom;
+        const shadow = alpha(theme.palette.common.black, FOLD_SHADOW);
+        const light = alpha(theme.palette.common.white, FOLD_HIGHLIGHT);
+        return {
+          position: 'absolute',
+          insetInline: 0,
+          top: 0,
+          height: 'calc(var(--peek-top, 0px) + 100lvh)',
+          pointerEvents: 'none',
+          transform: 'var(--fold-transform, scaleX(0))',
+          transition: 'transform var(--fold-timing, 0s)',
+          backgroundImage: [
+            `linear-gradient(90deg, transparent 50%, ${pageSpineShade} 50%, transparent 60%, transparent 74%, ${pageSpineShade} 96%, ${pageEdgeLine})`,
+            `linear-gradient(90deg, transparent 50%, ${pageEdgePaper} 50%)`,
+          ].join(', '),
+          '&::after': {
+            content: '""',
+            position: 'absolute',
+            inset: 0,
+            opacity: 'var(--fold-light, 0)',
+            transition: 'opacity var(--fold-timing, 0s)',
+            backgroundImage: `linear-gradient(90deg, transparent 6%, ${pageSpineShade} 38%, ${shadow} 50%, transparent 50%, ${light} 62%, transparent 81%)`,
+          },
         };
       }}
     />

@@ -1,4 +1,5 @@
 import { useCallback, useRef, type PointerEvent } from 'react';
+import type { MushafSide } from './readerPaging';
 
 /** Which way the reader moves: `next` is the following mushaf page. */
 export type PageTurn = 'next' | 'prev';
@@ -20,6 +21,11 @@ const FLICK_STALE_MS = 120;
 const RESISTED_FOLLOW = 0.14;
 /** The longest the page takes to finish sliding once the finger lifts. */
 const SETTLE_MS = 260;
+const FOLD_SETTLE_MS = 320;
+/** At full lift the curved back extends this share of the width past the finger. */
+const FOLD_LEAD = 0.22;
+/** Travel over which the sheet lifts to its full curvature. */
+const FOLD_LIFT = 0.32;
 const SETTLE_EASING = 'cubic-bezier(.2,.7,.3,1)';
 /** If the reader never turns the page after a swipe, the track gives up. */
 const STUCK_MS = 900;
@@ -33,6 +39,7 @@ const PAGE_TRACK = '[data-page-track]';
 export const PAGE_GAP_PX = 28;
 
 interface PageSwipeOptions {
+  side?: MushafSide;
   /** Turn the page. Omit to switch the gesture off. */
   onTurn?: (turn: PageTurn) => void;
   canNext: boolean;
@@ -48,6 +55,8 @@ interface Gesture {
   swiping: boolean;
   frame: HTMLElement;
   track: HTMLElement | null;
+  width: number;
+  folding: boolean;
   /** Last two samples, for the flick speed. */
   lastX: number;
   lastT: number;
@@ -69,17 +78,20 @@ function motionAllowed(): boolean {
  * frame needs `touch-action: pan-y` so the browser keeps vertical scrolling
  * and hands sideways travel to these handlers.
  *
- * The frame holds a `[data-page-track]` strip: the page in the middle, the
- * next page off its left side, the previous one off its right. While the
- * finger is down the strip follows it one-to-one through inline styles (no
- * re-render), so the neighbour is in view before anything turns. On release
- * the strip either slides the rest of the way and then turns the page, or
- * slides back. `reset` drops the strip back to rest without animation: the
+ * Across the spine the whole strip follows the finger. From the outer edge
+ * the strip stays still and a travelling crease uncovers the neighbour.
+ * `reset` drops either move back to rest without animation: the
  * frame calls it in the same commit that shows the new page, which is what
  * makes the hand-over invisible. It answers whether a swipe had just turned
  * the page, so the frame can scroll to the page's top in that same commit.
  */
-export function usePageSwipe({ onTurn, canNext, canPrev, onArm }: PageSwipeOptions) {
+export function usePageSwipe({
+  onTurn,
+  canNext,
+  canPrev,
+  onArm,
+  side,
+}: PageSwipeOptions) {
   const touch = useRef<Gesture | null>(null);
   const settle = useRef<{ timer: number; frame: HTMLElement; turned: boolean } | null>(
     null,
@@ -102,8 +114,7 @@ export function usePageSwipe({ onTurn, canNext, canPrev, onArm }: PageSwipeOptio
     return pending?.turned ?? false;
   }, []);
 
-  /** Slide the strip to `offset`, then run `done`. */
-  function slideTo(
+  function settleTo(
     gesture: Gesture,
     offset: number,
     from: number,
@@ -112,11 +123,19 @@ export function usePageSwipe({ onTurn, canNext, canPrev, onArm }: PageSwipeOptio
     const { frame, track } = gesture;
     if (!track || !motionAllowed()) return done(frame);
     // Shorter travel left, shorter slide: a near-finished swipe never drags.
-    const width = pageWidth(frame);
+    const width = gesture.width;
     const share = Math.min(1, Math.abs(offset - from) / width);
-    const duration = Math.round(SETTLE_MS * (0.45 + 0.55 * share));
-    track.style.transition = `transform ${duration}ms ${SETTLE_EASING}`;
-    track.style.transform = offset === 0 ? '' : `translate3d(${offset}px, 0, 0)`;
+    const duration = Math.round(
+      (gesture.folding ? FOLD_SETTLE_MS : SETTLE_MS) * (0.45 + 0.55 * share),
+    );
+    const timing = `${duration}ms ${SETTLE_EASING}`;
+    if (gesture.folding) {
+      frame.style.setProperty('--fold-timing', timing);
+      drawFold(frame, width, offset);
+    } else {
+      track.style.transition = `transform ${timing}`;
+      track.style.transform = offset === 0 ? '' : `translate3d(${offset}px, 0, 0)`;
+    }
     settle.current = {
       frame,
       turned: false,
@@ -143,6 +162,8 @@ export function usePageSwipe({ onTurn, canNext, canPrev, onArm }: PageSwipeOptio
         swiping: false,
         frame,
         track: frame.querySelector<HTMLElement>(PAGE_TRACK),
+        width: 0,
+        folding: false,
         lastX: event.clientX,
         lastT: event.timeStamp,
         speed: 0,
@@ -161,6 +182,7 @@ export function usePageSwipe({ onTurn, canNext, canPrev, onArm }: PageSwipeOptio
         }
         if (Math.abs(dx) < SWIPE_START_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return;
         start.swiping = true;
+        start.width = pageWidth(start.frame);
         start.frame.dataset.swiping = '';
         // The neighbour shows its top where the new page's top will be once
         // the reader has scrolled back up: nothing jumps when it lands.
@@ -175,6 +197,10 @@ export function usePageSwipe({ onTurn, canNext, canPrev, onArm }: PageSwipeOptio
       const { track } = start;
       if (!track) return;
       const allowed = dx > 0 ? canNext : canPrev;
+      if (selectFold(start, dx, allowed, side)) {
+        drawFold(start.frame, start.width, dx);
+        return;
+      }
       track.style.transition = 'none';
       track.style.transform = `translate3d(${Math.round(allowed ? dx : dx * RESISTED_FOLLOW)}px, 0, 0)`;
     },
@@ -186,7 +212,7 @@ export function usePageSwipe({ onTurn, canNext, canPrev, onArm }: PageSwipeOptio
       const dx = event.clientX - start.x;
       const turn: PageTurn = dx > 0 ? 'next' : 'prev';
       const allowed = turn === 'next' ? canNext : canPrev;
-      const width = pageWidth(start.frame);
+      const width = start.width;
       const flicked =
         event.timeStamp - start.lastT <= FLICK_STALE_MS &&
         Math.abs(dx) >= FLICK_MIN_PX &&
@@ -194,8 +220,9 @@ export function usePageSwipe({ onTurn, canNext, canPrev, onArm }: PageSwipeOptio
         Math.sign(start.speed) === Math.sign(dx);
       const far = Math.abs(dx) >= Math.min(COMMIT_MAX_PX, width * COMMIT_SHARE);
       if (allowed && (far || flicked)) {
-        const travel = width + PAGE_GAP_PX;
-        slideTo(start, turn === 'next' ? travel : -travel, dx, (frame) => {
+        selectFold(start, dx, allowed, side);
+        const travel = start.folding ? width : width + PAGE_GAP_PX;
+        settleTo(start, turn === 'next' ? travel : -travel, dx, (frame) => {
           // The strip stays where it is, showing the neighbour, until the
           // frame shows the new page and calls `reset` in the same commit.
           onTurn(turn);
@@ -213,7 +240,7 @@ export function usePageSwipe({ onTurn, canNext, canPrev, onArm }: PageSwipeOptio
           };
         });
       } else {
-        slideTo(start, 0, allowed ? dx : dx * RESISTED_FOLLOW, clear);
+        settleTo(start, 0, allowed ? dx : dx * RESISTED_FOLLOW, clear);
       }
     },
     onPointerCancel() {
@@ -224,8 +251,58 @@ export function usePageSwipe({ onTurn, canNext, canPrev, onArm }: PageSwipeOptio
   return { handlers, reset };
 }
 
+/** Reversing through the starting point switches between fold and slide. */
+function selectFold(gesture: Gesture, dx: number, allowed: boolean, side?: MushafSide) {
+  const { frame, track } = gesture;
+  const fromEdge = dx > 0 ? side === 'left' : side === 'right';
+  if (track && allowed && fromEdge && (gesture.folding || motionAllowed())) {
+    if (!gesture.folding) {
+      track.style.transition = '';
+      track.style.transform = '';
+      frame.dataset.fold = dx > 0 ? 'next' : 'prev';
+      gesture.folding = true;
+    }
+  } else if (gesture.folding) {
+    clearFold(frame);
+    gesture.folding = false;
+  }
+  return gesture.folding;
+}
+
+/** Physical coordinates, outside the RTL stylesheet transform. */
+function drawFold(frame: HTMLElement, width: number, dx: number) {
+  const direction = frame.dataset.fold === 'next' ? 1 : -1;
+  const distance = Math.min(width, Math.abs(dx));
+  const progress = distance / width;
+  const lift = Math.min(1, progress / FOLD_LIFT);
+  const hidden = width - distance;
+  frame.style.setProperty(
+    '--fold-front',
+    direction > 0 ? `inset(0 0 0 ${distance}px)` : `inset(0 ${distance}px 0 0)`,
+  );
+  frame.style.setProperty(
+    '--fold-clip',
+    direction > 0 ? `inset(0 ${hidden}px 0 0)` : `inset(0 0 0 ${hidden}px)`,
+  );
+  // Centre of the gradient is the crease. Mirror both halves for previous.
+  const crease = direction > 0 ? distance : width - distance;
+  frame.style.setProperty(
+    '--fold-transform',
+    `translate3d(${crease}px, 0, 0) translateX(-50%) scaleX(${direction * 2 * FOLD_LEAD * lift})`,
+  );
+  frame.style.setProperty('--fold-light', String(Math.sin(progress * Math.PI)));
+}
+
+function clearFold(frame: HTMLElement) {
+  delete frame.dataset.fold;
+  for (const name of ['front', 'clip', 'transform', 'light', 'timing']) {
+    frame.style.removeProperty(`--fold-${name}`);
+  }
+}
+
 /** Back to rest, instantly. */
 function clear(frame: HTMLElement): void {
+  if (frame.dataset.fold) clearFold(frame);
   const track = frame.querySelector<HTMLElement>(PAGE_TRACK);
   if (track) {
     track.style.transition = '';

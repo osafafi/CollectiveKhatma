@@ -4,8 +4,22 @@ import { PAGE_GAP_PX, usePageSwipe } from '@/app/member/reader/usePageSwipe';
 
 const turn = vi.fn();
 const arm = vi.fn();
-function Frame({ canNext = true, canPrev = true }) {
-  const swipe = usePageSwipe({ onTurn: turn, canNext, canPrev, onArm: arm });
+function Frame({
+  canNext = true,
+  canPrev = true,
+  side,
+}: {
+  canNext?: boolean;
+  canPrev?: boolean;
+  side?: 'left' | 'right';
+}) {
+  const swipe = usePageSwipe({
+    onTurn: turn,
+    canNext,
+    canPrev,
+    onArm: arm,
+    ...(side && { side }),
+  });
   return (
     <section data-testid="frame" {...swipe.handlers}>
       <div data-page-track="">
@@ -176,4 +190,81 @@ it('resists and does not turn where the reader has no page', () => {
   expect(track().style.transform).toBe('translate3d(21px, 0, 0)');
   fireEvent.pointerUp(page(), { ...touch, clientX: 350, clientY: 300 });
   expect(turn).not.toHaveBeenCalled();
+});
+
+function expectRest() {
+  expect(frame()).not.toHaveAttribute('data-fold');
+  expect(frame()).not.toHaveAttribute('data-swiping');
+  expect(frame().style.length).toBe(0);
+  expect(track().style.length).toBe(0);
+}
+
+it.each([
+  ['left', 150, 'next', true],
+  ['right', -150, 'prev', true],
+  ['right', 150, 'next', false],
+  ['left', -150, 'prev', false],
+] as const)('from %s dragging %i goes %s (fold = %s)', (side, dx, direction, fold) => {
+  allowMotion();
+  vi.stubGlobal('innerWidth', 360);
+  render(<Frame side={side} />);
+  drag(dx, 0, false);
+  if (fold) {
+    expect(frame()).toHaveAttribute('data-fold', direction);
+    expect(track().style.transform).toBe('');
+    expect(frame().style.getPropertyValue('--fold-transform')).toContain(
+      dx > 0 ? 'translate3d(150px' : 'translate3d(210px',
+    );
+    expect(frame().style.getPropertyValue('--fold-clip')).toBe(
+      dx > 0 ? 'inset(0 210px 0 0)' : 'inset(0 0 0 210px)',
+    );
+  } else {
+    expect(frame()).not.toHaveAttribute('data-fold');
+    expect(track().style.transform).toBe(`translate3d(${dx}px, 0, 0)`);
+  }
+  slow('pointerUp', 200 + dx, 300);
+  expect(turn).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(400);
+  expect(turn).toHaveBeenCalledExactlyOnceWith(direction);
+  if (fold) {
+    expect(frame().style.getPropertyValue('--fold-clip')).toBe(
+      dx > 0 ? 'inset(0 0px 0 0)' : 'inset(0 0 0 0px)',
+    );
+  }
+  vi.advanceTimersByTime(1000);
+  expectRest();
+  expect(turn).toHaveBeenCalledOnce();
+});
+
+it('lays a short fold back and clears the crease after settling', () => {
+  allowMotion();
+  render(<Frame side="left" />);
+  drag(40);
+  expect(frame().style.getPropertyValue('--fold-timing')).toMatch(/^\d+ms/);
+  expect(frame().style.getPropertyValue('--fold-front')).toBe('inset(0 0 0 0px)');
+  vi.advanceTimersByTime(400);
+  expectRest();
+  expect(turn).not.toHaveBeenCalled();
+});
+
+it('switches from fold to slide and back before cancellation', () => {
+  allowMotion();
+  render(<Frame side="right" />);
+  drag(-60, 0, false);
+  expect(frame()).toHaveAttribute('data-fold', 'prev');
+  slow('pointerMove', 240, 300);
+  expect(frame()).not.toHaveAttribute('data-fold');
+  expect(track().style.transform).toBe('translate3d(40px, 0, 0)');
+  slow('pointerMove', 160, 300);
+  expect(track().style.transform).toBe('');
+  fireEvent.pointerCancel(page(), touch);
+  expectRest();
+});
+
+it.each(['reduced', 'unsupported'])('turns immediately with motion %s', (mode) => {
+  vi.stubGlobal('matchMedia', mode === 'reduced' ? () => ({ matches: true }) : undefined);
+  render(<Frame side="left" />);
+  drag(150);
+  expect(turn).toHaveBeenCalledExactlyOnceWith('next');
+  expectRest();
 });

@@ -360,14 +360,18 @@ Hard rules:
   over its left end. On a shared boundary page, the later surah keeps its
   in-page heading.
 - A sideways swipe turns the page in all three readers (`usePageSwipe`, touch
-  and pen only) as a carousel. The next page lies to the left, so dragging the
+  and pen only). The next page lies to the left, so dragging the
   page rightward brings it in and dragging leftward goes back. The frame holds
   a strip (`[data-page-track]`) with the open page and, once a first touch has
   landed, its two neighbours (`nextPage`, `prevPage`) drawn beside it, inert
-  and hidden from assistive technology. The strip follows the finger one to
-  one, so the neighbour is in view before anything turns. On release, a drag
+  and hidden from assistive technology. Across the spine, the strip slides
+  with the finger and `PageGutter` fills the gap. At the outer edge, next
+  from a left-hand page or previous from a right-hand page, `mushafSide`
+  selects a paper turn. `drawFold` in `usePageSwipe.ts` clips the two
+  stationary leaves at the finger's travel. `PageFold` in `readerParts.tsx`
+  draws the curved back and its shadow, mirrored for previous. On release, a drag
   past about a quarter of the page width (110px at most) or a quick flick
-  slides the rest of the way and then turns; anything shorter slides back.
+  completes the move. A shorter, slower drag lays the page back down.
   Where the reader has no page that way the strip barely gives. The neighbour
   is drawn where the new page's top will be, and the frame resets the strip
   and scrolls to the top in the same commit that shows the new page, so the
@@ -375,7 +379,7 @@ Hard rules:
   so the page that slid in costs no loading frame. A vertical drag stays a
   scroll, pinch zoom stays the browser's, and the press-and-hold verse sheet
   is unaffected (a hold cancels once the finger moves). With reduced motion
-  the turn is immediate. A page turned by a button or by the recitation still
+  or without `matchMedia` the turn is immediate. A page turned by a button or by the recitation still
   slides in from the side it lies on; in the assigned and Wird readers that
   side follows the position in the chunk, since a chunk can wrap from page
   604 to page 1.

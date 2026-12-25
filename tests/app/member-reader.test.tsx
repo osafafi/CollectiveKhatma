@@ -503,8 +503,29 @@ describe('member assigned reader', () => {
     expect(track().style.transform).toBe('');
     expect(screen.getByText('2 من 2')).toBeVisible();
 
-    swipe(220, 100);
-    await waitFor(() => expect(page()).toHaveTextContent(/page-body-10/));
+    // Going back from the right-hand page folds its outer edge. The real
+    // frame clears the fold in the commit that installs the previewed page.
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    try {
+      const frame = track().parentElement!;
+      swipe(220, 100);
+      expect(frame).toHaveAttribute('data-fold', 'prev');
+      expect(frame.querySelector('[data-page-fold]')).toHaveAttribute(
+        'aria-hidden',
+        'true',
+      );
+      await waitFor(() => expect(page()).toHaveTextContent(/page-body-10/));
+      expect(frame).not.toHaveAttribute('data-fold');
+      expect(frame).not.toHaveAttribute('data-swiping');
+      expect(frame.style.length).toBe(0);
+      expect(track().style.length).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
     expect(page()).not.toHaveAttribute('data-page-turn');
 
     // The buttons still slide the page in from the side it lies on.
