@@ -1,3 +1,5 @@
+import { activeFirst } from '@/domain/memberOrder';
+import { MemberName } from '../MemberName';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { personAvatar } from '@/domain/personAppearance';
 import { todayIso } from '../todayIso';
@@ -55,7 +57,8 @@ export function CreateKhatmaFields({
   const phone = useMediaQuery('(max-width:599px)');
   const all = roster.every((p) => draft.memberIds.has(p.id));
   const wird = draft.kind === 'wird';
-  const selected = roster.filter((person) => draft.memberIds.has(person.id));
+  const choices = [...roster].sort(activeFirst);
+  const selected = choices.filter((person) => draft.memberIds.has(person.id));
   const matchingSeries = findSeriesByName(khatmas, draft.seriesName, draft.kind);
   const matchingImageName = matchingSeries
     ? khatmas.find(
@@ -97,18 +100,23 @@ export function CreateKhatmaFields({
 
   const reciterOptions: SelectOption[] = [
     { value: '', label: strings.admin.reciterAuto },
-    ...selected.map((person) => ({ value: person.id, label: person.name })),
+    ...selected.map((person) => ({
+      value: person.id,
+      label: <MemberName person={person} />,
+    })),
   ];
   const reciterValue = draft.memberIds.has(draft.reciterId) ? draft.reciterId : '';
   const typeOptions: SelectOption[] = [
     { value: 'khatma', label: strings.admin.typeKhatma },
     { value: 'wird', label: strings.admin.typeWird },
   ];
-  const memberOptions: SelectOption[] = roster.map((person) => ({
+  const memberOptions: SelectOption[] = choices.map((person) => ({
     value: person.id,
-    label: person.enabled
-      ? `${person.emoji || ''} ${person.name}`
-      : `${person.emoji || ''} ${person.name} (${strings.admin.disabledBadge})`,
+    label: (
+      <span>
+        {person.emoji} <MemberName person={person} />
+      </span>
+    ),
   }));
 
   return (
@@ -220,7 +228,7 @@ export function CreateKhatmaFields({
                     {all ? strings.admin.clearSelection : strings.admin.selectEveryone}
                   </AppButton>
                 </Stack>
-                {roster.map((person) => (
+                {choices.map((person) => (
                   <Stack
                     key={person.id}
                     component="label"
@@ -259,8 +267,7 @@ export function CreateKhatmaFields({
                         overflowWrap: 'anywhere',
                       }}
                     >
-                      {person.name}
-                      {!person.enabled && ' (' + strings.admin.disabledBadge + ')'}
+                      <MemberName person={person} />
                     </Typography>
                   </Stack>
                 ))}

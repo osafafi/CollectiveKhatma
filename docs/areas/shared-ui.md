@@ -133,7 +133,8 @@ Hard rules:
 - Public asset URLs use `import.meta.env.BASE_URL`.
 - RTL theme and Emotion cache cover portals.
 - Keep visible focus, semantic status contrast, mobile nav clearance, desktop RTL rail.
-- Reading scale is shared and persisted.
+- Reading scale is shared and persisted. `ReadingScaleControl` uses a
+  text-size tile on its disclosure and an adjust tile beside the slider.
 - `.ayah.is-reciting` glows with a vertical gradient of two registered
   `@property` colors (`--ayah-glow-top/-bottom`), so the outgoing and incoming
   ayah crossfade at `MOTION.base`; without `@property`, or under reduced

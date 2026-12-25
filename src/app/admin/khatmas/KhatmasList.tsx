@@ -44,6 +44,8 @@ function SeriesSection({
   const wird = kind === 'wird';
   return (
     <CollapsibleCard
+      icon={wird ? 'wird' : 'khatmas'}
+      iconTone={wird ? 'wird' : 'primary'}
       title={wird ? strings.admin.wirdsListHeading : strings.admin.khatmasListHeading}
       headingComponent="h2"
       open={open}

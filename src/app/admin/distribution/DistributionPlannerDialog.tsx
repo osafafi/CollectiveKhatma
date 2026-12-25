@@ -1,3 +1,5 @@
+import { activeFirst } from '@/domain/memberOrder';
+import { MemberName } from '../MemberName';
 import { AppIcon } from '@/components/icons';
 import { useMemo, useState } from 'react';
 import {
@@ -451,7 +453,7 @@ export function DistributionPlannerDialog({
                         {strings.admin.roundReliabilityPolicy}
                       </Typography>
                     ) : null}
-                    {snapshot.members.map((member) => {
+                    {[...snapshot.members].sort(activeFirst).map((member) => {
                       const adjustment = adjustments.members[member.id];
                       const capacity = adjustment?.capacity ?? member.capacity;
                       const pending = snapshot.khatmas.some((khatma) =>
@@ -488,9 +490,16 @@ export function DistributionPlannerDialog({
                               />
                             }
                             label={
-                              snapshot.mode === 'new-round'
-                                ? `${memberName(roster, member.id)} · ${strings.admin.reliabilityScore}: ${toWesternDigits(member.reliabilityScore ?? 0)} / 10`
-                                : memberName(roster, member.id)
+                              <>
+                                <MemberName
+                                  person={{
+                                    name: memberName(roster, member.id),
+                                    enabled: member.enabled,
+                                  }}
+                                />
+                                {snapshot.mode === 'new-round' &&
+                                  ` · ${strings.admin.reliabilityScore}: ${toWesternDigits(member.reliabilityScore ?? 0)} / 10`}
+                              </>
                             }
                           />
                           {snapshot.mode === 'new-round' ? (

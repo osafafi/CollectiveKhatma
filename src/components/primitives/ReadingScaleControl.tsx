@@ -1,4 +1,5 @@
 import { Box, Stack } from '@mui/material';
+import { CardIcon } from './CardIcon';
 import { AppSliderField } from './Fields';
 import { CollapsibleCard } from './CollapsibleCard';
 import { strings } from '@/content/strings.ar';
@@ -36,15 +37,18 @@ export function ReadingScaleControl({
       onOpenChange={onOpenChange}
     >
       <Stack spacing={3}>
-        <AppSliderField
-          label={strings.settings.fontSize}
-          value={readingScale}
-          onChange={(value) => onReadingScaleChange(value as ReadingScale)}
-          min={1}
-          max={5}
-          step={1}
-          marks
-        />
+        <Stack direction="row" sx={{ gap: 3, alignItems: 'start', px: 2 }}>
+          <CardIcon name="adjust" size={24} />
+          <AppSliderField
+            label={strings.settings.fontSize}
+            value={readingScale}
+            onChange={(value) => onReadingScaleChange(value as ReadingScale)}
+            min={1}
+            max={5}
+            step={1}
+            marks
+          />
+        </Stack>
         <Box
           component="p"
           className="quran-text"

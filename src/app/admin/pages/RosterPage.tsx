@@ -1,3 +1,5 @@
+import { activeFirst } from '@/domain/memberOrder';
+import { MemberName } from '../MemberName';
 import { useState } from 'react';
 import { shallowEqual } from 'react-redux';
 import {
@@ -75,9 +77,9 @@ export function AdminRosterPage() {
   const query = search.trim();
   const results = roster.filter((person) => person.name.includes(query));
   const active = results.filter((person) => person.enabled).length;
-  const matches = results.filter(
-    (person) => filter === 'all' || person.enabled === (filter === 'active'),
-  );
+  const matches = results
+    .filter((person) => filter === 'all' || person.enabled === (filter === 'active'))
+    .sort(activeFirst);
 
   return (
     <Stack component="section" spacing={3} data-react-surface="admin" data-route="roster">
@@ -207,6 +209,7 @@ function PersonRow({
     <Box component="li" sx={{ borderBlockStart: '1px solid', borderColor: 'divider' }}>
       <ButtonBase
         aria-label={strings.admin.manageMember + ': ' + person.name}
+        aria-describedby={!person.enabled ? `paused-${person.id}` : undefined}
         aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
         sx={(theme) => ({
@@ -235,82 +238,76 @@ function PersonRow({
           sx={{ flex: 1, minWidth: 0, gap: 1, alignItems: 'start' }}
         >
           <Typography component="span" sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>
-            {person.name}
+            <MemberName person={person} hasStatusChip />
           </Typography>
-          <Stack
+          <StatusChip
+            id={`paused-${person.id}`}
             component="span"
-            direction="row"
-            sx={{ alignItems: 'center', gap: 1, flexWrap: 'wrap' }}
-          >
-            <StatusChip
-              component="span"
-              size="small"
-              tone={person.enabled ? 'primary' : 'neutral'}
-              label={
-                person.enabled ? strings.admin.activeBadge : strings.admin.disabledBadge
-              }
-            />
-            <Box
-              component="span"
-              dir="ltr"
-              data-grade-tone={reliabilityTone}
-              aria-label={`${strings.admin.reliabilityScore}: ${reliability ? toWesternDigits(reliability.grade) : '—'} / 10`}
-              title={
-                reliability
-                  ? strings.admin.reliabilityScoreDetails
-                      .replace(
-                        '{streak}',
-                        toWesternDigits(reliability.longestRoundStreak),
-                      )
-                      .replace(
-                        '{pages}',
-                        toWesternDigits(reliability.averageCompletedPagesPerReadingDay),
-                      )
-                  : strings.common.loading
-              }
-              sx={(theme) => ({
-                flex: 'none',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 0.4,
-                px: 1.25,
-                py: 0.4,
-                borderRadius: theme.custom.radii.round + 'px',
-                color:
-                  reliabilityTone === 'top'
-                    ? theme.custom.goldInk
-                    : reliabilityTone === 'medium'
-                      ? theme.palette.mode === 'dark'
-                        ? theme.palette.warning.light
-                        : theme.palette.warning.dark
-                      : reliabilityTone === 'bad'
-                        ? theme.palette.error.main
-                        : theme.palette.text.secondary,
-                backgroundColor:
-                  reliabilityTone === 'top'
-                    ? theme.custom.goldSoft
-                    : reliabilityTone === 'medium'
-                      ? alpha(theme.palette.warning.main, 0.16)
-                      : reliabilityTone === 'bad'
-                        ? alpha(theme.palette.error.main, 0.13)
-                        : theme.palette.action.hover,
-                fontSize: '0.75rem',
-                fontWeight: 800,
-                fontVariantNumeric: 'tabular-nums',
-              })}
-            >
-              {reliabilityTone === 'top' ? (
-                <AppIcon name="star" size={15} tone="gold" />
-              ) : null}
-              {reliability ? toWesternDigits(reliability.grade) : '—'} / 10
-            </Box>
-          </Stack>
+            size="small"
+            tone={person.enabled ? 'primary' : 'neutral'}
+            label={
+              person.enabled ? strings.admin.activeBadge : strings.admin.disabledBadge
+            }
+          />
         </Stack>
         <AppIcon
           name={expanded ? 'chevron-up' : 'chevron-down'}
           size={20}
           sx={{ color: 'text.secondary' }}
         />
+        <Box
+          component="span"
+          dir="ltr"
+          data-grade-tone={reliabilityTone}
+          aria-label={`${strings.admin.reliabilityScore}: ${reliability ? toWesternDigits(reliability.grade) : '—'} / 10`}
+          title={
+            reliability
+              ? strings.admin.reliabilityScoreDetails
+                  .replace('{streak}', toWesternDigits(reliability.longestRoundStreak))
+                  .replace(
+                    '{pages}',
+                    toWesternDigits(reliability.averageCompletedPagesPerReadingDay),
+                  )
+              : strings.common.loading
+          }
+          sx={(theme) => ({
+            flex: '0 0 5.25rem',
+            justifyContent: 'center',
+            whiteSpace: 'nowrap',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 0.4,
+            px: 1.25,
+            py: 0.4,
+            borderRadius: theme.custom.radii.round + 'px',
+            color:
+              reliabilityTone === 'top'
+                ? theme.custom.goldInk
+                : reliabilityTone === 'medium'
+                  ? theme.palette.mode === 'dark'
+                    ? theme.palette.warning.light
+                    : theme.palette.warning.dark
+                  : reliabilityTone === 'bad'
+                    ? theme.palette.error.main
+                    : theme.palette.text.secondary,
+            backgroundColor:
+              reliabilityTone === 'top'
+                ? theme.custom.goldSoft
+                : reliabilityTone === 'medium'
+                  ? alpha(theme.palette.warning.main, 0.16)
+                  : reliabilityTone === 'bad'
+                    ? alpha(theme.palette.error.main, 0.13)
+                    : theme.palette.action.hover,
+            fontSize: '0.75rem',
+            fontWeight: 800,
+            fontVariantNumeric: 'tabular-nums',
+          })}
+        >
+          {reliabilityTone === 'top' ? (
+            <AppIcon name="star" size={15} tone="gold" />
+          ) : null}
+          {reliability ? toWesternDigits(reliability.grade) : '—'} / 10
+        </Box>
       </ButtonBase>
       {expanded && (
         <Stack
@@ -524,7 +521,7 @@ function AddPersonForm({ roster }: { roster: readonly Person[] }) {
           {strings.admin.addPerson}
         </AppButton>
       ) : (
-        <SurfaceCard title={strings.admin.addPerson} appear={0}>
+        <SurfaceCard icon="user-add" title={strings.admin.addPerson} appear={0}>
           <Stack spacing={3}>
             <AppTextField
               label={strings.admin.namePlaceholder}

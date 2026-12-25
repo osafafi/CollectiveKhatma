@@ -64,6 +64,8 @@ export function KhatmaMetadataEditor({ khatma }: { khatma: Khatma }) {
 
   return (
     <CollapsibleCard
+      icon="edit"
+      iconTone={isWird(khatma) ? 'wird' : 'primary'}
       open={open}
       onOpenChange={setOpen}
       headingComponent="h2"
