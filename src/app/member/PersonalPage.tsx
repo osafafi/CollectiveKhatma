@@ -61,7 +61,7 @@ export function PersonalPage() {
         </MemberHero>
         <PendingAssignmentsCard />
         <PersonalReadingInsights insights={insights} />
-        <SurfaceCard title={strings.personal.accountHeading}>
+        <SurfaceCard icon="person" title={strings.personal.accountHeading}>
           <MemberIdentitySummary />
           <HoldPagesSwitch memberId={memberId} enabled={member?.holdPages === true} />
         </SurfaceCard>

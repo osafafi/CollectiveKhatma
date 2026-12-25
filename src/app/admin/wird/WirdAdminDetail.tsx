@@ -1,3 +1,5 @@
+import { activeFirst } from '@/domain/memberOrder';
+import { MemberName } from '../MemberName';
 import { AppIcon } from '@/components/icons';
 import { useState } from 'react';
 import { Box, Stack, Typography } from '@mui/material';
@@ -124,9 +126,9 @@ export function WirdEditorCard({
   );
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
   const updateWird = useWriteOperation('updateWird');
-  const memberOptions: SelectOption[] = roster.map((person) => ({
+  const memberOptions: SelectOption[] = [...roster].sort(activeFirst).map((person) => ({
     value: person.id,
-    label: person.name,
+    label: <MemberName person={person} />,
   }));
 
   const save = async () => {
@@ -149,6 +151,8 @@ export function WirdEditorCard({
 
   return (
     <CollapsibleCard
+      icon="edit"
+      iconTone="wird"
       open={open}
       onOpenChange={setOpen}
       headingComponent="h2"

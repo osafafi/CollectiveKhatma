@@ -1,8 +1,13 @@
+import { splitNameEmoji } from './personAppearance';
 import type { Person } from './types';
 
-/** Collapse surrounding/duplicate whitespace so names compare consistently. */
+/**
+ * Collapse surrounding/duplicate whitespace so names compare consistently, and
+ * drop any emoji: a name is writing only, the emoji lives in `Person.emoji`
+ * (see `splitNameEmoji`).
+ */
 export function normalizeName(name: string): string {
-  return name.trim().replace(/\s+/g, ' ');
+  return splitNameEmoji(name).name;
 }
 
 /** Canonical form used only for identity comparisons; display casing is preserved. */

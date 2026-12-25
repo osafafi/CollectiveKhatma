@@ -1,3 +1,5 @@
+import { activeFirst } from '@/domain/memberOrder';
+import { MemberName } from '../MemberName';
 import { AppIcon } from '@/components/icons';
 import {
   Box,
@@ -57,12 +59,9 @@ export function KhatmaMembersCard({
         },
       ];
     })
-    .sort(
-      (left, right) =>
-        Number(left.person.enabled === false) - Number(right.person.enabled === false),
-    );
+    .sort((left, right) => activeFirst(left.person, right.person));
   return (
-    <SurfaceCard title={strings.admin.membersProgress}>
+    <SurfaceCard icon="people" title={strings.admin.membersProgress}>
       <Stack spacing={0}>
         {rows.length > 0 ? (
           rows.map(({ person, assignment }) => (
@@ -187,12 +186,9 @@ function KhatmaMemberRow({
               component="span"
               sx={{
                 fontWeight: 800,
-                ...(!person.enabled
-                  ? { color: 'text.secondary', textDecoration: 'line-through' }
-                  : {}),
               }}
             >
-              {person.name}
+              <MemberName person={person} />
             </Typography>
             {level !== 'none' && (
               <StatusChip

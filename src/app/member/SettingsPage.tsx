@@ -74,7 +74,7 @@ function AvatarEditor({ person }: { person: Person }) {
     updatePerson.execute(person.id, { emoji: normalizedEmoji || undefined });
 
   return (
-    <SurfaceCard title={strings.settings.avatarTitle}>
+    <SurfaceCard icon="person" title={strings.settings.avatarTitle}>
       <Stack spacing={3}>
         <Stack direction="row" spacing={3} sx={{ alignItems: 'flex-start' }}>
           <Typography

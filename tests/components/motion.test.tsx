@@ -82,7 +82,9 @@ describe('progress motion', () => {
     step(500);
     view.rerender(charts(60));
     expect(layer).toHaveStyle({ transform: 'translateX(0%) scaleX(0.6)' });
-    expect(screen.getByText(formatPercent(40))).toBeInTheDocument();
+    expect(view.container.querySelector('[data-donut-value]')).toHaveTextContent(
+      formatPercent(40),
+    );
     expect(bar).toHaveAttribute('aria-valuenow', '60');
   });
 });

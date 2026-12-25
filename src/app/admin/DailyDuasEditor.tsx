@@ -1,3 +1,4 @@
+import { AppIcon } from '@/components/icons';
 import { useState } from 'react';
 import { Box, Stack, Typography } from '@mui/material';
 import { DailyDuasConflictError, useWriteOperation } from '@/app/operations';
@@ -6,6 +7,7 @@ import { selectDailyDu3as } from '@/app/store/dailyDuaSelectors';
 import {
   AppButton,
   AppTextField,
+  CardIcon,
   CollapsibleCard,
   ConfirmationDialog,
 } from '@/components/primitives';
@@ -50,6 +52,8 @@ export function DailyDuasEditor() {
 
   return (
     <CollapsibleCard
+      icon="calendar"
+      iconTone="gold"
       title={strings.dailyDua.settingsTitle}
       open={open}
       onOpenChange={setOpen}
@@ -66,7 +70,12 @@ export function DailyDuasEditor() {
                 sx={{ py: 2, borderBlockStart: '1px solid', borderColor: 'divider' }}
               >
                 <Stack spacing={2}>
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
+                  >
+                    <CardIcon name="dua-hands" tone="gold" size={24} />
                     {index + 1}
                   </Typography>
                   {editing === index ? (
@@ -109,8 +118,9 @@ export function DailyDuasEditor() {
                       {text}
                     </Box>
                   )}
-                  <Stack direction="row" spacing={2}>
+                  <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
                     <AppButton
+                      startIcon={<AppIcon name={editing === index ? 'check' : 'edit'} />}
                       variant="outlined"
                       disabled={disabled}
                       onClick={() => setEditing(editing === index ? null : index)}
@@ -118,6 +128,7 @@ export function DailyDuasEditor() {
                       {editing === index ? strings.common.done : strings.dailyDua.edit}
                     </AppButton>
                     <AppButton
+                      startIcon={<AppIcon name="delete" />}
                       color="error"
                       variant="text"
                       disabled={disabled}
@@ -132,6 +143,7 @@ export function DailyDuasEditor() {
           </Stack>
           <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
             <AppButton
+              startIcon={<AppIcon name="add" />}
               variant="outlined"
               disabled={disabled || items.length >= MAX_DAILY_DUAS}
               onClick={() => {
@@ -141,11 +153,16 @@ export function DailyDuasEditor() {
             >
               {strings.dailyDua.add}
             </AppButton>
-            <AppButton disabled={disabled || !valid} onClick={() => void onSave()}>
+            <AppButton
+              startIcon={<AppIcon name="save" />}
+              disabled={disabled || !valid}
+              onClick={() => void onSave()}
+            >
               {strings.dailyDua.save}
             </AppButton>
             {draft && (
               <AppButton
+                startIcon={<AppIcon name="refresh" />}
                 variant="outlined"
                 disabled={disabled}
                 onClick={() => setConfirmation('reload')}

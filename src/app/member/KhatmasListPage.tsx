@@ -130,6 +130,7 @@ export function KhatmasListPage() {
 
       {completed.length > 0 ? (
         <CollapsibleCard
+          icon="history"
           title={strings.member.previousHeading}
           headingComponent="h2"
           open={completedOpen}
@@ -159,6 +160,8 @@ export function KhatmasListPage() {
 
       {archivedWirds.length > 0 ? (
         <CollapsibleCard
+          icon="history"
+          iconTone="wird"
           title={strings.member.wirdArchivedHeading}
           headingComponent="h2"
           open={archivedOpen}

@@ -13,8 +13,10 @@ const firestore = vi.hoisted(() => ({
   setDoc: vi.fn(),
   updateDoc: vi.fn(),
   where: vi.fn(() => ({ kind: 'array-contains-filter' })),
+  batchSet: vi.fn(),
   writeBatch: vi.fn(() => ({
     delete: firestore.batchDelete,
+    set: firestore.batchSet,
     commit: firestore.batchCommit,
   })),
 }));
@@ -30,7 +32,7 @@ vi.mock('@/data/khatmas', () => ({
   removeMemberFromKhatma: khatmas.removeMember,
 }));
 
-import { removePerson, subscribeRoster } from '@/data/roster';
+import { addPerson, removePerson, subscribeRoster, updatePerson } from '@/data/roster';
 
 describe('removePerson', () => {
   beforeEach(() => {
@@ -98,5 +100,68 @@ describe('subscribeRoster', () => {
     expect(onChange).toHaveBeenCalledWith([
       expect.objectContaining({ id: 'legacy-person', completedPages: [] }),
     ]);
+  });
+});
+
+describe('names are writing only', () => {
+  const person = (id: string, name: string, emoji?: string) => ({
+    id,
+    data: () => ({ name, ...(emoji ? { emoji } : {}) }),
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    firestore.deleteField.mockReturnValue('DELETE');
+    firestore.batchCommit.mockResolvedValue(undefined);
+    firestore.updateDoc.mockResolvedValue(undefined);
+    firestore.getDocs.mockResolvedValue({
+      docs: [person('p1', 'سارة'), person('p2', 'ليلى', '🌿')],
+    });
+  });
+
+  it('moves an emoji typed into a new name to the emoji field', async () => {
+    await addPerson({ name: ' مريم  🌸 ' });
+
+    expect(firestore.batchSet.mock.calls[0]?.[1]).toMatchObject({
+      name: 'مريم',
+      emoji: '🌸',
+    });
+  });
+
+  it('keeps the chosen emoji over one typed into the name', async () => {
+    await addPerson({ name: 'مريم 🌸', emoji: '🌙' });
+
+    expect(firestore.batchSet.mock.calls[0]?.[1]).toMatchObject({
+      name: 'مريم',
+      emoji: '🌙',
+    });
+  });
+
+  it('treats a name that differs only by an emoji as taken', async () => {
+    await expect(addPerson({ name: 'سارة 🌷' })).rejects.toThrow(
+      /already uses this name/,
+    );
+    expect(firestore.batchSet).not.toHaveBeenCalled();
+  });
+
+  it('cleans a rename and gives the emoji to a person who has none', async () => {
+    await updatePerson('p1', { name: 'سارة 🌷' });
+
+    expect(firestore.updateDoc.mock.calls[0]?.[1]).toEqual({ name: 'سارة', emoji: '🌷' });
+  });
+
+  it('cleans a rename and leaves the emoji a person already chose', async () => {
+    await updatePerson('p2', { name: 'ليلى 🌷' });
+
+    expect(firestore.updateDoc.mock.calls[0]?.[1]).toEqual({ name: 'ليلى' });
+  });
+
+  it('lets the same update choose or clear the emoji', async () => {
+    await updatePerson('p1', { name: 'سارة 🌷', emoji: '' });
+
+    expect(firestore.updateDoc.mock.calls[0]?.[1]).toEqual({
+      name: 'سارة',
+      emoji: 'DELETE',
+    });
   });
 });

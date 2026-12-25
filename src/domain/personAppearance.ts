@@ -18,10 +18,20 @@ export function personAvatar(person: Pick<Person, 'name' | 'emoji'>): string {
 /**
  * Anything that draws as a picture rather than as writing: emoji, the joiners
  * and selectors that glue them into one, skin tones, flag letters and keycaps.
+ * Written as alternatives, not one character class: joiners and modifiers
+ * inside a class read as a single glued character.
  */
-const PICTURE =
-  /[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}\u{1F3FB}-\u{1F3FF}\u{1F1E6}-\u{1F1FF}]/u;
-const PICTURES = new RegExp(PICTURE.source, 'gu');
+const PICTURE_SOURCE = [
+  String.raw`[0-9#*]\u{FE0F}?\u{20E3}`,
+  String.raw`\p{Extended_Pictographic}`,
+  String.raw`\p{Emoji_Modifier}`,
+  String.raw`\p{Regional_Indicator}`,
+  String.raw`\u{FE0F}`,
+  String.raw`\u{200D}`,
+  String.raw`\u{20E3}`,
+].join('|');
+const PICTURE = new RegExp(PICTURE_SOURCE, 'u');
+const PICTURES = new RegExp(PICTURE_SOURCE, 'gu');
 
 /** Split text into what a reader sees as single characters. */
 function graphemes(text: string): string[] {

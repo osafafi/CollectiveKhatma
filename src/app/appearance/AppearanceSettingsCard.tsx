@@ -24,7 +24,7 @@ export function AppearanceSettingsCard() {
   ];
 
   return (
-    <SurfaceCard title={strings.settings.appearanceTitle}>
+    <SurfaceCard icon="eye" title={strings.settings.appearanceTitle}>
       <Stack
         direction="row"
         spacing={1.5}
