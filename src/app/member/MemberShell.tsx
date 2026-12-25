@@ -21,7 +21,7 @@ const MEMBER_TABS: ReadonlyArray<ShellTab<MemberRoute>> = [
       r.name === 'khatmas' || r.name === 'khatma' || r.name === 'khatmaRead',
   },
   {
-    iconName: 'personal',
+    iconName: 'person',
     label: strings.nav.personal,
     to: { name: 'personal' },
     isActive: (r) => r.name === 'personal',
@@ -33,7 +33,7 @@ const MEMBER_TABS: ReadonlyArray<ShellTab<MemberRoute>> = [
     isActive: (r) => r.name === 'settings',
   },
   {
-    iconName: 'quran',
+    iconName: 'mushaf',
     label: strings.nav.quran,
     to: { name: 'quran' },
     isActive: (r) => r.name === 'quran',

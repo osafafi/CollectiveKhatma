@@ -463,9 +463,10 @@ describe('member khatma routes', () => {
     expect(finish).toBeEnabled();
     for (const action of [read, finish])
       expect(action).toHaveClass('MuiButton-sizeLarge', 'MuiButton-fullWidth');
+    // The finish action is the one filled-gold button on the screen.
     expect(finish).toHaveStyle({
-      color: TOKENS.light.goldInk,
-      backgroundColor: TOKENS.light.goldSoft,
+      color: TOKENS.light.ink,
+      backgroundImage: TOKENS.light.goldBtnGrad,
     });
     expect(read).toHaveClass('MuiButton-contained', 'MuiButton-colorPrimary');
     expect(read).not.toHaveStyle({ backgroundColor: TOKENS.light.goldSoft });

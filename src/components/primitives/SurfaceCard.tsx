@@ -8,7 +8,7 @@ import {
   Typography,
   type PaperProps,
 } from '@mui/material';
-import type { SxProps, Theme } from '@mui/material/styles';
+import { alpha, type SxProps, type Theme } from '@mui/material/styles';
 import { appearSx } from './appearSx';
 import { mergeSx } from './mergeSx';
 
@@ -43,12 +43,12 @@ export interface SurfaceCardProps {
 }
 
 const goldToneSx: SxProps<Theme> = (theme) => ({
-  borderColor: theme.custom.gold,
+  borderColor: alpha(theme.custom.gold, 0.7),
   backgroundImage: theme.custom.goldCardBg,
 });
 
 const wirdToneSx: SxProps<Theme> = (theme) => ({
-  borderColor: theme.custom.wird,
+  borderColor: alpha(theme.custom.wird, 0.42),
   backgroundImage: theme.custom.wirdCardBg,
 });
 
@@ -135,8 +135,8 @@ export type NestedSurfaceProps = Omit<PaperProps, 'variant'>;
 
 /**
  * Lower-elevation bordered section used inside dashboard cards. Pinned to the
- * solid app background: the tweakable card gradient must never reach nested
- * surfaces (design §2.4).
+ * solid sunken surface: the tweakable card gradient must never reach nested
+ * surfaces.
  */
 export function NestedSurface({ children, sx, ...props }: NestedSurfaceProps) {
   return (
@@ -148,7 +148,7 @@ export function NestedSurface({ children, sx, ...props }: NestedSurfaceProps) {
         (theme) => ({
           p: 3,
           borderRadius: `${theme.custom.radii.cardSm}px`,
-          bgcolor: 'background.default',
+          bgcolor: theme.custom.surfaceSunken,
         }),
         sx,
       )}

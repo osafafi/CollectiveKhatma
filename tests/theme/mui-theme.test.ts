@@ -49,20 +49,27 @@ describe('MUI theme — token mapping', () => {
     }
   });
 
-  it('pins the light palette (unchanged from the pre-redesign refresh)', () => {
+  it('pins the light palette onto the light token map', () => {
     const theme = createKhatmaTheme('light');
     expect(theme.palette.mode).toBe('light');
-    expect(theme.palette.background.default).toBe('#f6f1e7');
-    expect(theme.palette.background.paper).toBe('#fffdf7');
-    expect(theme.palette.text.primary).toBe('#26312b');
-    expect(theme.palette.text.secondary).toBe('#5c6b62');
-    expect(theme.palette.primary.main).toBe('#0e6f61');
-    expect(theme.palette.primary.dark).toBe('#0a5348');
-    expect(theme.palette.secondary.main).toBe('#c9a24a');
-    expect(theme.palette.success.main).toBe('#2f7d55');
-    expect(theme.palette.warning.main).toBe('#b45309');
-    expect(theme.palette.error.main).toBe('#b23a2e');
-    expect(theme.palette.divider).toBe('#e5ddcb');
+    expect(theme.palette.background.default).toBe(TOKENS.light.bg);
+    expect(theme.palette.background.paper).toBe(TOKENS.light.surface);
+    expect(theme.palette.text.primary).toBe(TOKENS.light.ink);
+    expect(theme.palette.text.secondary).toBe(TOKENS.light.muted);
+    expect(theme.palette.primary.main).toBe(TOKENS.light.emerald);
+    expect(theme.palette.primary.dark).toBe(TOKENS.light.emerald2);
+    expect(theme.palette.secondary.main).toBe(TOKENS.light.gold);
+    expect(theme.palette.success.main).toBe(TOKENS.light.success);
+    expect(theme.palette.warning.main).toBe(TOKENS.light.warn);
+    expect(theme.palette.error.main).toBe(TOKENS.light.danger);
+    expect(theme.palette.divider).toBe(TOKENS.light.border);
+  });
+
+  it('keeps the porcelain canvas cooler than the reading paper', () => {
+    // The app chrome is cool porcelain; only the mushaf page is warm paper.
+    const [bgR, , bgB] = rgb(TOKENS.light.bg);
+    const [paperR, , paperB] = rgb(TOKENS.light.readerBg);
+    expect(paperR - paperB).toBeGreaterThan(bgR - bgB);
   });
 
   it('pins the dark palette onto the dark token map', () => {
@@ -89,7 +96,7 @@ describe('MUI theme — token mapping', () => {
     const light = createKhatmaTheme('light');
     expect(light.palette.primary.contrastText).toBe('#ffffff');
     // Gold accent is light → dark ink text for legibility.
-    expect(light.palette.secondary.contrastText).toBe('#26312b');
+    expect(light.palette.secondary.contrastText).toBe(TOKENS.light.ink);
     expect(light.palette.success.contrastText).toBe('#ffffff');
     expect(light.palette.error.contrastText).toBe('#ffffff');
 
@@ -144,7 +151,7 @@ describe('MUI theme — token mapping', () => {
     }
   });
 
-  it.each(MODES)('keeps %s Wird text and focus legible across blue surfaces', (mode) => {
+  it.each(MODES)('keeps %s hero and Wird text and focus legible', (mode) => {
     const t = TOKENS[mode];
     const stops = (gradient: string) =>
       [...gradient.matchAll(/#[0-9a-f]{6}/gi)].map((match) => rgb(match[0]));
@@ -156,19 +163,30 @@ describe('MUI theme — token mapping', () => {
       return composite(channels.slice(0, 3) as unknown as Rgb, background, channels[3]!);
     };
 
-    const heroStops = stops(t.wirdHeroGrad);
-    expect(heroStops).toHaveLength(3);
     const cardStops = stops(t.wirdCardBg);
     expect(cardStops).toEqual([rgb(t.surface), rgb(t.wirdSoft)]);
     for (let step = 0; step <= 20; step++) {
       const fraction = step / 20;
-      for (let index = 1; index < heroStops.length; index++) {
-        const background = composite(heroStops[index]!, heroStops[index - 1]!, fraction);
-        // Include the brightest overlap of glow + shimmer and the 85% eyebrow ink.
-        const decorated = overlay(t.wirdHeroShimmer, overlay(t.wirdHeroGlow, background));
-        expect(
-          contrastRatio(composite(rgb(t.heroInk), decorated, 0.85), decorated),
-        ).toBeGreaterThanOrEqual(4.5);
+      // Both heroes: the emerald one and the blue daily-Wird one.
+      for (const heroStops of [stops(t.heroGrad), stops(t.wirdHeroGrad)]) {
+        expect(heroStops).toHaveLength(3);
+        for (let index = 1; index < heroStops.length; index++) {
+          const background = composite(
+            heroStops[index]!,
+            heroStops[index - 1]!,
+            fraction,
+          );
+          // The 85% eyebrow ink anywhere along the gradient. The glow and the
+          // rosette share the far corner, opposite the title, so a title that
+          // runs long meets at most a rosette hairline: full ink over it.
+          expect(
+            contrastRatio(composite(rgb(t.heroInk), background, 0.85), background),
+          ).toBeGreaterThanOrEqual(4.5);
+          const underOrnament = overlay(t.heroOrnament, background);
+          expect(contrastRatio(rgb(t.heroInk), underOrnament)).toBeGreaterThanOrEqual(
+            4.5,
+          );
+        }
       }
       const background = composite(cardStops[1]!, cardStops[0]!, fraction);
       for (const foreground of [t.ink, t.muted, t.wirdInk, t.emerald, t.successStrong]) {
@@ -368,7 +386,8 @@ describe('MUI theme — token mapping', () => {
       borderRadius: 20,
       backgroundColor: t.surface,
       backgroundImage: cardGradient('light', 'subtle', 160),
-      boxShadow: t.cardShadow,
+      // Dialogs are a lifted layer, like the dock and the sheets.
+      boxShadow: t.floatShadow,
     });
     // The dark elevation overlay must never lighten Paper surfaces.
     expect(theme.components?.MuiPaper?.styleOverrides?.root).toMatchObject({

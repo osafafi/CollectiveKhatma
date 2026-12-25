@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { IconButton } from '@mui/material';
 import { selectContent, useAppSelector } from '@/app/store';
-import { DuaHandsIcon } from '@/components/icons';
+import { AppIcon } from '@/components/icons';
 import { DEFAULT_DU3A_TEXT, strings } from '@/content/strings.ar';
 import { DuaDialog } from '../DuaDialog';
 
@@ -34,7 +34,7 @@ export function KhatmaDuaButton() {
           '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
         })}
       >
-        <DuaHandsIcon aria-hidden="true" />
+        <AppIcon name="dua-hands" />
       </IconButton>
       <DuaDialog
         id="khatma-dua"

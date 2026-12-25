@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { AppIcon, APP_ICON_NAMES } from '@/components/icons';
 import { glyphs } from '@/components/icons/appIconNames';
 import { renderWithAppProviders as render } from '../support/reactTestHarness';

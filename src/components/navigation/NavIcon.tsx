@@ -1,33 +1,18 @@
-import { useIconUrl, type IconName } from '@/components/icons';
+import { AppIcon, type AppIconName } from '@/components/icons';
 
 /**
- * Navigation icon: a `.icon-mask` span (retained global style,  §8)
- * painted with `currentColor`, so it inherits the active/inactive tab color set
- * by {@link AppNav}. Only the source image's alpha matters.
- *
- * The mask URL comes from the override-aware icon source: the bundled
- * `icons/<name>.svg` by default, upgraded live to a dropped-in `icons/<name>.png`
- * when the startup probe finds one.
+ * Navigation icon: one glyph of the shared {@link AppIcon} set, drawn in the
+ * tab's own ink. The selected tab deepens the glyph's tonal fill, so the
+ * current destination reads from the icon as well as the pill behind it.
  */
 interface NavIconProps {
-  readonly name: IconName;
-  /** Square edge length in px (legacy `h-6 w-6` = 24). */
+  readonly name: AppIconName;
+  /** Square edge length in px. */
   readonly size?: number;
+  /** The tab is the current one. */
+  readonly selected?: boolean;
 }
 
-export function NavIcon({ name, size = 24 }: NavIconProps) {
-  const url = useIconUrl(name);
-  const mask = `url("${url}")`;
-  return (
-    <span
-      className="icon-mask"
-      aria-hidden="true"
-      style={{
-        width: size,
-        height: size,
-        maskImage: mask,
-        WebkitMaskImage: mask,
-      }}
-    />
-  );
+export function NavIcon({ name, size = 24, selected = false }: NavIconProps) {
+  return <AppIcon name={name} size={size} selected={selected} />;
 }

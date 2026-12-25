@@ -1,4 +1,4 @@
-﻿import { reading } from './glyphs/reading';
+import { reading } from './glyphs/reading';
 import { community } from './glyphs/community';
 import { controls } from './glyphs/controls';
 

@@ -1,9 +1,18 @@
-﻿import { useId } from 'react';
+import { useId } from 'react';
 import { styled, useTheme, type SxProps, type Theme } from '@mui/material/styles';
 import { glyphs, type AppIconName } from './appIconNames';
 
-type Tone = 'current' | 'primary' | 'gold' | 'wird' | 'success' | 'warning' | 'danger';
-interface AppIconProps {
+export type AppIconTone =
+  'current' | 'primary' | 'gold' | 'wird' | 'success' | 'warning' | 'danger';
+type Tone = AppIconTone;
+
+/**
+ * One glyph of the app's icon set. The outline always takes the surrounding
+ * text color; `tone` colors the soft interior fill and the gradient detail.
+ * Decorative by default: pass `title` only when the icon stands alone as the
+ * name of a control or a status.
+ */
+export interface AppIconProps {
   name: AppIconName;
   size?: number | 'inherit';
   tone?: Tone;

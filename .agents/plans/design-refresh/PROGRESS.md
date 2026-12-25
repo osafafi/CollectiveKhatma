@@ -1,0 +1,12 @@
+# Progress log (temporary, delete before merging to main)
+
+- 2026-12-25 09:00 Claude: branch `feat/design-refresh`, emulator seeded with Arabic demo data.
+- 2026-12-25 09:10 Claude: before screenshots captured (member and admin, 390px, light).
+- 2026-12-25 09:12 Codex: design consult answered ("the living manuscript": porcelain palette, illuminated
+  corner, silk bookmark, today-first home, pending-first admin with share reminder).
+- 2026-12-25 09:15 Claude: plan written, Codex started on task 2 in `C:\tmp\Ranqur-codex` (`codex/icons`).
+- 2026-12-25 09:14 Codex: Drew the three glyph families and registered the typed names.
+- 2026-12-25 09:15 Codex: Implemented AppIcon layers, theme tones, sizing and accessibility.
+- 2026-12-25 09:17 Codex: Added rendering and accessibility tests. All three passed using the Vitest runner loader.
+- 2026-12-25 09:18 Codex: Generated icon-gallery.html, reviewed light and dark at 16 and 32 px, and refined khatmas, mushaf, rosette, round and distribute.
+- 2026-12-25 09:19 Codex: TypeScript, scoped ESLint and Prettier passed. Vitest runner passed 598 tests with 4 skipped. Default npm run check stopped at read-only node_modules/.vite-temp.

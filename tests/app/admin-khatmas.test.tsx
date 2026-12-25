@@ -15,6 +15,8 @@ import {
   renderWithAppProviders,
   type RenderWithAppProvidersOptions,
 } from '../support/reactTestHarness';
+import { alpha } from '@mui/material/styles';
+import { TOKENS } from '@/theme/tokens';
 
 // The create form loads Surah names for capacity selects; mock the Quran loaders
 // so jsdom tests stay offline.
@@ -339,7 +341,7 @@ describe('admin Khatmas list/create', () => {
     expect(
       screen.getByRole('region', { name: strings.admin.createWirdHeading }),
     ).toHaveStyle({
-      borderColor: '#2872a3',
+      borderColor: alpha(TOKENS.light.wird, 0.42),
     });
     await user.type(
       screen.getByLabelText(strings.admin.wirdNamePlaceholder),

@@ -1,4 +1,4 @@
-﻿const adjustShape =
+const adjustShape =
   'M6 3v9m0 5v4M12 3v3m0 5v10M18 3v11m0 5v2M4 12h4v5H4ZM10 6h4v5h-4ZM16 14h4v5h-4Z';
 const targetShape = 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Z';
 const calendarShape = 'M3.5 8q0-3 3-3h11q3 0 3 3v10q0 3-3 3h-11q-3 0-3-3Z';

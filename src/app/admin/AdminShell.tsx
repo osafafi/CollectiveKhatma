@@ -19,7 +19,7 @@ const ADMIN_TABS: ReadonlyArray<ShellTab<AdminRoute>> = [
     isActive: (r) => r.name === 'home',
   },
   {
-    iconName: 'personal',
+    iconName: 'people',
     label: strings.admin.navRoster,
     to: { name: 'roster' },
     isActive: (r) => r.name === 'roster',

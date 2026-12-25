@@ -1,18 +1,27 @@
-/** Responsive nav values shared by the implementation and layout tests. */
+/**
+ * Responsive nav values shared by the implementation and layout tests. On
+ * phones the bar is a floating dock: inset from the screen edges, lifted off
+ * the bottom, with fully rounded corners.
+ */
 export const appNavLayout = {
   mobile: {
-    insetInline: 0,
+    insetInline: 12,
     // Avoid iOS 26 WebKit's intermittent `position: fixed; bottom: 0`
-    // viewport bug. Anchor the bar's top to the dynamic viewport edge, then
-    // lift it by its own (safe-area-aware) height instead.
+    // viewport bug. Anchor the dock's top to the dynamic viewport edge, then
+    // lift it by its own height plus the gap that makes it float. On a phone
+    // with a home indicator the gap grows to keep the dock clear of it.
     top: '100dvh',
-    transform: 'translateY(-100%)',
-    borderTopWidth: '1px',
-    maxListWidth: 576,
+    transform:
+      'translateY(calc(-100% - max(10px, env(safe-area-inset-bottom, 0px) - 6px)))',
+    maxListWidth: 520,
     flexDirection: 'row',
     minTargetHeight: '3.5rem',
-    // Pinned (its natural height) so the recitation dock can stack above it.
-    barBlockSize: '4.5rem',
+    // Pinned (its natural height) so other fixed layers can stack above it.
+    barBlockSize: '4.25rem',
+    /** The gliding pill behind the active tab's icon. */
+    pillInlineSize: 60,
+    pillBlockSize: 34,
+    pillTop: 7,
   },
   desktop: {
     insetInlineStart: 0,
@@ -47,8 +56,8 @@ export const appShellContentSx = {
   width: '100%',
   px: 4,
   pt: 4,
-  // Clear the fixed bottom bar on mobile; relax once it becomes a rail.
-  pb: { xs: 28, lg: 8 },
+  // Clear the floating dock on mobile; relax once it becomes a rail.
+  pb: { xs: 30, lg: 8 },
 } as const;
 
 /**
@@ -58,5 +67,4 @@ export const appShellContentSx = {
 export const heroBleedSx = {
   mx: -4,
   mt: -4,
-  mb: 0,
 } as const;

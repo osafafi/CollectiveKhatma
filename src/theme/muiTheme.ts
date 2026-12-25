@@ -1,4 +1,5 @@
-import { createTheme, type Theme } from '@mui/material/styles';
+import { alpha, createTheme, type Theme } from '@mui/material/styles';
+import rosetteUrl from '@/theme/ornaments/rosette.svg';
 import {
   MEDALS,
   MOTION,
@@ -24,6 +25,8 @@ import {
 
 /** Non-palette redesign tokens exposed to components via `theme.custom`. */
 export interface CustomThemeTokens {
+  surfaceSunken: string;
+  emeraldSoft: string;
   gold: string;
   goldSoft: string;
   goldInk: string;
@@ -49,8 +52,19 @@ export interface CustomThemeTokens {
   heroPill: string;
   heroPillBorder: string;
   heroShimmer: string;
+  heroOrnament: string;
+  /** The rosette drawing, as a CSS `url()` for `mask-image`. */
+  heroOrnamentMask: string;
+  canvasGlow: string;
   cardShadow: string;
+  floatShadow: string;
   btnShadow: string;
+  goldBtnShadow: string;
+  dockBg: string;
+  ribbonGrad: string;
+  ribbonWirdGrad: string;
+  ribbonGoldGrad: string;
+  goldBtnGrad: string;
   ayahGlowTop: string;
   ayahGlowBottom: string;
   pageEdgePaper: string;
@@ -92,6 +106,8 @@ export function createKhatmaTheme(
   const t = TOKENS[mode];
 
   const custom: CustomThemeTokens = {
+    surfaceSunken: t.surfaceSunken,
+    emeraldSoft: t.emeraldSoft,
     gold: t.gold,
     goldSoft: t.goldSoft,
     goldInk: t.goldInk,
@@ -117,8 +133,18 @@ export function createKhatmaTheme(
     heroPill: t.heroPill,
     heroPillBorder: t.heroPillBorder,
     heroShimmer: t.heroShimmer,
+    heroOrnament: t.heroOrnament,
+    heroOrnamentMask: `url("${rosetteUrl}")`,
+    canvasGlow: t.canvasGlow,
     cardShadow: t.cardShadow,
+    floatShadow: t.floatShadow,
     btnShadow: t.btnShadow,
+    goldBtnShadow: t.goldBtnShadow,
+    dockBg: t.dockBg,
+    ribbonGrad: t.ribbonGrad,
+    ribbonWirdGrad: t.ribbonWirdGrad,
+    ribbonGoldGrad: t.ribbonGoldGrad,
+    goldBtnGrad: t.goldBtnGrad,
     ayahGlowTop: t.ayahGlowTop,
     ayahGlowBottom: t.ayahGlowBottom,
     pageEdgePaper: t.pageEdgePaper,
@@ -179,18 +205,19 @@ export function createKhatmaTheme(
 
     typography: {
       // Keep the established stack via the CSS variable (its value is
-      // FONTS.ui, defined once in globalStyles.ts); the redesign does not
+      // FONTS.ui, defined once in globalStyles.ts); the refresh does not
       // change fonts.
       fontFamily: 'var(--font-ui)',
       fontWeightRegular: 400,
       fontWeightMedium: 500,
       fontWeightBold: 700,
-      // App type scale. The redesign's display weight is 800 for page/hero
-      // titles. Roomier body line heights support senior reading comfort.
+      // App type scale. Display weight is 800 for page and hero titles; card
+      // titles step down so a screen has one loud line, not five. Roomier
+      // body line heights support senior reading comfort.
       h1: { fontSize: '1.875rem', lineHeight: 1.2, fontWeight: 800 },
-      h2: { fontSize: '1.5rem', lineHeight: 1.3333, fontWeight: 800 },
-      h3: { fontSize: '1.25rem', lineHeight: 1.4, fontWeight: 700 },
-      subtitle1: { fontSize: '1.125rem', lineHeight: 1.5556, fontWeight: 600 },
+      h2: { fontSize: '1.5rem', lineHeight: 1.3, fontWeight: 800 },
+      h3: { fontSize: '1.125rem', lineHeight: 1.45, fontWeight: 800 },
+      subtitle1: { fontSize: '1.0625rem', lineHeight: 1.5, fontWeight: 700 },
       body1: { fontSize: '1rem', lineHeight: 1.65 },
       body2: { fontSize: '0.875rem', lineHeight: 1.55 },
       caption: { fontSize: '0.75rem', lineHeight: 1.4 },
@@ -218,12 +245,22 @@ export function createKhatmaTheme(
           root: { backgroundImage: 'none' },
         },
       },
+      MuiButtonBase: {
+        styleOverrides: {
+          root: {
+            // Every pressable gives a little under the finger.
+            transition: `transform ${MOTION.quick} ${MOTION.easing}`,
+            '&:active:not(.Mui-disabled)': { transform: 'scale(.975)' },
+          },
+        },
+      },
       MuiButton: {
         defaultProps: { disableElevation: true },
         styleOverrides: {
           root: {
             textTransform: 'none',
             fontWeight: 700,
+            letterSpacing: 0,
             // Senior-friendly touch target for regular buttons; dense rows use
             // size="small", hero CTAs use size="large".
             minHeight: 44,
@@ -233,8 +270,10 @@ export function createKhatmaTheme(
           sizeLarge: {
             minHeight: 56,
             paddingBlock: 16,
-            fontSize: '1.125rem',
+            fontSize: '1.0625rem',
+            borderRadius: RADII.cardSm,
           },
+          outlined: { borderColor: t.border, backgroundColor: t.surface },
         },
         variants: [
           {
@@ -246,6 +285,11 @@ export function createKhatmaTheme(
             },
           },
         ],
+      },
+      MuiIconButton: {
+        styleOverrides: {
+          root: { color: t.muted },
+        },
       },
       MuiCard: {
         defaultProps: { variant: 'outlined' },
@@ -272,7 +316,28 @@ export function createKhatmaTheme(
             backgroundImage: custom.cardBg.startsWith('linear-gradient')
               ? custom.cardBg
               : 'none',
-            boxShadow: custom.cardShadow,
+            boxShadow: custom.floatShadow,
+          },
+        },
+      },
+      MuiBackdrop: {
+        styleOverrides: {
+          root: {
+            // A tinted veil with a touch of blur keeps the screen behind a
+            // sheet present without competing with it.
+            '&:not(.MuiBackdrop-invisible)': {
+              backgroundColor: alpha(mode === 'light' ? t.ink : t.bg, 0.46),
+              backdropFilter: 'blur(3px)',
+            },
+          },
+        },
+      },
+      MuiMenu: {
+        styleOverrides: {
+          paper: {
+            borderRadius: RADII.cardSm,
+            border: `1px solid ${t.border}`,
+            boxShadow: custom.floatShadow,
           },
         },
       },
@@ -284,7 +349,10 @@ export function createKhatmaTheme(
       },
       MuiOutlinedInput: {
         styleOverrides: {
-          root: { backgroundColor: t.bg },
+          root: {
+            backgroundColor: t.bg,
+            '& .MuiOutlinedInput-notchedOutline': { borderColor: t.border },
+          },
         },
       },
       MuiCheckbox: {
@@ -300,6 +368,7 @@ export function createKhatmaTheme(
             minHeight: 24,
             height: 'auto',
             borderRadius: RADII.pill,
+            fontWeight: 600,
           },
         },
       },
@@ -311,6 +380,20 @@ export function createKhatmaTheme(
             backgroundColor: t.cellRem,
           },
           bar: { borderRadius: RADII.pill },
+        },
+      },
+      MuiAvatar: {
+        styleOverrides: {
+          root: {
+            backgroundColor: custom.emeraldSoft,
+            color: custom.tabActiveInk,
+            fontWeight: 700,
+          },
+        },
+      },
+      MuiTooltip: {
+        styleOverrides: {
+          tooltip: { borderRadius: RADII.pill, fontSize: '0.75rem' },
         },
       },
     },

@@ -1,4 +1,4 @@
-﻿const checkCircleShape = 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Z';
+const checkCircleShape = 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Z';
 const warningShape = 'M10 4.6Q12 1.3 14 4.6L21 17Q22.5 20.5 18.5 20.5h-13Q1.5 20.5 3 17Z';
 const deleteShape = 'M5.5 7l.9 11q.2 3 3.2 3h4.8q3 0 3.2-3l.9-11Z';
 const saveShape = 'M4 7q0-3 3-3h9l4 4v9q0 3-3 3H7q-3 0-3-3Z';

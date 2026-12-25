@@ -67,15 +67,17 @@ export function CollapsibleCard({
           gap: 3,
           cursor: 'pointer',
           px: 4,
-          py: 3,
+          py: 3.5,
+          minHeight: 56,
           userSelect: 'none',
+          WebkitTapHighlightColor: 'transparent',
           listStyle: 'none',
           '&::-webkit-details-marker': { display: 'none' },
         }}
       >
         <Typography
           component={headingComponent}
-          sx={{ m: 0, fontSize: '1.125rem', fontWeight: 700, color: 'text.primary' }}
+          sx={{ m: 0, fontSize: '1.0625rem', fontWeight: 800, color: 'text.primary' }}
         >
           {title}
         </Typography>
@@ -100,6 +102,12 @@ function Chevron() {
       aria-hidden="true"
       sx={(theme) => ({
         display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        width: 32,
+        height: 32,
+        borderRadius: '50%',
+        bgcolor: theme.custom.surfaceSunken,
         color: 'text.secondary',
         transition: `transform ${theme.custom.motion.fast} ${theme.custom.motion.easing}`,
       })}

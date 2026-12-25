@@ -42,7 +42,7 @@ describe('DonutChart', () => {
     const { container } = renderThemed(<DonutChart percent={0} />);
     const circles = container.querySelectorAll('circle');
     expect(circles).toHaveLength(1);
-    expect(circles[0]).toHaveAttribute('stroke', TOKENS.light.border);
+    expect(circles[0]).toHaveAttribute('stroke', TOKENS.light.cellRem);
   });
 
   it('draws a primary fill arc proportional to the percentage', () => {
@@ -51,7 +51,7 @@ describe('DonutChart', () => {
     expect(circles).toHaveLength(2);
 
     const [track, fill] = circles;
-    expect(track).toHaveAttribute('stroke', TOKENS.light.border);
+    expect(track).toHaveAttribute('stroke', TOKENS.light.cellRem);
     expect(fill).toHaveAttribute('stroke', TOKENS.light.emerald);
     expect(fill).toHaveAttribute(
       'stroke-dasharray',
@@ -104,7 +104,7 @@ describe('SegmentBar', () => {
     });
     expect(fills[2]).toHaveStyle({
       flexGrow: '214',
-      backgroundColor: TOKENS.light.border,
+      backgroundColor: TOKENS.light.cellRem,
     });
   });
 
@@ -127,7 +127,7 @@ describe('SegmentBar', () => {
     const { container } = renderThemed(<SegmentBar segments={empty} />);
     const fills = barOf(container).children;
     expect(fills).toHaveLength(1);
-    expect(fills[0]).toHaveStyle({ backgroundColor: TOKENS.light.border });
+    expect(fills[0]).toHaveStyle({ backgroundColor: TOKENS.light.cellRem });
     expect(screen.getByText('قُرئت: 0')).toBeInTheDocument();
   });
 });

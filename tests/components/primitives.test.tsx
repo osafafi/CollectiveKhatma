@@ -7,7 +7,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ThemeProvider } from '@mui/material/styles';
+import { ThemeProvider, alpha } from '@mui/material/styles';
 import { describe, expect, it, vi } from 'vitest';
 import { AppThemeProvider } from '@/app/providers/AppThemeProvider';
 import { ConfirmationProvider } from '@/app/providers/ConfirmationProvider';
@@ -118,7 +118,7 @@ describe('Shared action and surface primitives', () => {
     const card = screen.getByRole('region', { name: 'Gold card' });
     expect(card).toHaveStyle({
       height: '100%',
-      borderColor: TOKENS.light.gold,
+      borderColor: alpha(TOKENS.light.gold, 0.7),
       animationDelay: '0.06s',
     });
   });
@@ -134,7 +134,7 @@ describe('Shared action and surface primitives', () => {
         </ThemeProvider>,
       );
       expect(screen.getByRole('region', { name: 'Daily Wird' })).toHaveStyle({
-        borderColor: TOKENS[mode].wird,
+        borderColor: alpha(TOKENS[mode].wird, 0.42),
         backgroundImage: TOKENS[mode].wirdCardBg,
       });
       expect(screen.getByText('Wird badge').closest('.MuiChip-root')).toHaveStyle({
