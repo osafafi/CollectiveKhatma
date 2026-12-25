@@ -10,7 +10,7 @@
 - 2026-12-25 09:17 Codex: Added rendering and accessibility tests. All three passed using the Vitest runner loader.
 - 2026-12-25 09:18 Codex: Generated icon-gallery.html, reviewed light and dark at 16 and 32 px, and refined khatmas, mushaf, rosette, round and distribute.
 - 2026-12-25 09:19 Codex: TypeScript, scoped ESLint and Prettier passed. Vitest runner passed 598 tests with 4 skipped. Default npm run check stopped at read-only node_modules/.vite-temp.
-2026-12-25 09:35 | Codex | Traced dashboard and roster reads, writes, planner readiness and draft tests.
-2026-12-25 09:38 | Codex | Implemented live dashboard, Arabic reminders and compact roster controls.
-2026-12-25 09:42 | Codex | Reviewed 390px light and 320px dark emulator screens, including expanded roster. Updated admin rules and tests.
-2026-12-25 09:43 | Codex | Verified 30 focused and 601 full-suite tests passed, 4 skipped. TypeScript, ESLint, Prettier, build, service worker and docs passed separately with runner workaround for Vite cache. Stopped server and removed shots.
+  2026-12-25 09:35 | Codex | Traced dashboard and roster reads, writes, planner readiness and draft tests.
+  2026-12-25 09:38 | Codex | Implemented live dashboard, Arabic reminders and compact roster controls.
+  2026-12-25 09:42 | Codex | Reviewed 390px light and 320px dark emulator screens, including expanded roster. Updated admin rules and tests.
+  2026-12-25 09:43 | Codex | Verified 30 focused and 601 full-suite tests passed, 4 skipped. TypeScript, ESLint, Prettier, build, service worker and docs passed separately with runner workaround for Vite cache. Stopped server and removed shots.
