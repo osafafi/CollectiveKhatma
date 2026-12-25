@@ -7,6 +7,7 @@ import {
 } from 'react';
 import { AppIcon } from '@/components/icons';
 import { Box, GlobalStyles, Stack, Typography, type Theme } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import { MushafPageSkeleton } from '@/components/feedback';
 import { recitationDockLayout } from '@/components/navigation/layoutContracts';
 import { AppButton } from '@/components/primitives';
@@ -16,7 +17,7 @@ import { splitSajdaPhrase } from '@/content/quran/sajda';
 import { strings } from '@/content/strings.ar';
 import { useAyahLongPress } from './insight/useAyahLongPress';
 import { mushafSide, pageEdgeLines } from './readerPaging';
-import { usePageSwipe, type PageTurn } from './usePageSwipe';
+import { PAGE_GAP_PX, usePageSwipe, type PageTurn } from './usePageSwipe';
 import { useQuranPage, type LoadedQuranPage } from './useQuranPage';
 
 /**
@@ -199,7 +200,7 @@ export function ReaderNav({
 /** Width of one leaf in the page-edge stack: a hairline plus its paper. */
 const PAGE_EDGE_LEAF_PX = 3;
 /** How far the spine shade reaches into the page. */
-const PAGE_SPINE_SHADE_PX = 30;
+const PAGE_SPINE_SHADE_PX = 44;
 
 /**
  * Makes the page read as one side of an open mushaf, so a member following
@@ -302,6 +303,7 @@ export function MushafPageFrame({
       }}
     >
       <Box data-page-track="" sx={{ position: 'relative', willChange: 'transform' }}>
+        {onTurn ? <PageGutter side={side} /> : null}
         <PageLeaf page={page} turn={turn}>
           {children}
         </PageLeaf>
@@ -364,7 +366,8 @@ function PageLeaf({
               width: '100%',
               // The next page lies to the left of this one: in RTL that is
               // past the inline end, so its inline-start side meets our edge.
-              [peek === 'next' ? 'insetInlineStart' : 'insetInlineEnd']: '100%',
+              [peek === 'next' ? 'insetInlineStart' : 'insetInlineEnd']:
+                `calc(100% + ${PAGE_GAP_PX}px)`,
               pointerEvents: 'none',
               userSelect: 'none',
             }
@@ -427,6 +430,39 @@ function PageLeaf({
         </Box>
       )}
     </Box>
+  );
+}
+
+/**
+ * The fold of the book, drawn in the gap beside the open page's spine side: a
+ * valley of shade with a dark crease down the middle. It waits just outside
+ * the frame and comes into view with the page across the fold, so the two
+ * pages of a spread read as one open book. The outer side gets no fold: past
+ * it lies the next leaf, not the other half of this spread.
+ */
+function PageGutter({ side }: { side: 'right' | 'left' }) {
+  const inner = side === 'right' ? 'End' : 'Start';
+  return (
+    <Box
+      aria-hidden="true"
+      data-page-gutter=""
+      sx={(theme) => {
+        const shade = theme.custom.pageSpineShade;
+        const crease = alpha(theme.palette.common.black, 0.3);
+        return {
+          position: 'absolute',
+          insetBlock: 0,
+          [`insetInline${inner}`]: -PAGE_GAP_PX,
+          width: PAGE_GAP_PX,
+          pointerEvents: 'none',
+          backgroundColor: theme.custom.pageEdgePaper,
+          backgroundImage: [
+            `linear-gradient(90deg, transparent calc(50% - 1px), ${crease} 50%, transparent calc(50% + 1px))`,
+            `linear-gradient(90deg, ${shade}, ${crease} 50%, ${shade})`,
+          ].join(', '),
+        };
+      }}
+    />
   );
 }
 

@@ -148,7 +148,7 @@ export const TOKENS: Record<ThemeMode, ColorTokens> = {
     ayahGlowBottom: 'rgba(211,163,68,.36)',
     pageEdgePaper: '#fcf8ed',
     pageEdgeLine: 'rgba(110,84,30,.42)',
-    pageSpineShade: 'rgba(84,62,20,.13)',
+    pageSpineShade: 'rgba(84,62,20,.2)',
   },
   dark: {
     bg: '#0c1717',
@@ -208,7 +208,7 @@ export const TOKENS: Record<ThemeMode, ColorTokens> = {
     ayahGlowBottom: 'rgba(242,203,115,.24)',
     pageEdgePaper: '#1b2826',
     pageEdgeLine: 'rgba(242,203,115,.30)',
-    pageSpineShade: 'rgba(0,0,0,.42)',
+    pageSpineShade: 'rgba(0,0,0,.5)',
   },
 };
 

@@ -1,6 +1,6 @@
 import { createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { usePageSwipe } from '@/app/member/reader/usePageSwipe';
+import { PAGE_GAP_PX, usePageSwipe } from '@/app/member/reader/usePageSwipe';
 
 const turn = vi.fn();
 const arm = vi.fn();
@@ -104,12 +104,16 @@ it('slides the rest of the way, turns, and waits for the new page', () => {
   drag(150);
   // The strip is on its way to a full page width; nothing has turned yet.
   expect(track().style.transition).toMatch(/^transform \d+ms/);
-  expect(track().style.transform).toBe(`translate3d(${window.innerWidth}px, 0, 0)`);
+  expect(track().style.transform).toBe(
+    `translate3d(${window.innerWidth + PAGE_GAP_PX}px, 0, 0)`,
+  );
   expect(turn).not.toHaveBeenCalled();
   vi.advanceTimersByTime(300);
   expect(turn).toHaveBeenCalledExactlyOnceWith('next');
   // It stays on the neighbour until the frame shows the page (`reset`)…
-  expect(track().style.transform).toBe(`translate3d(${window.innerWidth}px, 0, 0)`);
+  expect(track().style.transform).toBe(
+    `translate3d(${window.innerWidth + PAGE_GAP_PX}px, 0, 0)`,
+  );
   // …and gives up by itself if no page ever comes.
   vi.advanceTimersByTime(1000);
   expect(track().style.transform).toBe('');

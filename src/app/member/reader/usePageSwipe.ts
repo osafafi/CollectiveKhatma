@@ -25,6 +25,12 @@ const SETTLE_EASING = 'cubic-bezier(.2,.7,.3,1)';
 const STUCK_MS = 900;
 /** The strip that carries the page and its two neighbours sideways. */
 const PAGE_TRACK = '[data-page-track]';
+/**
+ * The strip of reader background between the open page and each neighbour
+ * while they slide: two pages of a book never touch text to text. One turn
+ * travels the page's width plus this.
+ */
+export const PAGE_GAP_PX = 28;
 
 interface PageSwipeOptions {
   /** Turn the page. Omit to switch the gesture off. */
@@ -188,7 +194,8 @@ export function usePageSwipe({ onTurn, canNext, canPrev, onArm }: PageSwipeOptio
         Math.sign(start.speed) === Math.sign(dx);
       const far = Math.abs(dx) >= Math.min(COMMIT_MAX_PX, width * COMMIT_SHARE);
       if (allowed && (far || flicked)) {
-        slideTo(start, turn === 'next' ? width : -width, dx, (frame) => {
+        const travel = width + PAGE_GAP_PX;
+        slideTo(start, turn === 'next' ? travel : -travel, dx, (frame) => {
           // The strip stays where it is, showing the neighbour, until the
           // frame shows the new page and calls `reset` in the same commit.
           onTurn(turn);
