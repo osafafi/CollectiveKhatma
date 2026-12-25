@@ -425,10 +425,7 @@ describe('member khatma routes', () => {
     ).toBeVisible();
     const back = screen.getByRole('link', { name: strings.member.khatmasHeading });
     expect(back).toHaveAttribute('href', '#/khatmas');
-    expect(within(back).getByTestId('ArrowForwardRoundedIcon')).toHaveAttribute(
-      'aria-hidden',
-      'true',
-    );
+    expect(back.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.queryByText(strings.member.greeting, { exact: false })).toBeNull();
     // The hero folds round + start date into one line (mock 2a).
     expect(
@@ -440,10 +437,7 @@ describe('member khatma routes', () => {
     ).toBeVisible();
     const warning = screen.getByRole('alert');
     expect(warning.textContent).toBe(strings.member.warningNote);
-    expect(within(warning).getByTestId('WarningAmberRoundedIcon')).toHaveAttribute(
-      'aria-hidden',
-      'true',
-    );
+    expect(warning.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     expect(
       screen
         .getByRole('heading', { name: strings.member.todayHeading })

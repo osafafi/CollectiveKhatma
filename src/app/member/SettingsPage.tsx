@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Stack, Typography } from '@mui/material';
+import { Box, Stack, Typography } from '@mui/material';
 import { AppearanceSettingsCard } from '@/app/appearance/AppearanceSettingsCard';
 import { useWriteOperation } from '@/app/operations';
 import {
@@ -75,24 +75,40 @@ function AvatarEditor({ person }: { person: Person }) {
 
   return (
     <SurfaceCard title={strings.settings.avatarTitle}>
-      <Stack spacing={2}>
-        <Typography
-          aria-label={strings.settings.avatarPreview}
-          sx={{ fontFamily: 'system-ui, sans-serif', fontSize: '2rem', lineHeight: 1 }}
-        >
-          {preview}
-        </Typography>
-        <AppTextField
-          label={strings.settings.avatarLabel}
-          helperText={strings.settings.avatarHelper}
-          value={emoji}
-          fieldWidth={180}
-          onChange={(event) => {
-            setEmoji(event.target.value);
-            updatePerson.reset();
-          }}
-          slotProps={{ htmlInput: { maxLength: 16 } }}
-        />
+      <Stack spacing={3}>
+        <Stack direction="row" spacing={3} sx={{ alignItems: 'flex-start' }}>
+          <Typography
+            aria-label={strings.settings.avatarPreview}
+            sx={(theme) => ({
+              flex: 'none',
+              width: 64,
+              height: 64,
+              display: 'grid',
+              placeItems: 'center',
+              borderRadius: '50%',
+              bgcolor: theme.custom.emeraldSoft,
+              color: 'primary.main',
+              fontFamily: 'system-ui, sans-serif',
+              fontSize: '1.75rem',
+              fontWeight: 800,
+              lineHeight: 1,
+            })}
+          >
+            {preview}
+          </Typography>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <AppTextField
+              label={strings.settings.avatarLabel}
+              helperText={strings.settings.avatarHelper}
+              value={emoji}
+              onChange={(event) => {
+                setEmoji(event.target.value);
+                updatePerson.reset();
+              }}
+              slotProps={{ htmlInput: { maxLength: 16 } }}
+            />
+          </Box>
+        </Stack>
         <Stack
           direction="row"
           spacing={2}

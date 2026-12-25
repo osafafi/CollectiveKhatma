@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { createEvent, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemberIdentityBoundary } from '@/app/member/MemberIdentityBoundary';
 import { MemberExperience } from '@/app/member/MemberApp';
@@ -454,12 +454,25 @@ describe('member assigned reader', () => {
         (leaf) =>
           `${leaf.dataset.pageLeaf}:${/page-body-(\d+)/.exec(leaf.textContent)?.[1]}`,
       );
+    // A slow, steady finger: each event a tenth of a second after the last, so
+    // a busy test machine can never make a short drag look like a flick.
+    let clock = 0;
+    const fire = (type: 'pointerDown' | 'pointerMove' | 'pointerUp', x: number) => {
+      const event = createEvent[type](page(), {
+        pointerType: 'touch',
+        pointerId: 1,
+        isPrimary: true,
+        clientX: x,
+        clientY: 300,
+      });
+      Object.defineProperty(event, 'timeStamp', { value: (clock += 100) });
+      fireEvent(page(), event);
+    };
     const swipe = (from: number, to: number, lift = true) => {
-      const touch = { pointerType: 'touch', pointerId: 1, isPrimary: true, clientY: 300 };
-      fireEvent.pointerDown(page(), { ...touch, clientX: from });
-      fireEvent.pointerMove(page(), { ...touch, clientX: (from + to) / 2 });
-      fireEvent.pointerMove(page(), { ...touch, clientX: to });
-      if (lift) fireEvent.pointerUp(page(), { ...touch, clientX: to });
+      fire('pointerDown', from);
+      fire('pointerMove', (from + to) / 2);
+      fire('pointerMove', to);
+      if (lift) fire('pointerUp', to);
     };
 
     // A finger on the page lays the next page beside it, out of reach of
@@ -471,7 +484,7 @@ describe('member assigned reader', () => {
     expect(peek).toHaveAttribute('aria-hidden', 'true');
     expect(peek).toHaveAttribute('inert');
     expect(track().style.transform).toBe('translate3d(60px, 0, 0)');
-    fireEvent.pointerUp(page(), { pointerType: 'touch', pointerId: 1, clientX: 160 });
+    fire('pointerUp', 160);
     expect(track().style.transform).toBe('');
     expect(screen.getByText('1 من 2')).toBeVisible();
 
@@ -486,7 +499,7 @@ describe('member assigned reader', () => {
     // No page after the last one: the page barely gives, then settles back.
     swipe(100, 220, false);
     expect(track().style.transform).toBe('translate3d(17px, 0, 0)');
-    fireEvent.pointerUp(page(), { pointerType: 'touch', pointerId: 1, clientX: 220 });
+    fire('pointerUp', 220);
     expect(track().style.transform).toBe('');
     expect(screen.getByText('2 من 2')).toBeVisible();
 

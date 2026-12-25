@@ -1,4 +1,4 @@
-import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
+import { AppIcon } from '@/components/icons';
 import { Box, Stack } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { memberHash } from '@/app/routing/routes';
@@ -91,9 +91,7 @@ export function AssignedPageTiles({
                 };
               }}
             >
-              {done ? (
-                <CheckRoundedIcon aria-hidden="true" sx={{ fontSize: '1rem' }} />
-              ) : null}
+              {done ? <AppIcon name="check" size={16} /> : null}
               {toWesternDigits(page)}
             </Box>
           </li>

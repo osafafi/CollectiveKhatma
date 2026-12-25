@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
-import SpaRoundedIcon from '@mui/icons-material/SpaRounded';
+import { AppIcon } from '@/components/icons';
 import { Box, Stack, Typography } from '@mui/material';
 import {
   CollapsibleCard,
@@ -63,7 +62,7 @@ export function WirdLandingContent({
             {strings.member.pausedNote}
           </NoticeBanner>
         ) : (
-          <SurfaceCard title={<WirdTitle />} appear={0}>
+          <SurfaceCard title={<WirdTitle />} appear={0} ribbon="wird">
             <Stack spacing={3}>
               {contentKind === 'dua' ? (
                 <Typography className="quran-text" sx={{ whiteSpace: 'pre-wrap' }}>
@@ -106,7 +105,7 @@ export function WirdLandingContent({
 function WirdTitle() {
   return (
     <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.5 }}>
-      <SpaRoundedIcon sx={(theme) => ({ color: theme.custom.wird })} fontSize="small" />
+      <AppIcon name="wird" size={20} sx={(theme) => ({ color: theme.custom.wird })} />
       <Box component="span">{strings.member.wirdTodayHeading}</Box>
     </Box>
   );
@@ -124,9 +123,10 @@ function WirdHistoryCard({ completions }: { completions: readonly WirdCompletion
           component="span"
           sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.5 }}
         >
-          <HistoryRoundedIcon
+          <AppIcon
+            name="history"
+            size={20}
             sx={(theme) => ({ color: theme.custom.wird })}
-            fontSize="small"
           />
           <Box component="span">{strings.admin.wirdCompletionLogHeading}</Box>
         </Box>

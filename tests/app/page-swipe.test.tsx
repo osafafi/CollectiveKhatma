@@ -18,16 +18,19 @@ const page = () => screen.getByText('page');
 const frame = () => screen.getByTestId('frame');
 const track = () => page().parentElement!;
 const touch = { pointerType: 'touch', pointerId: 7, isPrimary: true };
+// A slow, steady finger: each event a tenth of a second after the last, so a
+// busy test machine can never make a short drag look like a flick.
+let clock = 0;
+function slow(type: 'pointerDown' | 'pointerMove' | 'pointerUp', x: number, y: number) {
+  const event = createEvent[type](page(), { ...touch, clientX: x, clientY: y });
+  Object.defineProperty(event, 'timeStamp', { value: (clock += 100) });
+  fireEvent(page(), event);
+}
 function drag(dx: number, dy = 0, lift = true) {
-  fireEvent.pointerDown(page(), { ...touch, clientX: 200, clientY: 300 });
-  fireEvent.pointerMove(page(), {
-    ...touch,
-    clientX: 200 + dx / 2,
-    clientY: 300 + dy / 2,
-  });
-  fireEvent.pointerMove(page(), { ...touch, clientX: 200 + dx, clientY: 300 + dy });
-  if (lift)
-    fireEvent.pointerUp(page(), { ...touch, clientX: 200 + dx, clientY: 300 + dy });
+  slow('pointerDown', 200, 300);
+  slow('pointerMove', 200 + dx / 2, 300 + dy / 2);
+  slow('pointerMove', 200 + dx, 300 + dy);
+  if (lift) slow('pointerUp', 200 + dx, 300 + dy);
 }
 /** One pointer event at a chosen moment, for gestures where speed matters. */
 function at(ms: number, type: 'pointerDown' | 'pointerMove' | 'pointerUp', x: number) {
@@ -59,7 +62,7 @@ it('follows the finger one to one, then lets go when the touch ends', () => {
   drag(40, 0, false);
   expect(track().style.transform).toBe('translate3d(40px, 0, 0)');
   expect(frame()).toHaveAttribute('data-swiping');
-  fireEvent.pointerUp(page(), { ...touch, clientX: 240, clientY: 300 });
+  slow('pointerUp', 240, 300);
   expect(track().style.transform).toBe('');
   expect(frame()).not.toHaveAttribute('data-swiping');
   // Forty pixels is a nudge, not a turn.

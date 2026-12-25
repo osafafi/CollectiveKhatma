@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
+import { AppIcon } from '@/components/icons';
 import { IconButton, Stack, Typography } from '@mui/material';
 import { useAyahInsightHint } from '@/app/persistence';
 import { strings } from '@/content/strings.ar';
@@ -34,7 +34,7 @@ export function useAyahInsight(loaded: LoadedQuranPage, pages?: readonly number[
       >
         <Typography variant="body2">{strings.ayahInsight.hint}</Typography>
         <IconButton aria-label={strings.ayahInsight.dismiss} onClick={hint.dismiss}>
-          <CloseRoundedIcon fontSize="small" />
+          <AppIcon name="close" size={20} />
         </IconButton>
       </Stack>
     ),

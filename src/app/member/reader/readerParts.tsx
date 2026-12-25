@@ -5,8 +5,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
-import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
+import { AppIcon } from '@/components/icons';
 import { Box, GlobalStyles, Stack, Typography, type Theme } from '@mui/material';
 import { MushafPageSkeleton } from '@/components/feedback';
 import { recitationDockLayout } from '@/components/navigation/layoutContracts';
@@ -139,7 +138,7 @@ export function ReaderNav({
       <AppButton
         onClick={onPrev}
         disabled={atStart}
-        startIcon={<ChevronRightRoundedIcon />}
+        startIcon={<AppIcon name="chevron-right" />}
         sx={{ flex: 'none', opacity: atStart ? 0.4 : 1 }}
       >
         {strings.reader.prev}
@@ -188,7 +187,7 @@ export function ReaderNav({
       <AppButton
         onClick={onNext}
         disabled={atEnd}
-        endIcon={<ChevronLeftRoundedIcon />}
+        endIcon={<AppIcon name="chevron-left" />}
         sx={{ flex: 'none', opacity: atEnd ? 0.4 : 1 }}
       >
         {strings.reader.next}
@@ -793,35 +792,14 @@ function SurahHeader({
   );
 }
 
-/** Two rotated gold squares + a center dot — the design's 8-point star. */
+/** The band's eight-point star, from the shared icon set. */
 function GoldStar() {
   return (
-    <Box
-      component="svg"
-      viewBox="0 0 32 32"
-      aria-hidden="true"
-      sx={{ width: 20, height: 20, flex: 'none', position: 'relative' }}
-    >
-      <Box component="rect" x={8} y={8} width={16} height={16} rx={2} sx={goldFill} />
-      <Box
-        component="rect"
-        x={8}
-        y={8}
-        width={16}
-        height={16}
-        rx={2}
-        transform="rotate(45 16 16)"
-        sx={goldFill}
-      />
-      <Box
-        component="circle"
-        cx={16}
-        cy={16}
-        r={6}
-        sx={(theme) => ({ fill: theme.palette.primary.dark })}
-      />
-    </Box>
+    <AppIcon
+      name="rosette"
+      size={20}
+      tone="gold"
+      sx={(theme) => ({ flex: 'none', position: 'relative', color: theme.custom.gold })}
+    />
   );
 }
-
-const goldFill = (theme: { custom: { gold: string } }) => ({ fill: theme.custom.gold });

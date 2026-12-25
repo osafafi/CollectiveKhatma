@@ -1,5 +1,4 @@
-import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
-import StopRoundedIcon from '@mui/icons-material/StopRounded';
+import { AppIcon } from '@/components/icons';
 import {
   Box,
   CircularProgress,
@@ -81,9 +80,9 @@ export function QariPicker({
               {previewing && previewLoading ? (
                 <CircularProgress size={20} color="inherit" aria-hidden="true" />
               ) : previewing ? (
-                <StopRoundedIcon />
+                <AppIcon name="stop" selected />
               ) : (
-                <PlayArrowRoundedIcon />
+                <AppIcon name="play" selected />
               )}
             </IconButton>
           </Box>

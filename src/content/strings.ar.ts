@@ -75,6 +75,8 @@ export const strings = {
       'لا يوجد اتصال، ولا توجد بيانات محفوظة على هذا الجهاز. افتح التطبيق مرة واحدة متصلًا بالإنترنت.',
     // Identity gate
     choosePrompt: 'اختر اسمك للمتابعة',
+    findYourName: 'ابحث عن اسمك',
+    nameNotFound: 'لا يوجد عضو بهذا الاسم',
     switchPerson: 'لست أنت؟',
     // Navigation / headings
     khatmasHeading: 'ختماتي وأورادي',

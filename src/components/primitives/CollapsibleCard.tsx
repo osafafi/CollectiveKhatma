@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
+import { AppIcon } from '@/components/icons';
 import { Box, Paper, Typography } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
 import { appearSx } from './appearSx';
@@ -112,7 +112,7 @@ function Chevron() {
         transition: `transform ${theme.custom.motion.fast} ${theme.custom.motion.easing}`,
       })}
     >
-      <ExpandMoreRoundedIcon />
+      <AppIcon name="chevron-down" />
     </Box>
   );
 }

@@ -1,4 +1,4 @@
-import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
+import { AppIcon } from '@/components/icons';
 import { Stack, Typography } from '@mui/material';
 import { useFinishWirdWithDailyDua } from '../useFinishWithDailyDua';
 import { AppButton, NoticeBanner } from '@/components/primitives';
@@ -51,7 +51,7 @@ function WirdDayFinishAction({
   if (storedDone || finish.isDone) {
     return (
       <NoticeBanner
-        icon={<CheckRoundedIcon fontSize="inherit" />}
+        icon={<AppIcon name="check" size="inherit" />}
         tone="success"
         sx={{ textAlign: 'center', fontWeight: 600 }}
       >
@@ -81,7 +81,8 @@ function WirdDayFinishAction({
       ) : null}
       <AppButton
         hero
-        startIcon={<CheckRoundedIcon />}
+        gold
+        startIcon={<AppIcon name="check" />}
         disabled={finish.isPending}
         onClick={finish.run}
       >

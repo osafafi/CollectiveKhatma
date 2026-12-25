@@ -7,7 +7,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from 'react';
-import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
+import { AppIcon } from '@/components/icons';
 import {
   Accordion,
   AccordionDetails,
@@ -215,7 +215,7 @@ export function QuranPageGrid({
         id={`${detailsId}-summary`}
         aria-controls={detailsId}
         aria-label={strings.admin.pageMapHeading}
-        expandIcon={<ExpandMoreRoundedIcon />}
+        expandIcon={<AppIcon name="chevron-down" />}
         sx={{
           minHeight: 52,
           px: 3,

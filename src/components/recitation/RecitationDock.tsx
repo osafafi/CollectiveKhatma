@@ -1,8 +1,4 @@
-import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
-import PauseRoundedIcon from '@mui/icons-material/PauseRounded';
-import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
-import SkipNextRoundedIcon from '@mui/icons-material/SkipNextRounded';
-import SkipPreviousRoundedIcon from '@mui/icons-material/SkipPreviousRounded';
+import { AppIcon } from '@/components/icons';
 import { Box, CircularProgress, IconButton, Typography } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
 import { recitationDockLayout } from '@/components/navigation/layoutContracts';
@@ -96,7 +92,7 @@ export function RecitationDock({
             })}
           >
             <IconButton aria-label={strings.recitation.previous} onClick={onPrevious}>
-              <SkipPreviousRoundedIcon sx={{ transform: 'scaleX(-1)' }} />
+              <AppIcon name="skip-previous" sx={{ transform: 'scaleX(-1)' }} />
             </IconButton>
             <IconButton
               aria-label={toggleLabel}
@@ -106,13 +102,13 @@ export function RecitationDock({
               {loading ? (
                 <CircularProgress size={22} color="inherit" aria-hidden="true" />
               ) : playing ? (
-                <PauseRoundedIcon />
+                <AppIcon name="pause" selected />
               ) : (
-                <PlayArrowRoundedIcon />
+                <AppIcon name="play" selected />
               )}
             </IconButton>
             <IconButton aria-label={strings.recitation.next} onClick={onNext}>
-              <SkipNextRoundedIcon sx={{ transform: 'scaleX(-1)' }} />
+              <AppIcon name="skip-next" sx={{ transform: 'scaleX(-1)' }} />
             </IconButton>
             <Box sx={{ flex: 1, minWidth: 0, px: 1 }}>
               <Typography
@@ -131,7 +127,7 @@ export function RecitationDock({
               </Typography>
             </Box>
             <IconButton aria-label={strings.recitation.close} onClick={onClose}>
-              <CloseRoundedIcon />
+              <AppIcon name="close" />
             </IconButton>
           </Box>
         ) : (
@@ -147,7 +143,7 @@ export function RecitationDock({
               ...gradientButtonSx(theme),
             })}
           >
-            <PlayArrowRoundedIcon fontSize="large" />
+            <AppIcon name="play" selected size={35} />
           </IconButton>
         )}
       </Box>

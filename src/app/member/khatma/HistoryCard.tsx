@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
+import { AppIcon } from '@/components/icons';
 import { Box, Typography } from '@mui/material';
 import { CollapsibleCard, StatusChip } from '@/components/primitives';
 import { strings } from '@/content/strings.ar';
@@ -18,7 +18,12 @@ export function HistoryCard({ khatmas }: { khatmas: readonly Khatma[] }) {
           component="span"
           sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.5 }}
         >
-          <HistoryRoundedIcon color="primary" fontSize="small" />
+          <AppIcon
+            name="history"
+            size={20}
+            tone="primary"
+            sx={{ color: 'primary.main' }}
+          />
           <Box component="span">{strings.member.historyHeading}</Box>
         </Box>
       }

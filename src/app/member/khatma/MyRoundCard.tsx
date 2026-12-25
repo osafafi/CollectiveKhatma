@@ -1,4 +1,4 @@
-import AutoStoriesRoundedIcon from '@mui/icons-material/AutoStoriesRounded';
+import { AppIcon } from '@/components/icons';
 import { Box, Stack, Typography } from '@mui/material';
 import { SurfaceCard } from '@/components/primitives';
 import { strings } from '@/content/strings.ar';
@@ -42,7 +42,11 @@ export function MyRoundCard({
   }
 
   return (
-    <SurfaceCard title={<RoundCardTitle />} appear={0}>
+    <SurfaceCard
+      title={<RoundCardTitle />}
+      appear={0}
+      ribbon={storedDone ? 'gold' : 'emerald'}
+    >
       <PagesRow khatmaId={khatma.id} pages={chunk.pages} place={place} />
       <RoundActions
         key={`${khatma.id}:${chunk.round}:${chunk.pages.join(',')}`}
@@ -60,7 +64,7 @@ export function MyRoundCard({
 function RoundCardTitle() {
   return (
     <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.5 }}>
-      <AutoStoriesRoundedIcon color="primary" fontSize="small" />
+      <AppIcon name="mushaf" size={20} tone="primary" sx={{ color: 'primary.main' }} />
       <Box component="span">{strings.member.todayHeading}</Box>
     </Box>
   );

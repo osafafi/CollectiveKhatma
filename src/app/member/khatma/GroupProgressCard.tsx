@@ -1,7 +1,5 @@
 import { useMemo, useState } from 'react';
-import AccessTimeRoundedIcon from '@mui/icons-material/AccessTimeRounded';
-import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
-import GroupsRoundedIcon from '@mui/icons-material/GroupsRounded';
+import { AppIcon } from '@/components/icons';
 import {
   Accordion,
   AccordionDetails,
@@ -68,7 +66,12 @@ export function GroupProgressCard({
           component="span"
           sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.5 }}
         >
-          <GroupsRoundedIcon color="primary" fontSize="small" />
+          <AppIcon
+            name="people"
+            size={20}
+            tone="primary"
+            sx={{ color: 'primary.main' }}
+          />
           <Box component="span">{strings.member.groupProgress}</Box>
         </Box>
       }
@@ -132,11 +135,11 @@ function PendingReadersDisclosure({ people }: { people: readonly Person[] }) {
       })}
     >
       <AccordionSummary
-        expandIcon={<ExpandMoreRoundedIcon />}
+        expandIcon={<AppIcon name="chevron-down" />}
         sx={{ minHeight: 52, px: 3, '& .MuiAccordionSummary-content': { my: 2 } }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          <AccessTimeRoundedIcon color="action" fontSize="small" />
+          <AppIcon name="clock" size={20} sx={{ color: 'text.secondary' }} />
           <Typography sx={{ fontWeight: 600 }}>
             {strings.member.pendingReadersHeading} ({toWesternDigits(people.length)})
           </Typography>

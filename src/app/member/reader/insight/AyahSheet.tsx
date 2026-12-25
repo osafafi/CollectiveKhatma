@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
+import { AppIcon } from '@/components/icons';
 import {
   Box,
   Button,
@@ -189,7 +189,7 @@ export function AyahSheet({ loaded, selectedKey, select, close }: Props) {
       >
         <span aria-live="polite">{reference}</span>
         <IconButton aria-label={labels.close} onClick={close}>
-          <CloseRoundedIcon />
+          <AppIcon name="close" />
         </IconButton>
       </DialogTitle>
       <Tabs
