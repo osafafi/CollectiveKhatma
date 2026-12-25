@@ -31,16 +31,16 @@ Entry `app/entries/member.tsx`, routes in `app/member/MemberApp.tsx`, frame in `
 
 All three readers (assigned pages, Wird, browsing) are built from `app/member/reader/readerParts.tsx`.
 
-| What                                              | Where                                                                                           | Tests                               |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------- |
-| The page as one side of an open book, leaf edges  | `MushafPageFrame`, `PageLeaf`, `PeekLeaf`, `PageGutter` in `reader/readerParts.tsx`             | `member-reader`                     |
-| Swipe to turn: follow, flick, settle, thresholds  | `reader/usePageSwipe.ts` (constants at the top, `PAGE_GAP_PX` is the gap between two pages)     | `page-swipe`                        |
-| Page-turn fold at the edge of the book            | branch `feat/page-turn` only: `reader/usePageSwipe.ts`, `reader/readerParts.tsx`                | `page-swipe`, `member-reader`       |
-| Top bar (page, surah, juz pickers), bottom arrows | `StickyChrome`, `ReaderNav` in `reader/readerParts.tsx`; page order in `reader/readerPaging.ts` | `member-reader`                     |
-| Verse text, verse markers, surah banners          | `QuranPageContent` in `reader/readerParts.tsx`; loading in `reader/useQuranPage.ts`             | `member-reader`                     |
-| Press and hold a verse: sheet and tafsir          | `reader/insight/` (`useAyahLongPress.ts`, `AyahSheet.tsx`, `TafsirPanel.tsx`)                   | `ayah-long-press`                   |
-| Recitation: play button, dock, qari choice        | `recitation/` (engine, playlist, hooks), `components/recitation/` (dock, picker, dialog)        | `member-recitation`, `recitation-*` |
-| Paper colours, spine shade, edge lines            | `page*` tokens in `theme/tokens.ts`                                                             | `tests/theme`                       |
+| What                                                            | Where                                                                                                                                 | Tests                                      |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| The page as one side of an open book, leaf edges                | `MushafPageFrame`, `PageLeaf`, `PeekLeaf`, `PageGutter` in `reader/readerParts.tsx`                                                   | `member-reader`                            |
+| Swipe to turn: follow, flick, settle, thresholds                | `reader/usePageSwipe.ts` (constants at the top, `PAGE_GAP_PX` is the gap between two pages)                                           | `page-swipe`                               |
+| Page-turn fold at the edge of the book: lean, steering, shading | `reader/pageFold.ts` (geometry, constants at the top), `drawFold` in `reader/usePageSwipe.ts`, `PageFold` in `reader/readerParts.tsx` | `page-fold`, `page-swipe`, `member-reader` |
+| Top bar (page, surah, juz pickers), bottom arrows               | `StickyChrome`, `ReaderNav` in `reader/readerParts.tsx`; page order in `reader/readerPaging.ts`                                       | `member-reader`                            |
+| Verse text, verse markers, surah banners                        | `QuranPageContent` in `reader/readerParts.tsx`; loading in `reader/useQuranPage.ts`                                                   | `member-reader`                            |
+| Press and hold a verse: sheet and tafsir                        | `reader/insight/` (`useAyahLongPress.ts`, `AyahSheet.tsx`, `TafsirPanel.tsx`)                                                         | `ayah-long-press`                          |
+| Recitation: play button, dock, qari choice                      | `recitation/` (engine, playlist, hooks), `components/recitation/` (dock, picker, dialog)                                              | `member-recitation`, `recitation-*`        |
+| Paper colours, spine shade, edge lines                          | `page*` tokens in `theme/tokens.ts`                                                                                                   | `tests/theme`                              |
 
 ## Admin app
 

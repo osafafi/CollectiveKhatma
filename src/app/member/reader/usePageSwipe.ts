@@ -1,4 +1,5 @@
 import { useCallback, useRef, type PointerEvent } from 'react';
+import { clipPathOf, foldAt, mirrorFold, stripTransformOf } from './pageFold';
 import type { MushafSide } from './readerPaging';
 
 /** Which way the reader moves: `next` is the following mushaf page. */
@@ -21,11 +22,22 @@ const FLICK_STALE_MS = 120;
 const RESISTED_FOLLOW = 0.14;
 /** The longest the page takes to finish sliding once the finger lifts. */
 const SETTLE_MS = 260;
-const FOLD_SETTLE_MS = 320;
-/** At full lift the curved back extends this share of the width past the finger. */
-const FOLD_LEAD = 0.22;
-/** Travel over which the sheet lifts to its full curvature. */
-const FOLD_LIFT = 0.32;
+/** A sheet falling over takes a little longer than a page sliding. */
+const FOLD_SETTLE_MS = 420;
+/** A page with less than this on screen is folded over its whole height. */
+const FOLD_MIN_WINDOW_PX = 160;
+/** The custom properties the fold is drawn with, all on the frame. */
+const FOLD_PROPERTIES = [
+  'front',
+  'clip',
+  'flap',
+  'crease',
+  'edge',
+  'span',
+  'bend',
+  'reach',
+  'light',
+] as const;
 const SETTLE_EASING = 'cubic-bezier(.2,.7,.3,1)';
 /** If the reader never turns the page after a swipe, the track gives up. */
 const STUCK_MS = 900;
@@ -57,10 +69,27 @@ interface Gesture {
   track: HTMLElement | null;
   width: number;
   folding: boolean;
+  /** The page as the finger found it, for the fold. */
+  sheet: Sheet | null;
   /** Last two samples, for the flick speed. */
   lastX: number;
   lastT: number;
   speed: number;
+}
+
+/** What the fold needs to know of the page, in the frame's own pixels. */
+interface Sheet {
+  /** The frame's top on screen: client y minus this is a height on the page. */
+  offset: number;
+  height: number;
+  /** The stretch of the page that is on screen. */
+  top: number;
+  bottom: number;
+  /** Where the finger landed, and where it is now. */
+  landed: number;
+  row: number;
+  /** How far down the frame the page beneath is drawn. */
+  peek: number;
 }
 
 /** Whether sliding should happen at all (and whether timers can be trusted). */
@@ -79,7 +108,9 @@ function motionAllowed(): boolean {
  * and hands sideways travel to these handlers.
  *
  * Across the spine the whole strip follows the finger. From the outer edge
- * the strip stays still and a travelling crease uncovers the neighbour.
+ * the strip stays still and the sheet folds over instead: a diagonal crease
+ * that leads with the corner nearer the finger, leans with the finger's path
+ * and straightens at the spine (`pageFold.ts` holds the geometry).
  * `reset` drops either move back to rest without animation: the
  * frame calls it in the same commit that shows the new page, which is what
  * makes the hand-over invisible. It answers whether a swipe had just turned
@@ -93,9 +124,13 @@ export function usePageSwipe({
   side,
 }: PageSwipeOptions) {
   const touch = useRef<Gesture | null>(null);
-  const settle = useRef<{ timer: number; frame: HTMLElement; turned: boolean } | null>(
-    null,
-  );
+  const settle = useRef<{
+    timer: number;
+    frame: HTMLElement;
+    turned: boolean;
+    /** Stops the fold being redrawn frame by frame. */
+    halt?: () => void;
+  } | null>(null);
 
   /**
    * Back to rest, instantly. Answers whether a swipe had just turned the page
@@ -106,6 +141,7 @@ export function usePageSwipe({
     settle.current = null;
     if (pending) {
       window.clearTimeout(pending.timer);
+      pending.halt?.();
       clear(pending.frame);
     }
     const live = touch.current;
@@ -128,19 +164,32 @@ export function usePageSwipe({
     const duration = Math.round(
       (gesture.folding ? FOLD_SETTLE_MS : SETTLE_MS) * (0.45 + 0.55 * share),
     );
-    const timing = `${duration}ms ${SETTLE_EASING}`;
+    let halt: (() => void) | undefined;
     if (gesture.folding) {
-      frame.style.setProperty('--fold-timing', timing);
-      drawFold(frame, width, offset);
+      // The crease is worked out afresh for every frame: its lean changes as
+      // it travels, which no CSS transition between two shapes would follow.
+      const began = performance.now();
+      let queued = 0;
+      const step = () => {
+        const t = Math.min(1, (performance.now() - began) / duration);
+        drawFold(gesture, from + (offset - from) * easeOut(t));
+        queued = t < 1 ? window.requestAnimationFrame(step) : 0;
+      };
+      queued = window.requestAnimationFrame(step);
+      halt = () => window.cancelAnimationFrame(queued);
     } else {
-      track.style.transition = `transform ${timing}`;
+      track.style.transition = `transform ${duration}ms ${SETTLE_EASING}`;
       track.style.transform = offset === 0 ? '' : `translate3d(${offset}px, 0, 0)`;
     }
     settle.current = {
       frame,
       turned: false,
+      ...(halt && { halt }),
       timer: window.setTimeout(() => {
         settle.current = null;
+        // A browser that skipped frames still ends on the finished fold.
+        halt?.();
+        if (gesture.folding) drawFold(gesture, offset);
         done(frame);
       }, duration + 30),
     };
@@ -164,6 +213,7 @@ export function usePageSwipe({
         track: frame.querySelector<HTMLElement>(PAGE_TRACK),
         width: 0,
         folding: false,
+        sheet: null,
         lastX: event.clientX,
         lastT: event.timeStamp,
         speed: 0,
@@ -186,8 +236,11 @@ export function usePageSwipe({
         start.frame.dataset.swiping = '';
         // The neighbour shows its top where the new page's top will be once
         // the reader has scrolled back up: nothing jumps when it lands.
-        start.frame.style.setProperty('--peek-top', `${peekTop(start.frame)}px`);
+        const peek = peekTop(start.frame);
+        start.frame.style.setProperty('--peek-top', `${peek}px`);
+        start.sheet = sheetOf(start.frame, start.y, peek);
       }
+      if (start.sheet) start.sheet.row = event.clientY - start.sheet.offset;
       const elapsed = event.timeStamp - start.lastT;
       if (elapsed >= SPEED_SAMPLE_MS) {
         start.speed = (event.clientX - start.lastX) / elapsed;
@@ -198,7 +251,7 @@ export function usePageSwipe({
       if (!track) return;
       const allowed = dx > 0 ? canNext : canPrev;
       if (selectFold(start, dx, allowed, side)) {
-        drawFold(start.frame, start.width, dx);
+        drawFold(start, dx);
         return;
       }
       track.style.transition = 'none';
@@ -269,35 +322,62 @@ function selectFold(gesture: Gesture, dx: number, allowed: boolean, side?: Musha
   return gesture.folding;
 }
 
-/** Physical coordinates, outside the RTL stylesheet transform. */
-function drawFold(frame: HTMLElement, width: number, dx: number) {
-  const direction = frame.dataset.fold === 'next' ? 1 : -1;
-  const distance = Math.min(width, Math.abs(dx));
-  const progress = distance / width;
-  const lift = Math.min(1, progress / FOLD_LIFT);
-  const hidden = width - distance;
-  frame.style.setProperty(
-    '--fold-front',
-    direction > 0 ? `inset(0 0 0 ${distance}px)` : `inset(0 ${distance}px 0 0)`,
-  );
-  frame.style.setProperty(
-    '--fold-clip',
-    direction > 0 ? `inset(0 ${hidden}px 0 0)` : `inset(0 0 0 ${hidden}px)`,
-  );
-  // Centre of the gradient is the crease. Mirror both halves for previous.
-  const crease = direction > 0 ? distance : width - distance;
-  frame.style.setProperty(
-    '--fold-transform',
-    `translate3d(${crease}px, 0, 0) translateX(-50%) scaleX(${direction * 2 * FOLD_LEAD * lift})`,
-  );
-  frame.style.setProperty('--fold-light', String(Math.sin(progress * Math.PI)));
+/**
+ * Draw the fold for a finger that has carried the sheet `travel` px. The
+ * shapes go to the frame as custom properties in physical pixels, which the
+ * right-to-left stylesheet transform leaves alone.
+ */
+function drawFold(gesture: Gesture, travel: number) {
+  const { frame, width, sheet } = gesture;
+  if (!sheet) return;
+  const fromLeft = frame.dataset.fold === 'next';
+  const plain = foldAt({
+    width,
+    height: sheet.height,
+    top: sheet.top,
+    bottom: sheet.bottom,
+    travel: Math.min(width, Math.abs(travel)),
+    landed: sheet.landed,
+    row: sheet.row,
+  });
+  // The geometry is worked out for an outer edge on the left: the next page
+  // of a left-hand page. Going back from a right-hand page is its mirror.
+  const fold = fromLeft ? plain : mirrorFold(plain, width);
+  const set = (name: (typeof FOLD_PROPERTIES)[number], value: string) =>
+    frame.style.setProperty(`--fold-${name}`, value);
+  set('front', clipPathOf(fold.flat));
+  set('clip', clipPathOf(fold.bared, sheet.peek));
+  set('flap', clipPathOf(fold.flap));
+  set('crease', stripTransformOf(fold.crease));
+  set('edge', stripTransformOf(fold.edge));
+  set('span', `${Math.round(fold.span)}px`);
+  // The bend's highlight stays narrower than a small flap.
+  set('bend', `${Math.round(Math.min(30, Math.max(4, fold.span * 0.45)))}px`);
+  set('reach', `${Math.round(2 * Math.hypot(width, sheet.bottom - sheet.top))}px`);
+  set('light', String(Math.round(fold.lift * 1000) / 1000));
 }
 
 function clearFold(frame: HTMLElement) {
   delete frame.dataset.fold;
-  for (const name of ['front', 'clip', 'transform', 'light', 'timing']) {
-    frame.style.removeProperty(`--fold-${name}`);
+  for (const name of FOLD_PROPERTIES) frame.style.removeProperty(`--fold-${name}`);
+}
+
+/** Fast at first, soft at the end: a sheet let go of. */
+const easeOut = (t: number) => 1 - (1 - t) ** 3;
+
+/** Measure the page for the fold as the swipe begins. */
+function sheetOf(frame: HTMLElement, touchY: number, peek: number): Sheet {
+  const box = frame.getBoundingClientRect();
+  const screen = window.innerHeight || 640;
+  const height = box.height || screen;
+  let top = Math.min(height, Math.max(0, -box.top));
+  let bottom = Math.min(height, Math.max(top, screen - box.top));
+  if (bottom - top < FOLD_MIN_WINDOW_PX) {
+    top = 0;
+    bottom = height;
   }
+  const row = touchY - box.top;
+  return { offset: box.top, height, top, bottom, landed: row, row, peek };
 }
 
 /** Back to rest, instantly. */

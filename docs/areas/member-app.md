@@ -367,9 +367,20 @@ Hard rules:
   and hidden from assistive technology. Across the spine, the strip slides
   with the finger and `PageGutter` fills the gap. At the outer edge, next
   from a left-hand page or previous from a right-hand page, `mushafSide`
-  selects a paper turn. `drawFold` in `usePageSwipe.ts` clips the two
-  stationary leaves at the finger's travel. `PageFold` in `readerParts.tsx`
-  draws the curved back and its shadow, mirrored for previous. On release, a drag
+  selects a paper turn: the strip stays still and the sheet folds over on a
+  diagonal crease. `pageFold.ts` holds the geometry, pure and tested on its
+  own (`foldCrease`, `foldAt`). The crease crosses the finger's row as far in
+  as the finger has travelled. It leans about 20 degrees so the corner nearer
+  to where the finger landed leads, the finger's own path steers the lean (up
+  to 32 degrees), and it straightens as it reaches the spine. It opens from
+  nothing, hinged on a point of the outer edge, and only reads the part of the
+  page that is on screen. `drawFold` in `usePageSwipe.ts` hands the shapes to
+  the frame as `--fold-*` custom properties in physical pixels: clips for the
+  two leaves, the flap, and two lines to shade along. `PageFold` in
+  `readerParts.tsx` draws the uncovered page's shade, the flap's paper back
+  with its bright bend and thin free edge, and the shadow under it. After
+  release the fold is redrawn frame by frame (`requestAnimationFrame`), since
+  its lean changes on the way. On release, a drag
   past about a quarter of the page width (110px at most) or a quick flick
   completes the move. A shorter, slower drag lays the page back down.
   In a slide the neighbours wait a gutter (`PAGE_GAP_PX`) away from the open

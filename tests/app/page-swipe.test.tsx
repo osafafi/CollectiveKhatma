@@ -199,25 +199,38 @@ function expectRest() {
   expect(track().style.length).toBe(0);
 }
 
+const fold = (name: string) => frame().style.getPropertyValue(`--fold-${name}`);
+/** The corners of a shape written as a CSS polygon. */
+const corners = (shape: string) =>
+  [...shape.matchAll(/(-?[\d.]+)px (-?[\d.]+)px/g)].map(
+    ([, x, y]) => [Number(x), Number(y)] as const,
+  );
+
 it.each([
   ['left', 150, 'next', true],
   ['right', -150, 'prev', true],
   ['right', 150, 'next', false],
   ['left', -150, 'prev', false],
-] as const)('from %s dragging %i goes %s (fold = %s)', (side, dx, direction, fold) => {
+] as const)('from %s dragging %i goes %s (fold = %s)', (side, dx, direction, folds) => {
   allowMotion();
   vi.stubGlobal('innerWidth', 360);
   render(<Frame side={side} />);
   drag(dx, 0, false);
-  if (fold) {
+  if (folds) {
     expect(frame()).toHaveAttribute('data-fold', direction);
     expect(track().style.transform).toBe('');
-    expect(frame().style.getPropertyValue('--fold-transform')).toContain(
-      dx > 0 ? 'translate3d(150px' : 'translate3d(210px',
-    );
-    expect(frame().style.getPropertyValue('--fold-clip')).toBe(
-      dx > 0 ? 'inset(0 210px 0 0)' : 'inset(0 0 0 210px)',
-    );
+    // The sheet folds back from its outer edge: left for the next page of a
+    // left-hand page, right for the page before a right-hand one.
+    const flap = corners(fold('flap'));
+    expect(flap.length).toBeGreaterThanOrEqual(3);
+    for (const [x] of flap) {
+      if (dx > 0) expect(x).toBeGreaterThanOrEqual(0);
+      else expect(x).toBeLessThanOrEqual(360);
+    }
+    expect(fold('front')).toMatch(/^polygon\(/);
+    expect(fold('clip')).toMatch(/^polygon\(/);
+    expect(fold('crease')).toMatch(/^translate3d\(.+\) rotate\(-?[\d.]+rad\)$/);
+    expect(Number(fold('light'))).toBe(1);
   } else {
     expect(frame()).not.toHaveAttribute('data-fold');
     expect(track().style.transform).toBe(`translate3d(${dx}px, 0, 0)`);
@@ -226,22 +239,62 @@ it.each([
   expect(turn).not.toHaveBeenCalled();
   vi.advanceTimersByTime(400);
   expect(turn).toHaveBeenCalledExactlyOnceWith(direction);
-  if (fold) {
-    expect(frame().style.getPropertyValue('--fold-clip')).toBe(
-      dx > 0 ? 'inset(0 0px 0 0)' : 'inset(0 0 0 0px)',
-    );
+  if (folds) {
+    // Nothing of the old page is left, and all of the new one shows.
+    expect(fold('front')).toBe('inset(50%)');
+    expect(
+      corners(fold('clip'))
+        .map(([x]) => x)
+        .sort((a, b) => a - b),
+    ).toEqual([0, 0, 360, 360]);
+    expect(Number(fold('light'))).toBe(0);
   }
   vi.advanceTimersByTime(1000);
   expectRest();
   expect(turn).toHaveBeenCalledOnce();
 });
 
-it('lays a short fold back and clears the crease after settling', () => {
+it('folds on the diagonal, leading with the corner nearer the finger', () => {
   allowMotion();
+  vi.stubGlobal('innerWidth', 360);
+  vi.stubGlobal('innerHeight', 700);
+  const creaseAt = (landedY: number) => {
+    const view = render(<Frame side="left" />);
+    slow('pointerDown', 100, landedY);
+    slow('pointerMove', 160, landedY);
+    slow('pointerMove', 220, landedY);
+    // Where the crease meets the top and the bottom of the screen: the two
+    // corners of the uncovered page that are not on the outer edge.
+    const [top, bottom] = [0, 700].map(
+      (y) =>
+        Math.max(
+          ...corners(fold('flap'))
+            .filter(([x]) => x > 0)
+            .map(([x, cornerY]) => (Math.abs(cornerY - y) < 1 ? x : -1)),
+        ) || 0,
+    );
+    fireEvent.pointerCancel(page(), touch);
+    view.unmount();
+    return { top: top!, bottom: bottom! };
+  };
+  const low = creaseAt(600);
+  const high = creaseAt(100);
+  expect(low.bottom).toBeGreaterThan(low.top + 60);
+  expect(high.top).toBeGreaterThan(high.bottom + 60);
+});
+
+it('lays a short fold back frame by frame and clears it after settling', () => {
+  allowMotion();
+  vi.stubGlobal('innerWidth', 360);
   render(<Frame side="left" />);
+  const size = () => Math.max(0, ...corners(fold('flap')).map(([x]) => x));
   drag(40);
-  expect(frame().style.getPropertyValue('--fold-timing')).toMatch(/^\d+ms/);
-  expect(frame().style.getPropertyValue('--fold-front')).toBe('inset(0 0 0 0px)');
+  const held = size();
+  expect(held).toBeGreaterThan(40);
+  vi.advanceTimersByTime(80);
+  const falling = size();
+  expect(falling).toBeLessThan(held);
+  expect(frame()).toHaveAttribute('data-fold', 'next');
   vi.advanceTimersByTime(400);
   expectRest();
   expect(turn).not.toHaveBeenCalled();

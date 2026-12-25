@@ -201,8 +201,9 @@ export function ReaderNav({
 const PAGE_EDGE_LEAF_PX = 3;
 /** How far the spine shade reaches into the page. */
 const PAGE_SPINE_SHADE_PX = 44;
-const FOLD_SHADOW = 0.36;
-const FOLD_HIGHLIGHT = 0.32;
+/** How dark the fold's shadows get, and how bright the bend of the sheet. */
+const FOLD_SHADOW = 0.34;
+const FOLD_HIGHLIGHT = 0.5;
 
 /**
  * Makes the page read as one side of an open mushaf, so a member following
@@ -305,11 +306,10 @@ export function MushafPageFrame({
         overflow: 'clip',
         // Clip both leaves at the crease. Above a scrolled preview and below
         // a short one this exposes the reader background, never the old text.
+        // usePageSwipe redraws the shapes for every frame, so nothing here
+        // has a transition.
         '&[data-fold]': { overflowY: 'visible' },
-        '&[data-fold] [data-page-leaf="current"]': {
-          clipPath: 'var(--fold-front)',
-          transition: 'clip-path var(--fold-timing, 0s)',
-        },
+        '&[data-fold] [data-page-leaf="current"]': { clipPath: 'var(--fold-front)' },
         '&:not([data-fold]) [data-page-fold]': { display: 'none' },
         '&[data-fold="next"] [data-page-leaf="next"], &[data-fold="prev"] [data-page-leaf="prev"]':
           {
@@ -317,7 +317,6 @@ export function MushafPageFrame({
             maxHeight: '100lvh',
             overflow: 'clip',
             clipPath: 'var(--fold-clip)',
-            transition: 'clip-path var(--fold-timing, 0s)',
           },
       }}
     >
@@ -486,41 +485,92 @@ function PageGutter({ side }: { side: 'right' | 'left' }) {
   );
 }
 
-/** The left half casts shade on the exposed page. The right half is the
- * curved back of the sheet, from the bright bend to its thin free edge.
- * usePageSwipe mirrors this entire strip on the way back. */
+/**
+ * A long strip laid along a line of the fold, for shading that runs beside
+ * it. It is centred on the fold layer's corner; the transform usePageSwipe
+ * sets moves that centre onto the line and turns the strip's own x axis
+ * across it, so a plain `90deg` gradient shades by distance from the line.
+ */
+function foldStrip(transform: string, gradient: string) {
+  return {
+    content: '""',
+    position: 'absolute',
+    top: 0,
+    insetInlineStart: 0,
+    width: 'var(--fold-reach, 0px)',
+    height: 'var(--fold-reach, 0px)',
+    marginTop: 'calc(var(--fold-reach, 0px) / -2)',
+    marginInlineStart: 'calc(var(--fold-reach, 0px) / -2)',
+    transform: `var(${transform}, none)`,
+    backgroundImage: gradient,
+  } as const;
+}
+
+/**
+ * The sheet being turned from the outer edge, in three layers over the two
+ * leaves: the shade the lifted sheet throws on the page it uncovers, the
+ * shadow under its free edge, and its paper back with a bright bend at the
+ * crease. Every shape arrives from usePageSwipe as a custom property in
+ * physical pixels, so the layer is laid out left to right whatever the page's
+ * direction.
+ */
 function PageFold() {
   return (
     <Box
       aria-hidden="true"
       data-page-fold=""
+      dir="ltr"
       sx={(theme) => {
-        const { pageEdgePaper, pageSpineShade, pageEdgeLine } = theme.custom;
-        const shadow = alpha(theme.palette.common.black, FOLD_SHADOW);
-        const light = alpha(theme.palette.common.white, FOLD_HIGHLIGHT);
+        const { pageEdgePaper, pageEdgeLine } = theme.custom;
+        const dark = theme.palette.mode === 'dark';
+        const ink = theme.palette.common.black;
+        const shade = (strength: number) => alpha(ink, strength);
+        const light = alpha(theme.palette.common.white, dark ? 0.1 : FOLD_HIGHLIGHT);
+        const cast = dark ? FOLD_SHADOW * 1.6 : FOLD_SHADOW;
         return {
           position: 'absolute',
           insetInline: 0,
           top: 0,
-          height: 'calc(var(--peek-top, 0px) + 100lvh)',
+          height: '100%',
+          overflow: 'clip',
           pointerEvents: 'none',
-          transform: 'var(--fold-transform, scaleX(0))',
-          transition: 'transform var(--fold-timing, 0s)',
-          backgroundImage: [
-            `linear-gradient(90deg, transparent 50%, ${pageSpineShade} 50%, transparent 60%, transparent 74%, ${pageSpineShade} 96%, ${pageEdgeLine})`,
-            `linear-gradient(90deg, transparent 50%, ${pageEdgePaper} 50%)`,
-          ].join(', '),
-          '&::after': {
-            content: '""',
+          // The uncovered page is in shade right beside the crease.
+          '&::before': {
+            ...foldStrip(
+              '--fold-crease',
+              `linear-gradient(90deg, transparent calc(50% - var(--fold-bend, 0px) * 2.4), ${shade(cast * 0.45)} calc(50% - var(--fold-bend, 0px) * 0.7), ${shade(cast)} 50%, transparent 50%)`,
+            ),
+            opacity: 'var(--fold-light, 0)',
+          },
+          '& [data-fold-lift]': {
             position: 'absolute',
             inset: 0,
-            opacity: 'var(--fold-light, 0)',
-            transition: 'opacity var(--fold-timing, 0s)',
-            backgroundImage: `linear-gradient(90deg, transparent 6%, ${pageSpineShade} 38%, ${shadow} 50%, transparent 50%, ${light} 62%, transparent 81%)`,
+            filter: `drop-shadow(0 calc(var(--fold-bend, 0px) * 0.15) calc(var(--fold-bend, 0px) * 0.6) rgb(0 0 0 / calc(${Math.min(0.9, cast * 1.5)} * var(--fold-light, 0))))`,
+          },
+          '& [data-fold-flap]': {
+            position: 'absolute',
+            inset: 0,
+            clipPath: 'var(--fold-flap, inset(50%))',
+            backgroundColor: pageEdgePaper,
+            // From the crease into the flap: the dark root of the bend, the
+            // light it catches, then paper that dims toward the far edge.
+            '&::before': foldStrip(
+              '--fold-crease',
+              `linear-gradient(90deg, transparent 50%, ${shade(0.2)} 50%, ${light} calc(50% + var(--fold-bend, 0px) * 0.45), transparent calc(50% + var(--fold-bend, 0px) * 1.5), transparent calc(50% + var(--fold-span, 0px) * 0.45), ${shade(dark ? 0.26 : 0.12)} calc(50% + var(--fold-span, 0px)))`,
+            ),
+            // The free edge: a thin line with a little shade leading up to it.
+            '&::after': foldStrip(
+              '--fold-edge',
+              `linear-gradient(90deg, transparent calc(50% - 14px), ${shade(dark ? 0.2 : 0.07)} calc(50% - 1px), ${pageEdgeLine} calc(50% - 1px), ${pageEdgeLine} 50%, transparent 50%)`,
+            ),
           },
         };
       }}
-    />
+    >
+      <Box data-fold-lift="">
+        <Box data-fold-flap="" />
+      </Box>
+    </Box>
   );
 }
 
