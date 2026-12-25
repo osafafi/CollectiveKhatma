@@ -1,10 +1,17 @@
 /**
- * The shape of a page being turned from its outer edge: where the crease runs
- * and what that leaves of the sheet. Pure geometry in the page frame's own
- * pixels (x to the right, y down), so it runs without a browser.
+ * The shape of a page being turned from its outer edge: where the crease runs,
+ * and where that puts the few layers the fold is drawn with. Pure geometry in
+ * the page frame's own pixels (x to the right, y down), so it runs without a
+ * browser.
+ *
+ * The fold is drawn by moving layers, never by redrawing them: the open page
+ * stays as it is, a window laid along the crease shows the page beneath on the
+ * uncovered side, and a second window shows the back of the sheet on the side
+ * it still covers. Each frame changes four transforms and nothing else, which
+ * a phone does without painting the text again.
  *
  * Everything is worked out for a sheet whose outer edge is at x = 0 and whose
- * spine is at x = `width`; `mirrorFold` flips the result for the other page.
+ * spine is at x = `width`; `foldLayers` mirrors the result for the other page.
  */
 export type Point = readonly [number, number];
 
@@ -33,25 +40,31 @@ export interface Crease {
   lean: number;
 }
 
-/** A line to draw shading along: a point on it and the unit vector across it. */
-export interface FoldLine {
-  at: Point;
-  toward: Point;
-}
+/**
+ * A transform as CSS writes it in `matrix(a, b, c, d, e, f)`:
+ * x' = a·x + c·y + e and y' = b·x + d·y + f.
+ */
+export type Matrix = readonly [number, number, number, number, number, number];
 
-export interface Fold {
-  /** What still lies flat of the turning page. */
-  flat: Point[];
-  /** The part of the page beneath that the fold has uncovered. */
-  bared: Point[];
-  /** The back of the sheet, lying folded over the page. */
-  flap: Point[];
-  /** The crease, pointing into the flap. */
-  crease: FoldLine;
-  /** The sheet's free edge, pointing out of the flap. */
-  edge: FoldLine;
-  /** How far the flap reaches from the crease, at its widest. */
-  span: number;
+/**
+ * Where the fold's layers go for one position of the finger. Every layer
+ * starts at the frame's top left corner and turns about that corner.
+ */
+export interface FoldLayers {
+  /**
+   * The window over the uncovered side: a box `foldReach` wide and twice that
+   * tall, laid with one long edge on the crease.
+   */
+  bared: Matrix;
+  /** Undoes `bared`, so the page drawn inside that window stays where it is. */
+  stage: Matrix;
+  /** The same box on the other side of the crease, where the flap lies. */
+  cover: Matrix;
+  /**
+   * Lays the back of the sheet inside `cover`, mirrored across the crease.
+   * The sheet is the page's width and as tall as `foldedStretch`.
+   */
+  flap: Matrix;
   /** 0 when the sheet lies flat on either side, 1 when it stands clear. */
   lift: number;
 }
@@ -70,8 +83,8 @@ const STEER_FULL_PX = 160;
 const STRAIGHTEN_FROM = 0.42;
 /** The shading reaches full strength over this travel, and fades out the same. */
 const LIFT_PX = 56;
-/** Far enough past the page to cover any leaf drawn over it. */
-const BEYOND_PX = 6000;
+/** The windows reach a little past the screen's diagonal. */
+const REACH_SLACK_PX = 48;
 
 const clamp = (value: number, low: number, high: number) =>
   Math.min(high, Math.max(low, value));
@@ -111,128 +124,97 @@ export function foldCrease(gesture: FoldGesture): Crease {
   return { at: travel, row, lean };
 }
 
-/** Positive on the spine's side of the crease, negative on the folded side. */
-const beyond = (crease: Crease, [x, y]: Point) =>
-  x - (crease.at + (y - crease.row) * crease.lean);
+const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
+/** Left becomes right. */
+const FLIP: Matrix = [-1, 0, 0, 1, 0, 0];
+const move = (x: number, y: number): Matrix => [1, 0, 0, 1, x, y];
+const turn = (angle: number): Matrix => {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return [cos, sin, -sin, cos, 0, 0];
+};
 
-/** The part of a convex shape on one side of the crease. */
-function cut(shape: Point[], crease: Crease, folded: boolean): Point[] {
-  const sign = folded ? -1 : 1;
-  const kept: Point[] = [];
-  shape.forEach((point, index) => {
-    const next = shape[(index + 1) % shape.length]!;
-    const here = sign * beyond(crease, point);
-    const there = sign * beyond(crease, next);
-    if (here >= 0) kept.push(point);
-    if (here >= 0 !== there >= 0) {
-      const t = here / (here - there);
-      kept.push([
-        point[0] + (next[0] - point[0]) * t,
-        point[1] + (next[1] - point[1]) * t,
-      ]);
-    }
-  });
-  return area(kept) < 0.5 ? [] : kept;
+/** Two transforms as one: `second` happens first, as in a CSS transform list. */
+function after(first: Matrix, second: Matrix): Matrix {
+  return [
+    first[0] * second[0] + first[2] * second[1],
+    first[1] * second[0] + first[3] * second[1],
+    first[0] * second[2] + first[2] * second[3],
+    first[1] * second[2] + first[3] * second[3],
+    first[0] * second[4] + first[2] * second[5] + first[4],
+    first[1] * second[4] + first[3] * second[5] + first[5],
+  ];
 }
 
-function area(shape: Point[]): number {
-  let sum = 0;
-  shape.forEach(([x, y], index) => {
-    const [nextX, nextY] = shape[(index + 1) % shape.length]!;
-    sum += x * nextY - nextX * y;
-  });
-  return Math.abs(sum) / 2;
+/** A list of transforms as one, written in CSS order: the last happens first. */
+const chain = (...steps: Matrix[]): Matrix => steps.reduce(after, IDENTITY);
+
+/** Where a transform puts a point. */
+export function transformPoint(matrix: Matrix, [x, y]: Point): Point {
+  return [
+    matrix[0] * x + matrix[2] * y + matrix[4],
+    matrix[1] * x + matrix[3] * y + matrix[5],
+  ];
 }
 
-/** The crease as a point and a unit vector along it. */
-function along(crease: Crease): { origin: Point; unit: Point } {
-  const length = Math.hypot(crease.lean, 1);
-  return { origin: [crease.at, crease.row], unit: [crease.lean / length, 1 / length] };
-}
-
-function reflectPoint(crease: Crease, [x, y]: Point): Point {
-  const { origin, unit } = along(crease);
-  const dot = (x - origin[0]) * unit[0] + (y - origin[1]) * unit[1];
-  return [2 * (origin[0] + dot * unit[0]) - x, 2 * (origin[1] + dot * unit[1]) - y];
-}
-
-function reflectVector(crease: Crease, [x, y]: Point): Point {
-  const { unit } = along(crease);
-  const dot = x * unit[0] + y * unit[1];
-  return [2 * dot * unit[0] - x, 2 * dot * unit[1] - y];
-}
-
-const rect = (left: number, top: number, right: number, bottom: number): Point[] => [
-  [left, top],
-  [right, top],
-  [right, bottom],
-  [left, bottom],
-];
-
-/** Everything there is to draw for one position of the finger. */
-export function foldAt(gesture: FoldGesture): Fold {
-  const crease = foldCrease(gesture);
-  const { width, height, top, bottom } = gesture;
-  // The leaves under the fold are clipped well past their own edges: a page
-  // beneath may be taller or sit lower than the one being turned.
-  const tall = rect(0, -BEYOND_PX, width, height + BEYOND_PX);
-  const folded = cut(rect(0, 0, width, height), crease, true);
-  const { unit } = along(crease);
-  const middle = (top + bottom) / 2;
-  const reach = folded.reduce(
-    (most, point) => Math.max(most, -beyond(crease, point) * unit[1]),
-    0,
+/**
+ * How far a window reaches from the crease, and half its length along it:
+ * enough to cover the screen from any point of the crease that is on it.
+ */
+export function foldReach(gesture: FoldGesture): number {
+  return (
+    Math.ceil(Math.hypot(gesture.width, gesture.bottom - gesture.top)) + REACH_SLACK_PX
   );
-  const travel = clamp(gesture.travel, 0, width);
+}
+
+/**
+ * The stretch of the sheet's height that can come into view once folded. A
+ * fold moves nothing further than the windows reach, so the rest of a long
+ * page is never drawn.
+ */
+export function foldedStretch(gesture: FoldGesture): { top: number; bottom: number } {
+  const reach = foldReach(gesture);
   return {
-    flat: cut(tall, crease, false),
-    bared: cut(tall, crease, true),
-    flap: folded.map((point) => reflectPoint(crease, point)),
-    crease: {
-      at: [crease.at + (middle - crease.row) * crease.lean, middle],
-      toward: [unit[1], -unit[0]],
-    },
-    edge: {
-      at: reflectPoint(crease, [0, middle]),
-      toward: reflectVector(crease, [-1, 0]),
-    },
-    span: reach,
+    top: Math.max(0, Math.floor(gesture.top - reach)),
+    bottom: Math.min(gesture.height, Math.ceil(gesture.bottom + reach)),
+  };
+}
+
+/**
+ * Everything there is to draw for one position of the finger. `mirrored` is
+ * the page whose outer edge is on the right: going back from a right-hand
+ * page is the same fold seen in a mirror.
+ */
+export function foldLayers(gesture: FoldGesture, mirrored = false): FoldLayers {
+  const crease = foldCrease(gesture);
+  const { width } = gesture;
+  const reach = foldReach(gesture);
+  const travel = clamp(gesture.travel, 0, width);
+  // A frame of its own for the crease: it starts where the crease crosses the
+  // finger's row, runs down along the crease, and points across it to the
+  // spine. `onCrease` reads a point of that frame on the page; `offCrease`
+  // goes the other way.
+  const lean = -Math.atan(crease.lean);
+  const onCrease = chain(move(crease.at, crease.row), turn(lean));
+  const offCrease = chain(turn(-lean), move(-crease.at, -crease.row));
+  const side = mirrored ? chain(move(width, 0), FLIP) : IDENTITY;
+  return {
+    bared: chain(side, onCrease, move(-reach, -reach)),
+    stage: chain(move(reach, reach), offCrease, side),
+    cover: chain(side, onCrease, move(0, -reach)),
+    flap: chain(move(0, reach), FLIP, offCrease, move(0, foldedStretch(gesture).top)),
     lift: smoothstep(0, LIFT_PX, travel) * smoothstep(0, LIFT_PX * 1.6, width - travel),
   };
 }
 
-/** The same fold for the page whose outer edge is on the right. */
-export function mirrorFold(fold: Fold, width: number): Fold {
-  const point = ([x, y]: Point): Point => [width - x, y];
-  const vector = ([x, y]: Point): Point => [-x, y];
-  const line = (source: FoldLine): FoldLine => ({
-    at: point(source.at),
-    toward: vector(source.toward),
-  });
-  return {
-    ...fold,
-    flat: fold.flat.map(point),
-    bared: fold.bared.map(point),
-    flap: fold.flap.map(point),
-    crease: line(fold.crease),
-    edge: line(fold.edge),
-  };
-}
+const rounded = (value: number, digits: number) => {
+  const text = value.toFixed(digits);
+  // No "-0", and no trailing zeros to send to the page every frame.
+  return String(Number(text) === 0 ? 0 : Number(text));
+};
 
-const px = (value: number) => `${Math.round(value * 10) / 10}px`;
-
-/** A shape as a CSS `clip-path`, for an element that starts `down` px lower. */
-export function clipPathOf(shape: Point[], down = 0): string {
-  // Nothing left to show: a clip with no area.
-  if (shape.length < 3) return 'inset(50%)';
-  return `polygon(${shape.map(([x, y]) => `${px(x)} ${px(y - down)}`).join(', ')})`;
-}
-
-/**
- * The transform that lays a strip along a line. The strip is centred on the
- * frame's top left corner; its own x axis ends up pointing `toward`.
- */
-export function stripTransformOf({ at, toward }: FoldLine): string {
-  const turn = Math.round(Math.atan2(toward[1], toward[0]) * 1e4) / 1e4;
-  return `translate3d(${px(at[0])}, ${px(at[1])}, 0) rotate(${turn}rad)`;
+/** A transform as a CSS `transform` value. */
+export function cssMatrix(matrix: Matrix): string {
+  const [a, b, c, d, e, f] = matrix;
+  return `matrix(${[a, b, c, d].map((value) => rounded(value, 6)).join(', ')}, ${rounded(e, 2)}, ${rounded(f, 2)})`;
 }

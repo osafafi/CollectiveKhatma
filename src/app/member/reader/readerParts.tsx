@@ -1,6 +1,7 @@
 import {
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type MouseEvent,
   type ReactNode,
@@ -55,8 +56,67 @@ export function StickyChrome({
   below?: ReactNode;
 }) {
   return (
-    <Box sx={{ position: 'sticky', top: 0, zIndex: 10, mx: -4 }}>
+    // Under a reader header that stays in view, the band rests below it.
+    <Box sx={{ position: 'sticky', top: READER_HEAD_HEIGHT, zIndex: 10, mx: -4 }}>
       <ChromeBand>{children}</ChromeBand>
+      {below ? (
+        <Box sx={{ position: 'absolute', top: '100%', insetInline: 0, px: 4 }}>
+          {below}
+        </Box>
+      ) : null}
+    </Box>
+  );
+}
+
+/** The height of the reader header that stays in view; 0 where none does. */
+const READER_HEAD_VARIABLE = '--reader-head';
+const READER_HEAD_HEIGHT = `var(${READER_HEAD_VARIABLE}, 0px)`;
+
+/**
+ * Keeps a reader's own header at the top of the screen while the page scrolls
+ * under it, as the free-browse chrome does. It cancels the shell's padding so
+ * the header bleeds to the edges, and publishes its height on the document
+ * (`--reader-head`) so the page's running head can rest just below it.
+ * `below` hangs under the header without taking room in the flow: the readers
+ * float their recitation dock there.
+ */
+export function StickyReaderHeader({
+  children,
+  below,
+}: {
+  children: ReactNode;
+  below?: ReactNode;
+}) {
+  const header = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = header.current;
+    if (!element) return;
+    const root = document.documentElement;
+    const publish = () =>
+      root.style.setProperty(
+        READER_HEAD_VARIABLE,
+        // Rounded down: the running head tucks under the header, never
+        // leaving a sliver of the scrolling page between the two.
+        `${Math.floor(element.getBoundingClientRect().height)}px`,
+      );
+    publish();
+    // The header grows with the system font size and wraps on narrow screens.
+    const observer =
+      typeof ResizeObserver === 'function' ? new ResizeObserver(publish) : undefined;
+    observer?.observe(element);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty(READER_HEAD_VARIABLE);
+    };
+  }, []);
+
+  return (
+    <Box
+      ref={header}
+      data-reader-header=""
+      sx={{ position: 'sticky', top: 0, zIndex: 10, mx: -4, mt: -4 }}
+    >
+      {children}
       {below ? (
         <Box sx={{ position: 'absolute', top: '100%', insetInline: 0, px: 4 }}>
           {below}
@@ -224,6 +284,12 @@ const FOLD_HIGHLIGHT = 0.5;
  * has landed on the page. A page turned any other way (the buttons, the
  * recitation) slides in from the side it lies on; the first page shown does
  * not animate.
+ *
+ * A fold never redraws a page. The open page stays as it is; the neighbour's
+ * `FoldWindow` is laid along the crease over the uncovered side, and
+ * `PageFold` lays the back of the sheet over the other. usePageSwipe moves
+ * those layers with transforms it sets on them directly, so each one is
+ * painted once, when the fold begins.
  */
 export function MushafPageFrame({
   page,
@@ -297,41 +363,60 @@ export function MushafPageFrame({
       data-mushaf-side={side}
       data-page-edge-lines={lines}
       {...swipe.handlers}
-      sx={{
+      sx={(theme) => ({
         position: 'relative',
         mx: -4,
         // Vertical scrolling and pinch stay the browser's; sideways is ours.
         touchAction: onTurn ? 'pan-y pinch-zoom' : undefined,
-        // The neighbours wait just outside this box.
+        // The neighbours wait just outside this box, and a fold stays in it.
         overflow: 'clip',
-        // Clip both leaves at the crease. Above a scrolled preview and below
-        // a short one this exposes the reader background, never the old text.
-        // usePageSwipe redraws the shapes for every frame, so nothing here
-        // has a transition.
-        '&[data-fold]': { overflowY: 'visible' },
-        '&[data-fold] [data-page-leaf="current"]': { clipPath: 'var(--fold-front)' },
-        '&:not([data-fold]) [data-page-fold]': { display: 'none' },
-        '&[data-fold="next"] [data-page-leaf="next"], &[data-fold="prev"] [data-page-leaf="prev"]':
+        // The fold's layers take no part in the page until a fold begins.
+        '&:not([data-fold]) [data-page-fold], & [data-fold-shade]': { display: 'none' },
+        '&[data-fold] [data-page-fold] [data-fold-shade]': { display: 'block' },
+        // The neighbour a fold uncovers moves into its window, which sits over
+        // the open page. The window is the paper's own colour, so above a
+        // scrolled neighbour and below a short one it shows blank paper,
+        // never the old text.
+        '&[data-fold="next"] [data-fold-window="next"], &[data-fold="prev"] [data-fold-window="prev"]':
           {
-            insetInline: 0,
-            maxHeight: '100lvh',
-            overflow: 'clip',
-            clipPath: 'var(--fold-clip)',
+            position: 'absolute',
+            top: 0,
+            insetInlineStart: 0,
+            zIndex: 2,
+            overflow: 'hidden',
+            willChange: 'transform',
+            backgroundColor: theme.custom.readerBg,
+            '& > [data-fold-stage]': {
+              position: 'absolute',
+              top: 0,
+              insetInlineStart: 0,
+              willChange: 'transform',
+            },
+            '& > [data-fold-shade]': { display: 'block' },
+            '& [data-page-leaf]': {
+              insetInline: 0,
+              maxHeight: '100lvh',
+              overflow: 'clip',
+            },
           },
-      }}
+      })}
     >
       <Box data-page-track="" sx={{ position: 'relative', willChange: 'transform' }}>
         {onTurn ? <PageGutter side={side} /> : null}
         <PageLeaf page={page} turn={turn}>
           {children}
         </PageLeaf>
-        {armed && onTurn && canNext && nextPage !== undefined ? (
-          <PeekLeaf key={`next-${nextPage}`} page={nextPage} from="next" />
+        {onTurn && canNext && nextPage !== undefined ? (
+          <FoldWindow from="next">
+            {armed ? <PeekLeaf key={nextPage} page={nextPage} from="next" /> : null}
+          </FoldWindow>
         ) : null}
-        {armed && onTurn && canPrev && prevPage !== undefined ? (
-          <PeekLeaf key={`prev-${prevPage}`} page={prevPage} from="prev" />
+        {onTurn && canPrev && prevPage !== undefined ? (
+          <FoldWindow from="prev">
+            {armed ? <PeekLeaf key={prevPage} page={prevPage} from="prev" /> : null}
+          </FoldWindow>
         ) : null}
-        {armed && onTurn ? <PageFold /> : null}
+        {onTurn ? <PageFold /> : null}
       </Box>
     </Box>
   );
@@ -373,6 +458,8 @@ function PageLeaf({
       data-page-leaf={peek ?? 'current'}
       aria-hidden={peek ? true : undefined}
       inert={peek ? true : undefined}
+      // A neighbour sits inside a fold window, which is laid out left to right.
+      dir={peek ? 'rtl' : undefined}
       sx={(theme) => ({
         position: 'relative',
         minHeight: '70svh',
@@ -485,91 +572,109 @@ function PageGutter({ side }: { side: 'right' | 'left' }) {
   );
 }
 
-/**
- * A long strip laid along a line of the fold, for shading that runs beside
- * it. It is centred on the fold layer's corner; the transform usePageSwipe
- * sets moves that centre onto the line and turns the strip's own x axis
- * across it, so a plain `90deg` gradient shades by distance from the line.
- */
-function foldStrip(transform: string, gradient: string) {
-  return {
-    content: '""',
+/** How far the fold's shading reaches from the crease and from the free edge. */
+const FOLD_SHADE_PX = 40;
+
+/** Shading that usePageSwipe fades in as the sheet lifts. */
+const foldShade = (gradient: string) =>
+  ({
     position: 'absolute',
-    top: 0,
-    insetInlineStart: 0,
-    width: 'var(--fold-reach, 0px)',
-    height: 'var(--fold-reach, 0px)',
-    marginTop: 'calc(var(--fold-reach, 0px) / -2)',
-    marginInlineStart: 'calc(var(--fold-reach, 0px) / -2)',
-    transform: `var(${transform}, none)`,
+    insetBlock: 0,
+    width: FOLD_SHADE_PX,
+    opacity: 0,
+    pointerEvents: 'none',
     backgroundImage: gradient,
-  } as const;
+  }) as const;
+
+/**
+ * The home of a neighbouring page. At rest it is nothing: two plain boxes
+ * around a page that is parked off one side of the strip. When that page is
+ * being uncovered by a fold, the frame turns the outer box into a window laid
+ * along the crease on the uncovered side, and the inner one into a stage that
+ * undoes the window's turn, so the page inside lies square under the open one
+ * and shows only where the sheet has lifted. Both are laid out left to right:
+ * usePageSwipe places them in physical pixels.
+ */
+function FoldWindow({ from, children }: { from: PageTurn; children: ReactNode }) {
+  return (
+    <Box data-fold-window={from} data-fold-part="" dir="ltr">
+      <Box data-fold-stage="" data-fold-part="" dir="ltr">
+        {children}
+      </Box>
+      {/* The uncovered page lies in shade right beside the crease. */}
+      <Box
+        aria-hidden="true"
+        data-fold-shade=""
+        data-fold-part=""
+        sx={(theme) => {
+          const dark = theme.palette.mode === 'dark';
+          const cast = dark ? FOLD_SHADOW * 1.6 : FOLD_SHADOW;
+          const shade = (strength: number) => alpha(theme.palette.common.black, strength);
+          return {
+            ...foldShade(
+              `linear-gradient(90deg, transparent, ${shade(cast * 0.4)} 70%, ${shade(cast)})`,
+            ),
+            // The window's edge on the crease.
+            insetInlineEnd: 0,
+          };
+        }}
+      />
+    </Box>
+  );
 }
 
 /**
- * The sheet being turned from the outer edge, in three layers over the two
- * leaves: the shade the lifted sheet throws on the page it uncovers, the
- * shadow under its free edge, and its paper back with a bright bend at the
- * crease. Every shape arrives from usePageSwipe as a custom property in
- * physical pixels, so the layer is laid out left to right whatever the page's
- * direction.
+ * The sheet being turned from the outer edge: a window laid along the crease
+ * over the side the sheet still covers, holding the paper back of the sheet,
+ * mirrored across the crease. The back carries the thin line of its free edge
+ * and the shadow it throws on the page; a strip along the crease gives the
+ * bend its dark root and the light it catches. Nothing in here is redrawn
+ * while the finger moves: usePageSwipe only moves the window and the sheet.
  */
 function PageFold() {
   return (
     <Box
       aria-hidden="true"
       data-page-fold=""
+      data-fold-part=""
       dir="ltr"
       sx={(theme) => {
         const { pageEdgePaper, pageEdgeLine } = theme.custom;
         const dark = theme.palette.mode === 'dark';
-        const ink = theme.palette.common.black;
-        const shade = (strength: number) => alpha(ink, strength);
+        const shade = (strength: number) => alpha(theme.palette.common.black, strength);
         const light = alpha(theme.palette.common.white, dark ? 0.1 : FOLD_HIGHLIGHT);
         const cast = dark ? FOLD_SHADOW * 1.6 : FOLD_SHADOW;
         return {
           position: 'absolute',
-          insetInline: 0,
           top: 0,
-          height: '100%',
-          overflow: 'clip',
+          insetInlineStart: 0,
+          zIndex: 3,
+          overflow: 'hidden',
           pointerEvents: 'none',
-          // The uncovered page is in shade right beside the crease.
-          '&::before': {
-            ...foldStrip(
-              '--fold-crease',
-              `linear-gradient(90deg, transparent calc(50% - var(--fold-bend, 0px) * 2.4), ${shade(cast * 0.45)} calc(50% - var(--fold-bend, 0px) * 0.7), ${shade(cast)} 50%, transparent 50%)`,
-            ),
-            opacity: 'var(--fold-light, 0)',
-          },
-          '& [data-fold-lift]': {
-            position: 'absolute',
-            inset: 0,
-            filter: `drop-shadow(0 calc(var(--fold-bend, 0px) * 0.15) calc(var(--fold-bend, 0px) * 0.6) rgb(0 0 0 / calc(${Math.min(0.9, cast * 1.5)} * var(--fold-light, 0))))`,
-          },
+          willChange: 'transform',
           '& [data-fold-flap]': {
             position: 'absolute',
-            inset: 0,
-            clipPath: 'var(--fold-flap, inset(50%))',
+            top: 0,
+            insetInlineStart: 0,
+            willChange: 'transform',
             backgroundColor: pageEdgePaper,
-            // From the crease into the flap: the dark root of the bend, the
-            // light it catches, then paper that dims toward the far edge.
-            '&::before': foldStrip(
-              '--fold-crease',
-              `linear-gradient(90deg, transparent 50%, ${shade(0.2)} 50%, ${light} calc(50% + var(--fold-bend, 0px) * 0.45), transparent calc(50% + var(--fold-bend, 0px) * 1.5), transparent calc(50% + var(--fold-span, 0px) * 0.45), ${shade(dark ? 0.26 : 0.12)} calc(50% + var(--fold-span, 0px)))`,
+            // The free edge: a thin line, and paper that dims toward it.
+            backgroundImage: `linear-gradient(90deg, ${pageEdgeLine} 0, ${pageEdgeLine} 1px, ${shade(dark ? 0.26 : 0.1)} 1px, transparent ${FOLD_SHADE_PX}px)`,
+            boxShadow: `0 0 20px ${shade(Math.min(0.9, cast * 1.3))}`,
+          },
+          // From the crease into the flap: the dark root of the bend, then
+          // the light it catches.
+          '& [data-fold-shade]': {
+            ...foldShade(
+              `linear-gradient(90deg, ${shade(0.22)} 0, ${light} 7px, transparent)`,
             ),
-            // The free edge: a thin line with a little shade leading up to it.
-            '&::after': foldStrip(
-              '--fold-edge',
-              `linear-gradient(90deg, transparent calc(50% - 14px), ${shade(dark ? 0.2 : 0.07)} calc(50% - 1px), ${pageEdgeLine} calc(50% - 1px), ${pageEdgeLine} 50%, transparent 50%)`,
-            ),
+            insetInlineStart: 0,
           },
         };
       }}
     >
-      <Box data-fold-lift="">
-        <Box data-fold-flap="" />
-      </Box>
+      <Box data-fold-flap="" data-fold-part="" />
+      <Box data-fold-shade="" data-fold-part="" />
     </Box>
   );
 }
@@ -622,6 +727,7 @@ function PageLoading() {
 export function QuranPageContent({
   loaded,
   showSurahName = false,
+  stickyHead = false,
   activeKey,
   onAyahTap,
   onAyahLongPress,
@@ -629,6 +735,8 @@ export function QuranPageContent({
 }: {
   loaded: LoadedQuranPage;
   showSurahName?: boolean;
+  /** Keep the running head in view, below the reader's header, on scroll. */
+  stickyHead?: boolean;
   /** The recited item (`S:A`, or `b:S` for a basmala) to highlight. */
   activeKey?: string;
   /** While set, tapping an ayah or bismillah reports its key. */
@@ -669,7 +777,11 @@ export function QuranPageContent({
       data-recitation-tappable={onAyahTap ? '' : undefined}
     >
       {showSurahName && loaded.firstSurah ? (
-        <PageRunningHead surah={loaded.firstSurah} juz={loaded.data.juz} />
+        <PageRunningHead
+          surah={loaded.firstSurah}
+          juz={loaded.data.juz}
+          sticky={stickyHead}
+        />
       ) : null}
       {blocks}
       <PageFolio page={loaded.page} />
@@ -701,19 +813,49 @@ function cartoucheSx(theme: Theme) {
  * page opens in on the right, its juz on the left. The row is as tall as the
  * floating play button, which rests over its left end, so the juz label keeps
  * clear of it.
+ *
+ * `sticky` keeps the line in view while the page scrolls: it rests just below
+ * the reader's header (`--reader-head`), on a band of the paper's own colour
+ * that the text passes under.
  */
-function PageRunningHead({ surah, juz }: { surah: Surah; juz: number }) {
+function PageRunningHead({
+  surah,
+  juz,
+  sticky = false,
+}: {
+  surah: Surah;
+  juz: number;
+  sticky?: boolean;
+}) {
   return (
     <Box
       data-page-head=""
-      sx={{
+      data-sticky={sticky ? '' : undefined}
+      sx={(theme) => ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
         gap: 2,
         minHeight: recitationDockLayout.buttonSize,
         paddingInlineEnd: `${recitationDockLayout.buttonSize + 8}px`,
-      }}
+        ...(sticky && {
+          position: 'sticky',
+          top: READER_HEAD_HEIGHT,
+          // Over the page's text and surah bands, under a fold.
+          zIndex: 1,
+          backgroundColor: theme.custom.readerBg,
+          // The text fades into the band instead of being cut by its edge.
+          '&::after': {
+            content: '""',
+            position: 'absolute',
+            insetInline: 0,
+            top: '100%',
+            height: 10,
+            pointerEvents: 'none',
+            backgroundImage: `linear-gradient(180deg, ${theme.custom.readerBg}, ${alpha(theme.custom.readerBg, 0)})`,
+          },
+        }),
+      })}
     >
       <Typography
         component="h2"

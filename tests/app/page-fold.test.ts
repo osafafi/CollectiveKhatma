@@ -1,11 +1,13 @@
 import { expect, it } from 'vitest';
 import {
-  clipPathOf,
-  foldAt,
+  cssMatrix,
   foldCrease,
-  mirrorFold,
-  stripTransformOf,
+  foldLayers,
+  foldReach,
+  foldedStretch,
+  transformPoint,
   type FoldGesture,
+  type Matrix,
   type Point,
 } from '@/app/member/reader/pageFold';
 
@@ -23,14 +25,25 @@ const creaseX = (gesture: FoldGesture, y: number) => {
   const crease = foldCrease(gesture);
   return crease.at + (y - crease.row) * crease.lean;
 };
-function area(shape: Point[]): number {
-  let sum = 0;
-  shape.forEach(([x, y], index) => {
-    const [nextX, nextY] = shape[(index + 1) % shape.length]!;
-    sum += x * nextY - nextX * y;
-  });
-  return Math.abs(sum) / 2;
-}
+/** Where a point of the sheet's back ends up on the page once folded over. */
+const folded = (gesture: FoldGesture, [x, y]: Point, mirrored = false): Point => {
+  const layers = foldLayers(gesture, mirrored);
+  return transformPoint(
+    layers.cover,
+    transformPoint(layers.flap, [x, y - foldedStretch(gesture).top]),
+  );
+};
+/** A point of the page as the uncovered side's window sees it. */
+const inWindow = (gesture: FoldGesture, point: Point): Point =>
+  transformPoint(foldLayers(gesture).stage, point);
+const corners = (gesture: FoldGesture): Point[] => [
+  [0, gesture.top],
+  [gesture.width, gesture.top],
+  [gesture.width, gesture.bottom],
+  [0, gesture.bottom],
+];
+const near = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const determinant = (matrix: Matrix) => matrix[0] * matrix[3] - matrix[1] * matrix[2];
 const angle = (lean: number) => (Math.atan(lean) * 180) / Math.PI;
 
 it('crosses the finger row as far in as the finger has travelled', () => {
@@ -53,8 +66,16 @@ it('leads with the corner nearer to where the finger landed', () => {
 });
 
 it('opens from nothing, hinged on one point of the outer edge', () => {
-  expect(foldAt(page).flap).toEqual([]);
-  expect(foldAt(page).bared).toEqual([]);
+  // Before the finger moves the crease is the outer edge itself: the window
+  // over the uncovered side lies wholly off the page, and so does the sheet's
+  // back, on the wrong side of its own window.
+  const reach = foldReach(page);
+  for (const y of [0, reach, 2 * reach]) {
+    expect(transformPoint(foldLayers(page).bared, [0, y])[0]).toBeCloseTo(-reach, 6);
+    expect(transformPoint(foldLayers(page).bared, [reach, y])[0]).toBeCloseTo(0, 6);
+  }
+  for (const corner of corners(page)) expect(folded(page, corner)[0]).toBeLessThan(0.001);
+  expect(foldLayers(page).lift).toBe(0);
   // While it opens the crease swings about the same point of the edge.
   const hinge = (travel: number) => {
     const crease = foldCrease({ ...page, travel });
@@ -65,10 +86,10 @@ it('opens from nothing, hinged on one point of the outer edge', () => {
   // The folded corner grows with the travel, never in a jump.
   let last = 0;
   for (let travel = 2; travel <= 360; travel += 2) {
-    const folded = area(foldAt({ ...page, travel }).flap);
-    expect(folded).toBeGreaterThanOrEqual(last);
-    expect(folded - last).toBeLessThan(2 * 2 * 700);
-    last = folded;
+    const reached = folded({ ...page, travel }, [0, 700])[0];
+    expect(reached).toBeGreaterThanOrEqual(last - 0.001);
+    expect(reached - last).toBeLessThan(12);
+    last = reached;
   }
 });
 
@@ -121,37 +142,93 @@ it('keeps hold of the spine and ends flat against it', () => {
       expect(creaseX(gesture, 700)).toBeLessThanOrEqual(360.001);
     }
   }
-  const done = foldAt({ ...page, travel: 360 });
-  expect(foldCrease({ ...page, travel: 360 }).lean).toBeCloseTo(0, 10);
-  expect(done.flat).toEqual([]);
-  expect(clipPathOf(done.flat)).toBe('inset(50%)');
+  const done = { ...page, travel: 360 };
+  expect(foldCrease(done).lean).toBeCloseTo(0, 10);
+  // Nothing of the old page is left: the uncovered side's window holds it all.
+  const reach = foldReach(done);
+  for (const corner of corners(done)) {
+    const [x, y] = inWindow(done, corner);
+    expect(x).toBeGreaterThanOrEqual(-0.001);
+    expect(x).toBeLessThanOrEqual(reach + 0.001);
+    expect(y).toBeGreaterThanOrEqual(0);
+    expect(y).toBeLessThanOrEqual(2 * reach);
+  }
   // The whole sheet now lies on the far side of the spine.
-  expect(done.flap.every(([x]) => x >= 360)).toBe(true);
-  expect(done.lift).toBe(0);
+  for (const corner of corners(done)) {
+    expect(folded(done, corner)[0]).toBeGreaterThanOrEqual(360 - 0.001);
+  }
+  expect(foldLayers(done).lift).toBe(0);
+});
+
+it('lays one window on each side of the crease, edge to edge', () => {
+  const gesture = { ...page, travel: 140, row: 470 };
+  const { bared, cover } = foldLayers(gesture);
+  const reach = foldReach(gesture);
+  const crease = foldCrease(gesture);
+  const beyond = ([x, y]: Point) => x - (crease.at + (y - crease.row) * crease.lean);
+  for (const along of [0, reach / 2, reach, 2 * reach]) {
+    // The two boxes meet on the crease, all the way along it.
+    const edge = transformPoint(bared, [reach, along]);
+    expect(beyond(edge)).toBeCloseTo(0, 6);
+    expect(near(edge, transformPoint(cover, [0, along]))).toBeLessThan(1e-6);
+    // One reaches toward the outer edge, the other toward the spine.
+    expect(beyond(transformPoint(bared, [0, along]))).toBeLessThan(-reach * 0.9);
+    expect(beyond(transformPoint(cover, [reach, along]))).toBeGreaterThan(reach * 0.9);
+  }
+  // Where the finger is, is the middle of both.
+  expect(near(transformPoint(bared, [reach, reach]), [140, 470])).toBeLessThan(1e-6);
+});
+
+it('covers the whole screen from wherever the crease runs', () => {
+  for (const scrolled of [page, { ...page, height: 2400, top: 900, bottom: 1600 }]) {
+    for (const travel of [0, 30, 180, 360]) {
+      for (const row of [scrolled.top + 20, scrolled.bottom - 20]) {
+        const gesture = { ...scrolled, travel, row, landed: row };
+        const reach = foldReach(gesture);
+        for (const corner of corners(gesture)) {
+          // In the window's own measure the two boxes lie side by side.
+          const [x, y] = inWindow(gesture, corner);
+          expect(x).toBeGreaterThan(0);
+          expect(x).toBeLessThan(2 * reach);
+          expect(y).toBeGreaterThan(0);
+          expect(y).toBeLessThan(2 * reach);
+        }
+      }
+    }
+  }
+});
+
+it('leaves the page beneath exactly where it lies', () => {
+  for (const mirrored of [false, true]) {
+    const layers = foldLayers({ ...page, travel: 200, row: 120, landed: 150 }, mirrored);
+    for (const point of [
+      [0, 0],
+      [360, 700],
+      [123, 456],
+    ] as Point[]) {
+      expect(
+        near(transformPoint(layers.bared, transformPoint(layers.stage, point)), point),
+      ).toBeLessThan(1e-6);
+    }
+  }
 });
 
 it('folds the sheet without stretching it', () => {
   const gesture = { ...page, travel: 140, row: 470 };
-  const fold = foldAt(gesture);
+  const layers = foldLayers(gesture);
   const crease = foldCrease(gesture);
-  // As much paper in the flap as the crease has taken off the page.
-  let lifted = 0;
-  for (let y = 0.25; y < 700; y += 0.5) {
-    lifted += 0.5 * Math.max(0, Math.min(360, creaseX(gesture, y)));
-  }
-  expect(area(fold.flap)).toBeGreaterThan(40_000);
-  expect(Math.abs(area(fold.flap) - lifted)).toBeLessThan(5);
-  // The flap lies on the spine side of the crease, mirrored across it.
-  for (const [x, y] of fold.flap) {
-    expect(x).toBeGreaterThanOrEqual(crease.at + (y - crease.row) * crease.lean - 0.001);
-  }
-  expect(fold.span).toBeGreaterThan(100);
-  expect(fold.lift).toBe(1);
-  // The crease line points into the flap, the free edge out of it.
-  expect(fold.crease.toward[0]).toBeGreaterThan(0.8);
-  expect(Math.hypot(...fold.crease.toward)).toBeCloseTo(1, 6);
-  expect(fold.edge.toward[0]).toBeGreaterThan(0.5);
-  expect(Math.hypot(...fold.edge.toward)).toBeCloseTo(1, 6);
+  // The back of the sheet is the page seen in a mirror: turned over, same size.
+  expect(determinant(layers.flap)).toBeCloseTo(-1, 10);
+  expect(determinant(layers.cover)).toBeCloseTo(1, 10);
+  // A point on the crease stays put; the outer edge lands as far past the
+  // crease as it was short of it.
+  const onCrease: Point = [creaseX(gesture, 300), 300];
+  expect(near(folded(gesture, onCrease), onCrease)).toBeLessThan(1e-6);
+  const edge: Point = [0, 470];
+  const landed = folded(gesture, edge);
+  expect(near(landed, [140, 470])).toBeCloseTo(near(edge, [140, 470]), 6);
+  expect(landed[0]).toBeGreaterThan(crease.at + (landed[1] - crease.row) * crease.lean);
+  expect(layers.lift).toBe(1);
 });
 
 it('only reads the part of the page that is on screen', () => {
@@ -163,30 +240,57 @@ it('only reads the part of the page that is on screen', () => {
   expect(creaseX({ ...scrolled, travel: 60, row: 1400 }, 1600)).toBeCloseTo(120, 5);
 });
 
-it('mirrors for the page whose outer edge is on the right', () => {
-  const fold = foldAt({ ...page, travel: 100 });
-  const mirrored = mirrorFold(fold, 360);
-  expect(mirrored.flap).toEqual(fold.flap.map(([x, y]) => [360 - x, y]));
-  expect(mirrored.crease.toward[0]).toBeCloseTo(-fold.crease.toward[0], 10);
-  expect(mirrored.crease.toward[1]).toBeCloseTo(fold.crease.toward[1], 10);
-  expect(mirrored.span).toBe(fold.span);
+it('draws only the stretch of a long page that can come into view', () => {
+  const scrolled = { ...page, height: 2400, top: 900, bottom: 1600, landed: 1400 };
+  const reach = foldReach(scrolled);
+  expect(reach).toBeGreaterThan(Math.hypot(360, 700));
+  expect(reach).toBeLessThan(Math.hypot(360, 700) + 60);
+  const stretch = foldedStretch(scrolled);
+  expect(stretch.top).toBeLessThanOrEqual(900 - reach + 1);
+  expect(stretch.top).toBeGreaterThanOrEqual(0);
+  expect(stretch.bottom).toBe(2400);
+  // A short page is drawn whole.
+  expect(foldedStretch(page)).toEqual({ top: 0, bottom: 700 });
+  // The sheet's back is laid from the top of that stretch, not of the page.
+  const gesture = { ...scrolled, travel: 150, row: 1400 };
+  const onCrease: Point = [creaseX(gesture, 1300), 1300];
+  expect(near(folded(gesture, onCrease), onCrease)).toBeLessThan(1e-6);
 });
 
-it('writes shapes and lines as CSS', () => {
+it('mirrors for the page whose outer edge is on the right', () => {
+  const gesture = { ...page, travel: 100 };
+  const plain = foldLayers(gesture);
+  const mirrored = foldLayers(gesture, true);
+  const flipped = ([x, y]: Point): Point => [360 - x, y];
+  for (const point of [
+    [0, 0],
+    [50, 900],
+    [400, 400],
+  ] as Point[]) {
+    expect(
+      near(
+        transformPoint(mirrored.bared, point),
+        flipped(transformPoint(plain.bared, point)),
+      ),
+    ).toBeLessThan(1e-6);
+    expect(
+      near(
+        transformPoint(mirrored.cover, point),
+        flipped(transformPoint(plain.cover, point)),
+      ),
+    ).toBeLessThan(1e-6);
+  }
+  // The sheet's back turns with its window, so it needs no mirror of its own.
+  expect(mirrored.flap).toEqual(plain.flap);
+  expect(mirrored.lift).toBe(plain.lift);
   expect(
-    clipPathOf(
-      [
-        [0, 10],
-        [20.04, 10],
-        [0, 30.26],
-      ],
-      10,
-    ),
-  ).toBe('polygon(0px 0px, 20px 0px, 0px 20.3px)');
-  expect(stripTransformOf({ at: [12.34, 56], toward: [1, 0] })).toBe(
-    'translate3d(12.3px, 56px, 0) rotate(0rad)',
-  );
-  expect(stripTransformOf({ at: [0, 0], toward: [0, 1] })).toBe(
-    'translate3d(0px, 0px, 0) rotate(1.5708rad)',
+    near(folded(gesture, [0, 500], true), flipped(folded(gesture, [0, 500]))),
+  ).toBeLessThan(1e-6);
+});
+
+it('writes a transform as CSS', () => {
+  expect(cssMatrix([1, 0, 0, 1, 0, 0])).toBe('matrix(1, 0, 0, 1, 0, 0)');
+  expect(cssMatrix([0.12345678, -0.5, 0.5, 1e-9, 12.345, -0.001])).toBe(
+    'matrix(0.123457, -0.5, 0.5, 0, 12.35, 0)',
   );
 });

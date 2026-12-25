@@ -42,6 +42,7 @@ import {
   ReaderBackground,
   ReaderNav,
   StickyChrome,
+  StickyReaderHeader,
 } from './readerParts';
 import { clampIndex, openingIndex, prefetchNeighbors } from './readerPaging';
 import { useAyahInsight } from './insight/useAyahInsight';
@@ -232,15 +233,16 @@ function AssignedReaderCore({
     <Stack spacing={4} data-react-surface="member" data-route="khatmaRead">
       <ReaderBackground />
       <Box>
-        <AssignedReaderHeader
-          memberName={memberName}
-          memberAvatar={memberAvatar}
-          khatmaTitle={khatmaTitle}
-          imageName={imageName}
-          pageCount={pages.length}
-        />
-        {insight.hint}
-        <RecitationDock {...recitation.dock} />
+        <StickyReaderHeader below={<RecitationDock {...recitation.dock} />}>
+          <AssignedReaderHeader
+            memberName={memberName}
+            memberAvatar={memberAvatar}
+            khatmaTitle={khatmaTitle}
+            imageName={imageName}
+            pageCount={pages.length}
+          />
+        </StickyReaderHeader>
+        {!recitation.dock.expanded && insight.hint}
         {insight.sheet}
         <MushafPageFrame
           page={page}
@@ -255,6 +257,7 @@ function AssignedReaderCore({
             {...insight.pageProps}
             loaded={loaded}
             showSurahName
+            stickyHead
             activeKey={recitation.activeKey}
             onAyahTap={recitation.onAyahTap}
           />
@@ -295,8 +298,6 @@ function AssignedReaderHeader({
       sx={(theme) => ({
         position: 'relative',
         overflow: 'hidden',
-        mx: -4,
-        mt: -4,
         px: 4,
         py: 2.5,
         background: theme.custom.heroGrad,

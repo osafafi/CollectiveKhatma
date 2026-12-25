@@ -271,8 +271,14 @@ describe('member recitation in the readers', () => {
         wirdCompletions: { w1: [] },
       },
     });
-    await screen.findByText('اللهم افتح لنا أبواب رحمتك');
+    const duaText = await screen.findByText('اللهم افتح لنا أبواب رحمتك');
     expect(screen.queryByRole('button', { name: strings.recitation.play })).toBeNull();
+    // The du'a reads at the Quran reading size, under a header that stays.
+    expect(duaText).toHaveClass('quran-text');
+    expect(duaText).not.toHaveClass('MuiTypography-root');
+    expect(document.querySelector('[data-reader-header]')).toHaveStyle({
+      position: 'sticky',
+    });
   });
 });
 

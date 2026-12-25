@@ -27,12 +27,14 @@ import {
   ReaderBackground,
   ReaderNav,
   StickyChrome,
+  StickyReaderHeader,
 } from '../reader/readerParts';
 import { clampIndex, openingIndex, prefetchNeighbors } from '../reader/readerPaging';
 import { useAyahInsight } from '../reader/insight/useAyahInsight';
 import { useQuranPage } from '../reader/useQuranPage';
 import { RecitationDock } from '@/components/recitation';
 import { useReaderRecitation } from '../recitation/useReaderRecitation';
+import { DuaText } from '../DuaText';
 import { WirdFinishAction } from './WirdFinishAction';
 import { useLocalDate } from '../useLocalDate';
 
@@ -54,11 +56,11 @@ export function WirdReaderPage({
   if (wird.scope.kind === 'dua') {
     return (
       <Stack spacing={4} data-react-surface="member" data-route="wirdRead">
-        <WirdReaderHeader wird={wird} memberName={memberName} />
+        <StickyReaderHeader>
+          <WirdReaderHeader wird={wird} memberName={memberName} />
+        </StickyReaderHeader>
         <SurfaceCard>
-          <Typography className="quran-text" sx={{ whiteSpace: 'pre-wrap' }}>
-            {wird.wirdDuaText}
-          </Typography>
+          <DuaText>{wird.wirdDuaText}</DuaText>
         </SurfaceCard>
         <WirdFinishAction
           wirdId={wird.id}
@@ -145,9 +147,10 @@ function WirdQuranReader({
     <Stack spacing={4} data-react-surface="member" data-route="wirdRead">
       <ReaderBackground />
       <Box>
-        <WirdReaderHeader wird={wird} memberName={memberName} />
-        {insight.hint}
-        <RecitationDock {...recitation.dock} />
+        <StickyReaderHeader below={<RecitationDock {...recitation.dock} />}>
+          <WirdReaderHeader wird={wird} memberName={memberName} />
+        </StickyReaderHeader>
+        {!recitation.dock.expanded && insight.hint}
         {insight.sheet}
         <MushafPageFrame
           page={page}
@@ -162,6 +165,7 @@ function WirdQuranReader({
             {...insight.pageProps}
             loaded={loaded}
             showSurahName
+            stickyHead
             activeKey={recitation.activeKey}
             onAyahTap={recitation.onAyahTap}
           />
@@ -196,9 +200,6 @@ function WirdReaderHeader({ wird, memberName }: { wird: Khatma; memberName: stri
     <Box
       sx={(theme) => ({
         position: 'relative',
-        mx: -4,
-        mt: -4,
-        mb: 3,
         px: 4,
         py: 2.5,
         background: theme.custom.wirdHeroGrad,

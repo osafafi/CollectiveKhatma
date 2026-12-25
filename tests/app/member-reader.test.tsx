@@ -215,12 +215,15 @@ describe('member browse reader', () => {
       screen.getByRole('heading', { name: strings.reader.browseTitle }),
     ).toBeVisible();
     expect(screen.getByText('صفحة 5 من 604')).toBeVisible();
-    expect(
-      await screen.findByRole('heading', {
-        name: `${strings.reader.surahHeading} ${SURAHS[1]!.name} 2`,
-      }),
-    ).toBeVisible();
+    const surahLabel = await screen.findByRole('heading', {
+      name: `${strings.reader.surahHeading} ${SURAHS[1]!.name} 2`,
+    });
+    expect(surahLabel).toBeVisible();
     expect(await screen.findByText(/page-body-5/)).toBeVisible();
+    // Free browsing names the surah and the juz in its own bar, which stays
+    // in view: the page's running head scrolls away with the page.
+    expect(surahLabel.closest('[data-page-head]')).not.toHaveAttribute('data-sticky');
+    expect(document.querySelector('[data-reader-header]')).toBeNull();
   });
 
   it('navigates pages, syncs the hash, and persists the last-read page', async () => {
@@ -413,6 +416,17 @@ describe('member assigned reader', () => {
     expect(within(head).getByText(`${strings.reader.juz} 1`)).toBeVisible();
     expect(screen.getByRole('img', { name: `${strings.reader.page} 10` })).toBeVisible();
     expect(await screen.findByText(/page-body-10/)).toBeVisible();
+    // The header stays in view while the page scrolls under it, and so does
+    // the running head, which rests just below it.
+    const header = screen
+      .getByRole('heading', { name: strings.reader.assignedTitle })
+      .closest<HTMLElement>('[data-reader-header]')!;
+    expect(header).toHaveStyle({ position: 'sticky', top: '0px' });
+    expect(document.documentElement.style.getPropertyValue('--reader-head')).toMatch(
+      /^\d+px$/,
+    );
+    expect(head).toHaveAttribute('data-sticky');
+    expect(head).toHaveStyle({ position: 'sticky' });
 
     await harness.user.click(screen.getByRole('button', { name: /التالية/ }));
     expect(screen.getByText('2 من 3')).toBeVisible();
@@ -431,6 +445,9 @@ describe('member assigned reader', () => {
     expect(
       screen.getByText((content) => content.includes(strings.member.doneToday)),
     ).toBeVisible();
+    // Leaving the reader takes its header's height off the document.
+    harness.unmount();
+    expect(document.documentElement.style.getPropertyValue('--reader-head')).toBe('');
   });
 
   it('turns the page on a sideways swipe, as the printed mushaf turns', async () => {
@@ -569,7 +586,10 @@ describe('member assigned reader', () => {
       name: strings.member.du3aHeading,
     });
     expect(dialog).toHaveTextContent('دعاء الختم من إعدادات المشرف');
-    expect(document.getElementById('khatma-dua-text')).toHaveClass('quran-text');
+    // Plain reading text: it takes the size the member chose for the Quran.
+    const duaText = document.getElementById('khatma-dua-text')!;
+    expect(duaText).toHaveClass('quran-text');
+    expect(duaText).not.toHaveClass('MuiTypography-root');
 
     // An admin edit reaches the open dialog; it is the live Settings text.
     harness.subscriptions.content.emit({ du3aText: 'نص معدّل' });
@@ -855,9 +875,15 @@ describe('member assigned reader', () => {
       data: { roster: [amina], khatmas: [wird], wirdCompletions: { [wird.id]: [] } },
     });
 
+    // A Wird's pages keep their header and running head in view as well.
+    const back = await screen.findByRole('link', { name: strings.common.back });
+    expect(back.closest('[data-reader-header]')).toHaveStyle({ position: 'sticky' });
+    await waitFor(() =>
+      expect(document.querySelector('[data-page-head]')).toHaveAttribute('data-sticky'),
+    );
     await user.click(await screen.findByRole('button', { name: /التالية/ }));
     expect(screen.getByText('2 من 3')).toBeVisible();
-    await user.click(screen.getByRole('link', { name: strings.common.back }));
+    await user.click(back);
 
     expect(
       await screen.findByRole('link', {

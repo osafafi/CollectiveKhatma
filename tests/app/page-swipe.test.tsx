@@ -1,5 +1,6 @@
 import { createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { transformPoint, type Matrix, type Point } from '@/app/member/reader/pageFold';
 import { PAGE_GAP_PX, usePageSwipe } from '@/app/member/reader/usePageSwipe';
 
 const turn = vi.fn();
@@ -8,10 +9,12 @@ function Frame({
   canNext = true,
   canPrev = true,
   side,
+  layers = true,
 }: {
   canNext?: boolean;
   canPrev?: boolean;
   side?: 'left' | 'right';
+  layers?: boolean;
 }) {
   const swipe = usePageSwipe({
     onTurn: turn,
@@ -23,7 +26,20 @@ function Frame({
   return (
     <section data-testid="frame" {...swipe.handlers}>
       <div data-page-track="">
+        {layers &&
+          (['next', 'prev'] as const).map((to) => (
+            <div key={to} data-fold-window={to} data-fold-part="">
+              <div data-fold-stage="" data-fold-part="" />
+              <div data-fold-shade="" data-fold-part="" />
+            </div>
+          ))}
         <div data-page-content="">page</div>
+        {layers && (
+          <div data-page-fold="" data-fold-part="">
+            <div data-fold-flap="" data-fold-part="" />
+            <div data-fold-shade="" data-fold-part="" />
+          </div>
+        )}
       </div>
     </section>
   );
@@ -192,19 +208,42 @@ it('resists and does not turn where the reader has no page', () => {
   expect(turn).not.toHaveBeenCalled();
 });
 
+const part = (selector: string) => frame().querySelector<HTMLElement>(selector)!;
+const parts = () => [...frame().querySelectorAll<HTMLElement>('[data-fold-part]')];
 function expectRest() {
   expect(frame()).not.toHaveAttribute('data-fold');
   expect(frame()).not.toHaveAttribute('data-swiping');
   expect(frame().style.length).toBe(0);
   expect(track().style.length).toBe(0);
+  for (const element of parts()) expect(element).not.toHaveAttribute('style');
 }
 
-const fold = (name: string) => frame().style.getPropertyValue(`--fold-${name}`);
-/** The corners of a shape written as a CSS polygon. */
-const corners = (shape: string) =>
-  [...shape.matchAll(/(-?[\d.]+)px (-?[\d.]+)px/g)].map(
-    ([, x, y]) => [Number(x), Number(y)] as const,
-  );
+/** A transform the hook wrote on a fold layer, read back as numbers. */
+function matrixOf(element: HTMLElement): Matrix {
+  const numbers = /^matrix\((.+)\)$/
+    .exec(element.style.transform)?.[1]
+    ?.split(', ')
+    .map(Number);
+  expect(numbers).toHaveLength(6);
+  return numbers as unknown as Matrix;
+}
+/** Where the crease runs: the edge the two fold windows share. */
+function crease(to: 'next' | 'prev') {
+  const bared = part(`[data-fold-window="${to}"]`);
+  const reach = parseFloat(bared.style.width);
+  const matrix = matrixOf(bared);
+  const point = (along: number): Point => transformPoint(matrix, [reach, along]);
+  const [x0, y0] = point(0);
+  const [x1, y1] = point(2 * reach);
+  return {
+    reach,
+    /** Where the finger holds it. */
+    middle: point(reach),
+    /** How far across the page it is at a given height. */
+    at: (y: number) => x0 + ((y - y0) * (x1 - x0)) / (y1 - y0),
+  };
+}
+const shades = () => [...frame().querySelectorAll<HTMLElement>('[data-fold-shade]')];
 
 it.each([
   ['left', 150, 'next', true],
@@ -214,40 +253,59 @@ it.each([
 ] as const)('from %s dragging %i goes %s (fold = %s)', (side, dx, direction, folds) => {
   allowMotion();
   vi.stubGlobal('innerWidth', 360);
+  vi.stubGlobal('innerHeight', 700);
   render(<Frame side={side} />);
   drag(dx, 0, false);
+  const other = direction === 'next' ? 'prev' : 'next';
   if (folds) {
     expect(frame()).toHaveAttribute('data-fold', direction);
     expect(track().style.transform).toBe('');
     // The sheet folds back from its outer edge: left for the next page of a
-    // left-hand page, right for the page before a right-hand one.
-    const flap = corners(fold('flap'));
-    expect(flap.length).toBeGreaterThanOrEqual(3);
-    for (const [x] of flap) {
-      if (dx > 0) expect(x).toBeGreaterThanOrEqual(0);
-      else expect(x).toBeLessThanOrEqual(360);
+    // left-hand page, right for the page before a right-hand one. The crease
+    // is under the finger.
+    const [x, y] = crease(direction).middle;
+    expect(x).toBeCloseTo(dx > 0 ? 150 : 360 - 150, 1);
+    expect(y).toBeCloseTo(300, 1);
+    // Both windows are big enough to cover the screen however they turn.
+    const { reach } = crease(direction);
+    expect(reach).toBeGreaterThan(Math.hypot(360, 700));
+    const cover = part('[data-page-fold]');
+    expect(cover.style.width).toBe(`${reach}px`);
+    expect(cover.style.height).toBe(`${2 * reach}px`);
+    expect(matrixOf(cover)).toHaveLength(6);
+    expect(part('[data-fold-flap]').style.width).toBe('360px');
+    expect(matrixOf(part('[data-fold-flap]'))).toHaveLength(6);
+    // The page beneath is laid at the page's own size, and stays put.
+    const stage = part(`[data-fold-window="${direction}"] [data-fold-stage]`);
+    expect(stage.style.width).toBe('360px');
+    expect(stage.style.height).toBe('700px');
+    const there = transformPoint(
+      matrixOf(part(`[data-fold-window="${direction}"]`)),
+      transformPoint(matrixOf(stage), [100, 200]),
+    );
+    expect(there[0]).toBeCloseTo(100, 1);
+    expect(there[1]).toBeCloseTo(200, 1);
+    for (const shade of shades().filter((el) => el.style.length)) {
+      expect(shade.style.opacity).toBe('1');
     }
-    expect(fold('front')).toMatch(/^polygon\(/);
-    expect(fold('clip')).toMatch(/^polygon\(/);
-    expect(fold('crease')).toMatch(/^translate3d\(.+\) rotate\(-?[\d.]+rad\)$/);
-    expect(Number(fold('light'))).toBe(1);
+    // Only the window of this turn is touched.
+    expect(part(`[data-fold-window="${other}"]`)).not.toHaveAttribute('style');
   } else {
     expect(frame()).not.toHaveAttribute('data-fold');
     expect(track().style.transform).toBe(`translate3d(${dx}px, 0, 0)`);
+    for (const element of parts()) expect(element).not.toHaveAttribute('style');
   }
   slow('pointerUp', 200 + dx, 300);
   expect(turn).not.toHaveBeenCalled();
   vi.advanceTimersByTime(400);
   expect(turn).toHaveBeenCalledExactlyOnceWith(direction);
   if (folds) {
-    // Nothing of the old page is left, and all of the new one shows.
-    expect(fold('front')).toBe('inset(50%)');
-    expect(
-      corners(fold('clip'))
-        .map(([x]) => x)
-        .sort((a, b) => a - b),
-    ).toEqual([0, 0, 360, 360]);
-    expect(Number(fold('light'))).toBe(0);
+    // Nothing of the old page is left: the crease has reached the spine, top
+    // to bottom, and the light is off.
+    const spine = dx > 0 ? 360 : 0;
+    expect(crease(direction).at(0)).toBeCloseTo(spine, 1);
+    expect(crease(direction).at(700)).toBeCloseTo(spine, 1);
+    expect(part('[data-page-fold] [data-fold-shade]').style.opacity).toBe('0');
   }
   vi.advanceTimersByTime(1000);
   expectRest();
@@ -263,19 +321,11 @@ it('folds on the diagonal, leading with the corner nearer the finger', () => {
     slow('pointerDown', 100, landedY);
     slow('pointerMove', 160, landedY);
     slow('pointerMove', 220, landedY);
-    // Where the crease meets the top and the bottom of the screen: the two
-    // corners of the uncovered page that are not on the outer edge.
-    const [top, bottom] = [0, 700].map(
-      (y) =>
-        Math.max(
-          ...corners(fold('flap'))
-            .filter(([x]) => x > 0)
-            .map(([x, cornerY]) => (Math.abs(cornerY - y) < 1 ? x : -1)),
-        ) || 0,
-    );
+    // Where the crease meets the top and the bottom of the screen.
+    const ends = { top: crease('next').at(0), bottom: crease('next').at(700) };
     fireEvent.pointerCancel(page(), touch);
     view.unmount();
-    return { top: top!, bottom: bottom! };
+    return ends;
   };
   const low = creaseAt(600);
   const high = creaseAt(100);
@@ -287,13 +337,14 @@ it('lays a short fold back frame by frame and clears it after settling', () => {
   allowMotion();
   vi.stubGlobal('innerWidth', 360);
   render(<Frame side="left" />);
-  const size = () => Math.max(0, ...corners(fold('flap')).map(([x]) => x));
+  const size = () => crease('next').middle[0];
   drag(40);
   const held = size();
-  expect(held).toBeGreaterThan(40);
+  expect(held).toBeCloseTo(40, 1);
   vi.advanceTimersByTime(80);
   const falling = size();
   expect(falling).toBeLessThan(held);
+  expect(falling).toBeGreaterThan(0);
   expect(frame()).toHaveAttribute('data-fold', 'next');
   vi.advanceTimersByTime(400);
   expectRest();
@@ -307,11 +358,24 @@ it('switches from fold to slide and back before cancellation', () => {
   expect(frame()).toHaveAttribute('data-fold', 'prev');
   slow('pointerMove', 240, 300);
   expect(frame()).not.toHaveAttribute('data-fold');
+  for (const element of parts()) expect(element).not.toHaveAttribute('style');
   expect(track().style.transform).toBe('translate3d(40px, 0, 0)');
   slow('pointerMove', 160, 300);
   expect(track().style.transform).toBe('');
+  expect(frame()).toHaveAttribute('data-fold', 'prev');
   fireEvent.pointerCancel(page(), touch);
   expectRest();
+});
+
+it('slides instead where the frame has nothing to fold with', () => {
+  allowMotion();
+  render(<Frame side="left" layers={false} />);
+  drag(150, 0, false);
+  expect(frame()).not.toHaveAttribute('data-fold');
+  expect(track().style.transform).toBe('translate3d(150px, 0, 0)');
+  slow('pointerUp', 350, 300);
+  vi.advanceTimersByTime(400);
+  expect(turn).toHaveBeenCalledExactlyOnceWith('next');
 });
 
 it.each(['reduced', 'unsupported'])('turns immediately with motion %s', (mode) => {

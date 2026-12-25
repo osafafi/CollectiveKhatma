@@ -1,5 +1,4 @@
 import {
-  Box,
   Dialog,
   DialogActions,
   DialogContent,
@@ -10,6 +9,7 @@ import {
 } from '@mui/material';
 import { AppButton } from '@/components/primitives';
 import { strings } from '@/content/strings.ar';
+import { DuaText } from './DuaText';
 
 /**
  * The one look every du'a popup shares: gradient title, the text in the Quran
@@ -56,19 +56,7 @@ export function DuaDialog({
         {title}
       </DialogTitle>
       <DialogContent sx={{ '&&': { pt: 3 } }}>
-        <Box
-          id={`${id}-text`}
-          component="p"
-          className="quran-text"
-          sx={{
-            m: 0,
-            whiteSpace: 'pre-wrap',
-            overflowWrap: 'anywhere',
-            textAlign: 'center',
-          }}
-        >
-          {text}
-        </Box>
+        <DuaText id={`${id}-text`}>{text}</DuaText>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 3 }}>
         <AppButton fullWidth autoFocus onClick={onClose}>
