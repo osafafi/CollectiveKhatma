@@ -142,6 +142,7 @@ describe('admin form-draft stability under live snapshots', () => {
   it('P2 — a roster snapshot does not clobber the add-person draft', async () => {
     const { user, subscriptions } = render('/roster', { roster: [amina], khatmas: [] });
 
+    await user.click(screen.getByRole('button', { name: strings.admin.addPerson }));
     const nameField = screen.getByLabelText(strings.admin.namePlaceholder);
     await user.type(nameField, 'سارة');
 

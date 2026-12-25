@@ -47,13 +47,26 @@ Hard rules:
 - Round controls wait for active assignments. New-round preparation additionally
   waits for historical assignment listeners only for a series with readers whose
   distribution grade is still missing.
-- Dashboard warnings are grouped per khatma in a count-labelled accordion that
-  is collapsed by default.
-- Each dashboard khatma groups retained round assignments into separate
-  count-labelled, collapsed pending and completed accordions. Pending rows show
-  the member's latest readable assignment; completed rows do the same, even when
-  that assignment belongs to an older round. Both show the actual round, member
-  avatar/name, and exact page ranges. Released chunks appear in neither list.
+- Home starts with jump controls for distinct waiting readers, active khatmas
+  and per-khatma warnings. The warning shortcut targets the first flagged
+  khatma. Active daily Wirds have separate blue rows at the end.
+- Pending readers are always visible, grouped by active khatma. The waiting
+  list and Arabic reminders use the same roundReaderRecords. Held pages
+  combine under the latest pending round. Released chunks never appear.
+  Share one khatma or all through the native share sheet. Cancellation
+  does nothing. Unavailable or failed sharing falls back to clipboard with
+  visible feedback. No warnings, scores or notes are shared. Sharing and
+  the all-read celebration wait for roster and active assignment snapshots.
+- Each series shares one set of planner controls. Each active khatma shows
+  progress and reader counts. Completed readers and warnings open from
+  count chips and the page map starts collapsed. Completed rows show the
+  latest readable round even when older. Both lists include avatar, name,
+  actual round and exact page ranges.
+- Roster search combines with all, active and paused filters. Each compact
+  row shows avatar, name, state and reliability. Expand to change capacity,
+  pause or resume, rename or confirm removal. Add opens an inline form.
+  A failed add keeps the draft. Success clears name, note and avatar,
+  retaining capacity. The rename dialog follows member ID across snapshots.
 - Admin assignment subscriptions cover active khatmas plus open detail. Home
   retains completed-khatma assignment subscriptions only while an active series
   needs a legacy distribution grade. The roster retains completed assignment
