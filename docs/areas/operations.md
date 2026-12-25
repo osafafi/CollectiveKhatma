@@ -163,11 +163,35 @@ Hard rules:
   only: its HTML, manifest, hashed JS/CSS/fonts, and icons. The mushaf under
   `quran/` is not precached. A fully installed update calls `skipWaiting` and
   claims clients automatically. Manual registration reloads once on controller
-  replacement (not first install) and checks for updates on foreground return,
-  reconnect, and hourly while visible/online, with a one-minute throttle.
-  Worker scripts bypass the HTTP cache during update checks. Existing clients
-  running the old registration code get the new shell on their next normal
-  navigation/open after activation; later updates reload automatically.
+  replacement (not first install) and checks for updates right after it
+  registers, on foreground return, focus, reconnect, and every 15 minutes while
+  visible/online, with a one-minute throttle. No check waits for the one before:
+  a phone that suspends the app mid-check can leave it unanswered for good.
+  Worker scripts bypass the HTTP cache during update checks.
+- An installed app does not update the moment a deploy lands. It runs its stored
+  shell until one of those checks reaches the new `sw.js`, downloads the new
+  shell (about 2 MB) and reloads once. Pulling down does not reload an installed
+  app on iPhone, and switching back to an app that was left open only checks
+  once a minute. Closing the app fully and opening it again is the sure way.
+  The site cannot push a cache clear: GitHub Pages sends no `Clear-Site-Data`
+  header, and that header would also wipe the member's saved name.
+- Settings has a manual way out, `refreshApp` in
+  `src/app/member/install/appUpdate.ts` behind `AppUpdateCard.tsx`: it asks the
+  site for `sw.js` first (nothing is thrown away offline), unregisters this
+  app's worker, deletes this app's `workbox-precache…` cache only, and reloads.
+  Local storage (member identity, settings) and `quran-mushaf-v1` stay. The card
+  also shows the app's version: the time of the commit the bundle was built
+  from (`scripts/app-version.ts`, injected as `__APP_VERSION_TIME__`), which
+  lands in the lazy Settings chunk. So every commit pushed to `main` is a new
+  version that installed apps fetch and reload for once, docs-only commits
+  included; re-running a deploy of the same commit is not.
+- A stored shell keeps asking the site for files outside its precache. Anything
+  under `public/` that a shipped shell loads by URL must stay on the site until
+  no phone runs that shell. `public/icons/*.svg` is such a case: the shell from
+  before the design refresh (2026-12-25) draws its bottom bar from them, and
+  removing them left phones that had not updated yet with an empty bar. Nothing
+  in the current code reads them; `app-update` guards that they stay. They can
+  go once phones have had a few weeks to update.
 - The mushaf is cached at runtime rather than precached: the worker serves
   `quran/**.json` cache-first out of `quran-mushaf-v1`, and
   `src/app/member/install/mushafPrefetch.ts` sweeps the whole dataset in after

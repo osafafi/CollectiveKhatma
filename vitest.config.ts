@@ -5,6 +5,7 @@ import { publicKhatmaImages } from './scripts/khatma-image-catalog';
 export default defineConfig({
   define: {
     __KHATMA_SERIES_IMAGES__: JSON.stringify(publicKhatmaImages(import.meta.dirname)),
+    __APP_VERSION_TIME__: JSON.stringify('2026-12-25T08:30:00.000Z'),
   },
   resolve: {
     alias: {

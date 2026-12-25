@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 
 declare const __KHATMA_SERIES_IMAGES__: readonly string[];
+/** The time of the commit the bundle was built from, as an ISO time (see `define` in vite.config.ts). */
+declare const __APP_VERSION_TIME__: string;
 
 /**
  * Typed access to the Firebase web config and dev flags exposed via Vite's

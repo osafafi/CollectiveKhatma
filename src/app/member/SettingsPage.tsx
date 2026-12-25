@@ -15,6 +15,7 @@ import type { ReadingScale } from '@/theme/reading';
 import { MemberHero } from './MemberHero';
 import { useMemberIdentity } from './memberIdentityContext';
 import { MemberFeedbackSection } from './MemberFeedbackSection';
+import { AppUpdateCard } from './install/AppUpdateCard';
 import { InstallAppCard } from './install/InstallAppCard';
 import { QariSettingsCard } from './recitation/QariSettingsCard';
 
@@ -45,7 +46,7 @@ export function SettingsPage({
   return (
     <Stack spacing={4}>
       <MemberHero title={strings.nav.settings} />
-      {/* Order: appearance → reading size → recitation voice → avatar → install → feedback. */}
+      {/* Order: appearance → reading size → recitation voice → avatar → install → update → feedback. */}
       <AppearanceSettingsCard />
       <ReadingScaleControl
         readingScale={readingScale}
@@ -56,6 +57,7 @@ export function SettingsPage({
       <QariSettingsCard open={qariOpen} onOpenChange={onQariOpenChange} />
       {member ? <AvatarEditor key={member.id} person={member} /> : null}
       <InstallAppCard />
+      <AppUpdateCard />
       <MemberFeedbackSection open={feedbackOpen} onOpenChange={onFeedbackOpenChange} />
     </Stack>
   );

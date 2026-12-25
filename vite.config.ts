@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { resolve } from 'node:path';
+import { appVersionTime } from './scripts/app-version';
 import { publicKhatmaImages } from './scripts/khatma-image-catalog';
 import { readViteManifest, withoutAdminFiles } from './scripts/pwa-precache';
 import { basePathOnly, QURAN_CACHE_NAME, quranDatasetRoute } from './scripts/sw-routes';
@@ -123,6 +124,8 @@ export default defineConfig({
 
   define: {
     __KHATMA_SERIES_IMAGES__: JSON.stringify(publicKhatmaImages(import.meta.dirname)),
+    // Shown in Settings, so a member can say which app their phone has.
+    __APP_VERSION_TIME__: JSON.stringify(appVersionTime(import.meta.dirname)),
   },
 
   resolve: {

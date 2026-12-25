@@ -11,7 +11,7 @@
  */
 
 const SERVICE_WORKER_FILE = 'sw.js';
-const UPDATE_INTERVAL_MS = 60 * 60 * 1000;
+const UPDATE_INTERVAL_MS = 15 * 60 * 1000;
 const UPDATE_THROTTLE_MS = 60 * 1000;
 
 /**
@@ -48,26 +48,29 @@ export function registerServiceWorker(): void {
       .register(url, { scope: import.meta.env.BASE_URL, updateViaCache: 'none' })
       .then((registration) => {
         let lastCheck = -Infinity;
-        let checking = false;
+        // The throttle alone spaces the checks. Nothing waits for the one
+        // before to finish: a phone that suspends the app in the middle of a
+        // check can leave it unanswered for good, and waiting on it would stop
+        // every later check until the app is closed.
         const check = (): void => {
           if (!navigator.onLine || document.visibilityState !== 'visible') return;
-          if (checking || Date.now() - lastCheck < UPDATE_THROTTLE_MS) return;
+          if (Date.now() - lastCheck < UPDATE_THROTTLE_MS) return;
           lastCheck = Date.now();
-          checking = true;
-          void registration
-            .update()
-            .catch(() => undefined)
-            .finally(() => {
-              checking = false;
-            });
+          void registration.update().catch(() => undefined);
         };
 
         // Installed apps can remain alive for days. Check on ordinary returns,
         // reconnects, and during long foreground sessions without a user prompt.
         document.addEventListener('visibilitychange', check);
         window.addEventListener('pageshow', check);
+        window.addEventListener('focus', check);
         window.addEventListener('online', check);
+        // A deploy can sit behind the host's cache for some minutes (GitHub
+        // Pages: ten). An app that asked too early asks again while it is open.
         window.setInterval(check, UPDATE_INTERVAL_MS);
+        // The browser asks on its own when the app opens, but not every
+        // browser on every launch: ask once ourselves as well.
+        check();
       })
       .catch(() => undefined);
   };

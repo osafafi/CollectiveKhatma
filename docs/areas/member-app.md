@@ -22,7 +22,8 @@ Tests: `member-identity`, `member-khatma-routes`, `member-reader`,
 `member-completion`, `member-personal-settings`, `member-integration`,
 `member-offline`, `finish-queue`, `recitation-engine`,
 `member-recitation-settings`, `member-recitation`, `recitation-playlist`,
-`recitation-bridges`, `page-swipe`, domain `khatma-summary`.
+`recitation-bridges`, `page-swipe`, `service-worker-registration`,
+`app-update`, `app-update-card`, domain `khatma-summary`.
 
 Hard rules:
 
@@ -252,7 +253,11 @@ Hard rules:
   khatmas left. Earned shields glint periodically (reduced motion: none).
 - Settings order: appearance (light/dark toggle, the ONLY toggle location
   together with admin Settings) → reading size → recitation voice → avatar →
-  app install → feedback. The install card invokes Chromium's retained native install prompt
+  app install → app update → feedback. The update card
+  (`install/AppUpdateCard.tsx`) shows the app's version time in the member's own
+  clock and a button that fetches the latest app by hand without touching the
+  member's name, settings or downloaded mushaf (see `operations`, "manual way
+  out"). The install card invokes Chromium's retained native install prompt
   when available; otherwise it detects iOS/Android and Safari, Chrome, Samsung
   Internet, Firefox, or Edge to show matching home-screen steps. It is hidden
   while the app runs in standalone mode.

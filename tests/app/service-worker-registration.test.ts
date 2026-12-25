@@ -84,57 +84,67 @@ describe('automatic member app updates', () => {
     expect(env.reload).toHaveBeenCalledTimes(1);
   });
 
-  it('checks on normal return and reconnect, throttling duplicate events', async () => {
+  it('checks as soon as it is registered, without waiting for an event', async () => {
+    const env = environment();
+    registerServiceWorker();
+    await settle();
+    expect(env.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks on normal return, focus and reconnect, throttling duplicate events', async () => {
     const env = environment();
     registerServiceWorker();
     await settle();
     env.page.dispatchEvent(new Event('visibilitychange'));
     env.browser.dispatchEvent(new Event('pageshow'));
+    env.browser.dispatchEvent(new Event('focus'));
     env.browser.dispatchEvent(new Event('online'));
     await settle();
     expect(env.update).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(60_000);
     env.browser.dispatchEvent(new Event('online'));
+    env.browser.dispatchEvent(new Event('focus'));
     await settle();
     expect(env.update).toHaveBeenCalledTimes(2);
     vi.advanceTimersByTime(60_000);
     env.browser.dispatchEvent(new Event('pageshow'));
     expect(env.update).toHaveBeenCalledTimes(3);
+    vi.advanceTimersByTime(60_000);
+    env.browser.dispatchEvent(new Event('focus'));
+    expect(env.update).toHaveBeenCalledTimes(4);
   });
 
-  it('checks hourly only while visible and online', async () => {
+  it('checks every quarter of an hour, only while visible and online', async () => {
     const env = environment();
     registerServiceWorker();
     await settle();
+    expect(env.update).toHaveBeenCalledTimes(1);
     env.navigator.onLine = false;
-    vi.advanceTimersByTime(3_600_000);
+    vi.advanceTimersByTime(900_000);
     env.navigator.onLine = true;
     env.page.visibilityState = 'hidden';
-    vi.advanceTimersByTime(3_600_000);
-    expect(env.update).not.toHaveBeenCalled();
-    env.page.visibilityState = 'visible';
-    vi.advanceTimersByTime(3_600_000);
+    vi.advanceTimersByTime(900_000);
     expect(env.update).toHaveBeenCalledTimes(1);
+    env.page.visibilityState = 'visible';
+    vi.advanceTimersByTime(900_000);
+    expect(env.update).toHaveBeenCalledTimes(2);
   });
 
-  it('does not overlap checks and recovers after a network failure', async () => {
+  it('keeps checking when an earlier check never finishes or fails', async () => {
     const env = environment();
-    let reject!: (reason: Error) => void;
-    env.update.mockReturnValueOnce(
-      new Promise((_, fail) => {
-        reject = fail;
-      }),
-    );
+    // A phone that suspends the app mid-check can leave it unanswered for good.
+    env.update.mockReturnValueOnce(new Promise(() => undefined));
     registerServiceWorker();
     await settle();
+    expect(env.update).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(60_000);
+    env.update.mockRejectedValueOnce(new Error('offline'));
     env.browser.dispatchEvent(new Event('online'));
+    await settle();
+    expect(env.update).toHaveBeenCalledTimes(2);
     vi.advanceTimersByTime(60_000);
     env.browser.dispatchEvent(new Event('online'));
-    expect(env.update).toHaveBeenCalledTimes(1);
-    reject(new Error('offline'));
-    await settle();
-    env.browser.dispatchEvent(new Event('online'));
-    expect(env.update).toHaveBeenCalledTimes(2);
+    expect(env.update).toHaveBeenCalledTimes(3);
   });
 
   it('keeps the app usable if registration fails', async () => {
