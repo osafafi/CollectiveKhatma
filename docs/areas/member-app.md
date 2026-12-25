@@ -216,17 +216,28 @@ Hard rules:
   While enabled it shows an orange accumulation warning, and unread rounds are
   combined into one pending card and one assigned-reader page set. Finishing
   that accumulated set switches the preference off automatically.
+- The personal coverage card renders its 604 circles by juz only while open.
+  Hollow means never read, tinted means read before, and solid marks the current
+  personal khatma (`completedPages`). Digits count completed khatma chunks and
+  Quran Wird logs per page, at least `coverageCycles` plus one for current pages
+  when history is incomplete. The set starts again once it holds all 604 pages
+  (`src/domain/coverageCycle.ts`, rule in `docs/areas/distribution.md`); a
+  stored set that is still full shows as one more finished personal khatma and
+  an empty current one. Its plum colours are `theme.custom.coverage*`, kept
+  apart from the emerald and gold of the collective grid.
 - The personal page's Quran summary (`PersonalReadingInsights`) mirrors the
   reference donut layout and keeps its four gradient statistic tiles inside
   the same completion card. The page number, ring percentage and four tile
   totals count up together on entry. It derives every value from existing
   snapshots, with no persisted counters. Lifetime pages read count every credited page, repeats
-  included, and never fall below the roster's unique `completedPages` (which
-  still holds pages from khatmas that no longer list the member). Full khatmas =
+  included, and never fall below what the roster proves: 604 pages for each
+  finished personal khatma plus the pages of the current one (which also covers
+  khatmas that no longer list the member). Full khatmas =
   lifetime pages ÷ 604, rounded down, shown as the counter at the title row's
   far end. The ring and big number show progress toward the next khatma (rounded
-  down, so 603 pages never reads 100%). The top-reader percentage still ranks
-  the roster by unique pages. The tiles show completed group khatmas still
+  down, so 603 pages never reads 100%). The top-reader percentage ranks the
+  roster by finished personal khatmas first, then by the different pages of the
+  current one (`coverageRank`). The tiles show completed group khatmas still
   listing the member, pages completed in the current local calendar month, and
   the current round streak (`جولات متتالية أنجزتها`, rule `roundLedger` /
   `roundStreak` in `src/domain/readingStreak.ts`). The streak counts khatma
@@ -287,10 +298,11 @@ Hard rules:
 - Every Quran reader (assigned, Quran Wird, free browse) shows a floating
   play button at the top-left of the reading area (`RecitationDock`), away from
   the page nav and the tab bar where it used to catch taps meant for the next
-  page; a du'a Wird has none. The assigned and Wird readers place it right
-  after their header, where it sticks to the top while scrolling the page; the
-  browse reader hangs it under its sticky chrome (`StickyChrome`'s `below`
-  slot). Play
+  page; a du'a Wird has none. All three hang it under the bar that stays at
+  the top of the screen (the `below` slot of `StickyReaderHeader` in the
+  assigned and Wird readers, of `StickyChrome` in the browse reader), so it
+  takes no room in the flow. The long-press hint beside it steps aside while
+  the dock is open as a bar. Play
   starts at the top of the visible page and opens the bar (verse, voice,
   previous/play-pause/next, close). Assigned and Wird readers play through the
   rest of their page list, walked by index; the browse reader stops after the
@@ -364,6 +376,18 @@ Hard rules:
   (`PageFolio`). The head is as tall as the floating play button, which rests
   over its left end. On a shared boundary page, the later surah keeps its
   in-page heading.
+- The assigned and Wird readers keep their header at the top of the screen
+  while the page scrolls under it (`StickyReaderHeader`, also around the du'a
+  Wird's text), as the browse reader's bar always did. The header publishes
+  its height on the document as `--reader-head` (rounded down, removed when
+  the reader closes). In those two readers the running head stays in view too
+  (`stickyHead` on `QuranPageContent`): it sticks just under the header on the
+  paper colour, with a short fade below it. The browse reader's bar already
+  names the surah and the juz, so its running head scrolls away with the page.
+- Du'a text a member reads (the Wird's own du'a on its landing page and in its
+  reader, the du'a of khatm, the daily du'a) is drawn by `DuaText`: a plain
+  `.quran-text` paragraph, so it follows the reading size from Settings. Do not
+  wrap it in a `Typography`, whose own font size overrides that class.
 - A sideways swipe turns the page in all three readers (`usePageSwipe`, touch
   and pen only). The next page lies to the left, so dragging the
   page rightward brings it in and dragging leftward goes back. The frame holds
@@ -374,18 +398,28 @@ Hard rules:
   from a left-hand page or previous from a right-hand page, `mushafSide`
   selects a paper turn: the strip stays still and the sheet folds over on a
   diagonal crease. `pageFold.ts` holds the geometry, pure and tested on its
-  own (`foldCrease`, `foldAt`). The crease crosses the finger's row as far in
+  own (`foldCrease`, `foldLayers`). The crease crosses the finger's row as far in
   as the finger has travelled. It leans about 20 degrees so the corner nearer
   to where the finger landed leads, the finger's own path steers the lean (up
   to 32 degrees), and it straightens as it reaches the spine. It opens from
   nothing, hinged on a point of the outer edge, and only reads the part of the
-  page that is on screen. `drawFold` in `usePageSwipe.ts` hands the shapes to
-  the frame as `--fold-*` custom properties in physical pixels: clips for the
-  two leaves, the flap, and two lines to shade along. `PageFold` in
-  `readerParts.tsx` draws the uncovered page's shade, the flap's paper back
-  with its bright bend and thin free edge, and the shadow under it. After
-  release the fold is redrawn frame by frame (`requestAnimationFrame`), since
-  its lean changes on the way. On release, a drag
+  page that is on screen. A fold never redraws a page: no clip path, no
+  filter, no custom property changes while the finger moves. The first version
+  clipped both pages and repainted them every frame; it flickered on Android
+  phones and did not show on iPhones. The open page stays as it is. Two boxes are laid along the
+  crease, one on each side: the neighbour's `FoldWindow` over the uncovered
+  side, holding that page on a stage that undoes the window's turn, and
+  `PageFold` over the side the sheet still covers, holding the paper back of
+  the sheet mirrored across the crease. `layOutFold` sizes them once when the
+  fold begins; `drawFold` in `usePageSwipe.ts` then sets four `matrix()`
+  transforms and the opacity of the shading on the layers themselves (every
+  such layer carries `data-fold-part`, and `clearFold` wipes their inline
+  styles). The layers are laid out left to right (`dir="ltr"`) and placed in
+  physical pixels, so the right-to-left stylesheet transform leaves them
+  alone; going back from a right-hand page is the mirror (`foldLayers`'
+  `mirrored`). A frame without those layers slides instead. After release the
+  fold is redrawn frame by frame (`requestAnimationFrame`), since its lean
+  changes on the way. On release, a drag
   past about a quarter of the page width (110px at most) or a quick flick
   completes the move. A shorter, slower drag lays the page back down.
   In a slide the neighbours wait a gutter (`PAGE_GAP_PX`) away from the open

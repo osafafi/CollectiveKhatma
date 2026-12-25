@@ -30,6 +30,10 @@ export interface ColorTokens {
   wird: string;
   wirdSoft: string;
   wirdInk: string;
+  coverage: string;
+  coverageSoft: string;
+  coverageInk: string;
+  coverageOn: string;
   heroInk: string;
   onEmerald: string;
   cellRem: string;
@@ -106,6 +110,10 @@ export const TOKENS: Record<ThemeMode, ColorTokens> = {
     wird: '#225c96',
     wirdSoft: '#eaf3ff',
     wirdInk: '#1e5388',
+    coverage: '#76418d',
+    coverageSoft: '#f1e6f6',
+    coverageInk: '#592b70',
+    coverageOn: '#ffffff',
     heroInk: '#f1fbf7',
     onEmerald: '#ffffff',
     cellRem: '#e1e9e3',
@@ -166,6 +174,10 @@ export const TOKENS: Record<ThemeMode, ColorTokens> = {
     wird: '#91c5ff',
     wirdSoft: '#172d43',
     wirdInk: '#91c5ff',
+    coverage: '#d4a4ed',
+    coverageSoft: '#432f50',
+    coverageInk: '#eed5fc',
+    coverageOn: '#30173b',
     heroInk: '#f1fbf7',
     onEmerald: '#082520',
     cellRem: '#263b37',

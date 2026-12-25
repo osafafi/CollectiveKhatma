@@ -1,5 +1,5 @@
 import { useCallback, useRef, type PointerEvent } from 'react';
-import { clipPathOf, foldAt, mirrorFold, stripTransformOf } from './pageFold';
+import { cssMatrix, foldLayers, foldReach, foldedStretch } from './pageFold';
 import type { MushafSide } from './readerPaging';
 
 /** Which way the reader moves: `next` is the following mushaf page. */
@@ -26,18 +26,8 @@ const SETTLE_MS = 260;
 const FOLD_SETTLE_MS = 420;
 /** A page with less than this on screen is folded over its whole height. */
 const FOLD_MIN_WINDOW_PX = 160;
-/** The custom properties the fold is drawn with, all on the frame. */
-const FOLD_PROPERTIES = [
-  'front',
-  'clip',
-  'flap',
-  'crease',
-  'edge',
-  'span',
-  'bend',
-  'reach',
-  'light',
-] as const;
+/** Every element the fold styles from script: `clearFold` wipes them all. */
+const FOLD_PART = '[data-fold-part]';
 const SETTLE_EASING = 'cubic-bezier(.2,.7,.3,1)';
 /** If the reader never turns the page after a swipe, the track gives up. */
 const STUCK_MS = 900;
@@ -71,6 +61,8 @@ interface Gesture {
   folding: boolean;
   /** The page as the finger found it, for the fold. */
   sheet: Sheet | null;
+  /** The layers of the fold being drawn. */
+  parts: FoldParts | null;
   /** Last two samples, for the flick speed. */
   lastX: number;
   lastT: number;
@@ -88,8 +80,20 @@ interface Sheet {
   /** Where the finger landed, and where it is now. */
   landed: number;
   row: number;
-  /** How far down the frame the page beneath is drawn. */
-  peek: number;
+}
+
+/**
+ * The layers a fold moves (`MushafPageFrame` draws them, `pageFold.ts` says
+ * where they go): the window over the uncovered side with the page beneath on
+ * its stage, the window over the covered side with the back of the sheet, and
+ * the shading that fades in as the sheet lifts.
+ */
+interface FoldParts {
+  bared: HTMLElement;
+  stage: HTMLElement;
+  cover: HTMLElement;
+  flap: HTMLElement;
+  shades: HTMLElement[];
 }
 
 /** Whether sliding should happen at all (and whether timers can be trusted). */
@@ -110,7 +114,8 @@ function motionAllowed(): boolean {
  * Across the spine the whole strip follows the finger. From the outer edge
  * the strip stays still and the sheet folds over instead: a diagonal crease
  * that leads with the corner nearer the finger, leans with the finger's path
- * and straightens at the spine (`pageFold.ts` holds the geometry).
+ * and straightens at the spine (`pageFold.ts` holds the geometry). Both moves
+ * only ever change transforms and opacity on layers that are already drawn.
  * `reset` drops either move back to rest without animation: the
  * frame calls it in the same commit that shows the new page, which is what
  * makes the hand-over invisible. It answers whether a swipe had just turned
@@ -214,6 +219,7 @@ export function usePageSwipe({
         width: 0,
         folding: false,
         sheet: null,
+        parts: null,
         lastX: event.clientX,
         lastT: event.timeStamp,
         speed: 0,
@@ -238,7 +244,7 @@ export function usePageSwipe({
         // the reader has scrolled back up: nothing jumps when it lands.
         const peek = peekTop(start.frame);
         start.frame.style.setProperty('--peek-top', `${peek}px`);
-        start.sheet = sheetOf(start.frame, start.y, peek);
+        start.sheet = sheetOf(start.frame, start.y);
       }
       if (start.sheet) start.sheet.row = event.clientY - start.sheet.offset;
       const elapsed = event.timeStamp - start.lastT;
@@ -306,67 +312,110 @@ export function usePageSwipe({
 
 /** Reversing through the starting point switches between fold and slide. */
 function selectFold(gesture: Gesture, dx: number, allowed: boolean, side?: MushafSide) {
-  const { frame, track } = gesture;
+  const { frame, track, sheet } = gesture;
   const fromEdge = dx > 0 ? side === 'left' : side === 'right';
-  if (track && allowed && fromEdge && (gesture.folding || motionAllowed())) {
+  if (track && sheet && allowed && fromEdge && (gesture.folding || motionAllowed())) {
     if (!gesture.folding) {
+      const turn: PageTurn = dx > 0 ? 'next' : 'prev';
+      // Without its layers there is no fold to draw: the page slides.
+      const parts = foldPartsOf(frame, turn);
+      if (!parts) return false;
       track.style.transition = '';
       track.style.transform = '';
-      frame.dataset.fold = dx > 0 ? 'next' : 'prev';
+      frame.dataset.fold = turn;
+      layOutFold(parts, gesture.width, sheet);
+      gesture.parts = parts;
       gesture.folding = true;
     }
   } else if (gesture.folding) {
     clearFold(frame);
+    gesture.parts = null;
     gesture.folding = false;
   }
   return gesture.folding;
 }
 
+function foldPartsOf(frame: HTMLElement, turn: PageTurn): FoldParts | null {
+  const bared = frame.querySelector<HTMLElement>(`[data-fold-window="${turn}"]`);
+  const stage = bared?.querySelector<HTMLElement>('[data-fold-stage]');
+  const cover = frame.querySelector<HTMLElement>('[data-page-fold]');
+  const flap = cover?.querySelector<HTMLElement>('[data-fold-flap]');
+  if (!bared || !stage || !cover || !flap) return null;
+  return {
+    bared,
+    stage,
+    cover,
+    flap,
+    shades: [
+      ...bared.querySelectorAll<HTMLElement>('[data-fold-shade]'),
+      ...cover.querySelectorAll<HTMLElement>('[data-fold-shade]'),
+    ],
+  };
+}
+
+/** The part of the page the fold reads, as `pageFold.ts` wants it. */
+const foldGesture = (width: number, sheet: Sheet, travel: number) => ({
+  width,
+  height: sheet.height,
+  top: sheet.top,
+  bottom: sheet.bottom,
+  travel: Math.min(width, Math.abs(travel)),
+  landed: sheet.landed,
+  row: sheet.row,
+});
+
 /**
- * Draw the fold for a finger that has carried the sheet `travel` px. The
- * shapes go to the frame as custom properties in physical pixels, which the
- * right-to-left stylesheet transform leaves alone.
+ * Size the fold's layers once, as the fold begins: none of it changes while
+ * the finger moves. Sizes and origins are set from script, in physical
+ * pixels, so the right-to-left stylesheet transform leaves them alone.
+ */
+function layOutFold(parts: FoldParts, width: number, sheet: Sheet) {
+  const at = foldGesture(width, sheet, 0);
+  const reach = foldReach(at);
+  const stretch = foldedStretch(at);
+  const box = (element: HTMLElement, wide: number, tall: number) => {
+    element.style.width = `${wide}px`;
+    element.style.height = `${tall}px`;
+    element.style.transformOrigin = '0 0';
+  };
+  box(parts.bared, reach, 2 * reach);
+  box(parts.cover, reach, 2 * reach);
+  box(parts.stage, width, sheet.height);
+  box(parts.flap, width, stretch.bottom - stretch.top);
+}
+
+/**
+ * Draw the fold for a finger that has carried the sheet `travel` px: four
+ * transforms and the strength of the shading, set on the layers themselves.
+ * Nothing is repainted, so the page keeps up with the finger.
  */
 function drawFold(gesture: Gesture, travel: number) {
-  const { frame, width, sheet } = gesture;
-  if (!sheet) return;
-  const fromLeft = frame.dataset.fold === 'next';
-  const plain = foldAt({
-    width,
-    height: sheet.height,
-    top: sheet.top,
-    bottom: sheet.bottom,
-    travel: Math.min(width, Math.abs(travel)),
-    landed: sheet.landed,
-    row: sheet.row,
-  });
+  const { frame, width, sheet, parts } = gesture;
+  if (!sheet || !parts) return;
   // The geometry is worked out for an outer edge on the left: the next page
   // of a left-hand page. Going back from a right-hand page is its mirror.
-  const fold = fromLeft ? plain : mirrorFold(plain, width);
-  const set = (name: (typeof FOLD_PROPERTIES)[number], value: string) =>
-    frame.style.setProperty(`--fold-${name}`, value);
-  set('front', clipPathOf(fold.flat));
-  set('clip', clipPathOf(fold.bared, sheet.peek));
-  set('flap', clipPathOf(fold.flap));
-  set('crease', stripTransformOf(fold.crease));
-  set('edge', stripTransformOf(fold.edge));
-  set('span', `${Math.round(fold.span)}px`);
-  // The bend's highlight stays narrower than a small flap.
-  set('bend', `${Math.round(Math.min(30, Math.max(4, fold.span * 0.45)))}px`);
-  set('reach', `${Math.round(2 * Math.hypot(width, sheet.bottom - sheet.top))}px`);
-  set('light', String(Math.round(fold.lift * 1000) / 1000));
+  const layers = foldLayers(
+    foldGesture(width, sheet, travel),
+    frame.dataset.fold === 'prev',
+  );
+  parts.bared.style.transform = cssMatrix(layers.bared);
+  parts.stage.style.transform = cssMatrix(layers.stage);
+  parts.cover.style.transform = cssMatrix(layers.cover);
+  parts.flap.style.transform = cssMatrix(layers.flap);
+  const light = String(Math.round(layers.lift * 1000) / 1000);
+  for (const shade of parts.shades) shade.style.opacity = light;
 }
 
 function clearFold(frame: HTMLElement) {
   delete frame.dataset.fold;
-  for (const name of FOLD_PROPERTIES) frame.style.removeProperty(`--fold-${name}`);
+  for (const part of frame.querySelectorAll(FOLD_PART)) part.removeAttribute('style');
 }
 
 /** Fast at first, soft at the end: a sheet let go of. */
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
 /** Measure the page for the fold as the swipe begins. */
-function sheetOf(frame: HTMLElement, touchY: number, peek: number): Sheet {
+function sheetOf(frame: HTMLElement, touchY: number): Sheet {
   const box = frame.getBoundingClientRect();
   const screen = window.innerHeight || 640;
   const height = box.height || screen;
@@ -377,7 +426,7 @@ function sheetOf(frame: HTMLElement, touchY: number, peek: number): Sheet {
     bottom = height;
   }
   const row = touchY - box.top;
-  return { offset: box.top, height, top, bottom, landed: row, row, peek };
+  return { offset: box.top, height, top, bottom, landed: row, row };
 }
 
 /** Back to rest, instantly. */

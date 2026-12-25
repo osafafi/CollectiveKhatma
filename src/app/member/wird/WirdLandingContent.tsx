@@ -12,6 +12,7 @@ import { strings } from '@/content/strings.ar';
 import type { Khatma, WirdCompletion } from '@/domain/types';
 import { wirdCompletedOn } from '@/domain/wird';
 import { SERIES_HERO_OVERLAP, SeriesLandingHero } from '../SeriesLandingHero';
+import { DuaText } from '../DuaText';
 import { AssignedPageTiles } from '../khatma/AssignedPageTiles';
 import { useReadingPlace } from '../readingPlace';
 import { WirdFinishAction } from './WirdFinishAction';
@@ -65,9 +66,7 @@ export function WirdLandingContent({
           <SurfaceCard title={<WirdTitle />} appear={0} ribbon="wird">
             <Stack spacing={3}>
               {contentKind === 'dua' ? (
-                <Typography className="quran-text" sx={{ whiteSpace: 'pre-wrap' }}>
-                  {wird.wirdDuaText}
-                </Typography>
+                <DuaText>{wird.wirdDuaText}</DuaText>
               ) : (
                 <>
                   <Typography sx={{ fontWeight: 600 }}>

@@ -5,6 +5,8 @@ Owns: round planning, assignment, warning streak, release, redistribution, rollo
 Start files:
 
 - Pure plan: `src/domain/distribution.ts`
+- Personal khatma (which pages are new to a reader): `src/domain/coverageCycle.ts`,
+  written by `src/data/coverage.ts`
 - Preview/revision model: `src/domain/distributionDraft.ts`
 - Scope math: `src/domain/assignment.ts`
 - Transaction: `src/data/distribution.ts`
@@ -16,8 +18,9 @@ Flow: admin prepares a frozen series preview -> adjusts constrained decisions ->
 confirms -> Firestore transaction rebuilds/revision-checks the preview ->
 subscriptions -> store -> both apps.
 
-Tests: domain `distribution`, `assignment`, `rotation`, `progress`; `admin-home`,
-`admin-integration`, `member-khatma-routes`; emulator smoke for transaction changes.
+Tests: domain `distribution`, `coverage-cycle`, `assignment`, `rotation`, `progress`;
+data `coverage`; `admin-home`, `admin-integration`, `member-khatma-routes`;
+emulator smoke for transaction changes.
 
 Hard rules:
 
@@ -39,6 +42,17 @@ Hard rules:
 - Loose-page distribution advances from the oldest remaining pages as a front
   block. It does not skip a page inside the block just because the selected
   reader completed that page in an earlier khatma.
+- Personal khatma. `Person.completedPages` holds the different pages a member
+  has read since they last covered the whole Quran, and `Person.coverageCycles`
+  counts the times they have. A finish (round or Quran Wird day) adds its pages
+  to the set. When that brings the set to all 604 pages, the count goes up by
+  one and the set starts again in the same transaction; pages of that finish
+  that were already in the set are kept, as the first pages of the next one. A
+  stored set that already holds every page (documents written before the count
+  existed, or by an installed older app version, which only ever adds pages) is
+  treated as finished: it counts as empty for planning, and the member's next
+  finish counts it and starts the next one. Undoing a finish removes its pages
+  from the set but never takes back a counted personal khatma.
 - New-round previews prioritize ready readers by a khatma-history reliability
   grade (70% longest round streak, 30% pages per credited day), using completed
   history across all khatmas. The streak follows the member round-streak rule
@@ -48,10 +62,24 @@ Hard rules:
   history without a valid assignment date is credited on that UTC day.
   Higher grades receive older khatma pools first; lower grades
   receive the following pools as the older ones drain. Equal grades prefer fewer
-  front-block gaps, then rotated roster order. Previously read pages have zero
-  weight in this mode. Pending-page blocking and warning updates still apply.
+  front-block gaps, then rotated roster order. Pending-page blocking and warning
+  updates still apply.
+- New pages for each reader. The grade settles which khatma a reader draws
+  from, and nothing else. The readers of one khatma are then served in the
+  order that hands them the fewest pages they have already read in their
+  personal khatma, counting pages they still hold unread as read. The pool is
+  still cut from the front in consecutive blocks; only who gets which block
+  changes. An order is allowed only if every reader ends up with exactly the
+  load the grade order gives them, so the short last chunk of a drained khatma
+  stays with the reader the grades left it to, and a whole Surah or Juz stays
+  with the reader it was chosen for. The grade order wins every tie, and stays
+  untouched when it repeats nothing. The search is a fixed sequence of trial
+  orders, so the preview and the confirming transaction always agree. It
+  lowers repeats; it cannot rule them out, because on a given day a reader can
+  only be given pages that are at the front of the khatma that day.
 - Current-round adjustment retains clean-before-flagged priority, front-block
-  gap minimization, lifetime overlap, and rotated roster tie-breaking.
+  gap minimization, least overlap with the reader's personal khatma, and
+  rotated roster tie-breaking.
 - `capacities.surahs` is a Surah id and `capacities.juz` is a Juz number; each
   selected whole unit is pulled from wherever it remains in the pool, so an
   explicit whole-unit addition may make the final combined chunk non-consecutive.
@@ -86,8 +114,10 @@ Hard rules:
   needs an explicit acknowledgment on the same decision screen. The transaction
   validates rollover metadata only when the rebuilt plan actually crosses that
   boundary, so unused next-khatma metadata cannot block an ordinary round. The
-  revision canonicalizes Firestore map keys and lifetime-page set order, so
-  semantically identical listener and transaction snapshots compare equally.
+  revision canonicalizes Firestore map keys and the order of each reader's
+  personal-khatma pages, so semantically identical listener and transaction
+  snapshots compare equally. A finish between preview and confirm changes those
+  pages and therefore makes the preview stale.
   Confirmation reads maintained distribution grades from roster documents already
   needed for current capacities and eligibility. Changed grades invalidate a new
   round preview. Current-round adjustment uses only active assignments and roster

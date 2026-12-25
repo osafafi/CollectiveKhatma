@@ -252,7 +252,12 @@ describe('member khatma routes', () => {
     expect(
       screen.getByRole('link', { name: strings.member.khatmasHeading }),
     ).toHaveAttribute('href', '#/khatmas');
-    expect(screen.getByText(wird.wirdDuaText!)).toBeVisible();
+    // The du'a is reading text: it follows the member's Quran reading size,
+    // which a Typography's own font size would override.
+    const duaText = screen.getByText(wird.wirdDuaText!);
+    expect(duaText).toBeVisible();
+    expect(duaText).toHaveClass('quran-text');
+    expect(duaText).not.toHaveClass('MuiTypography-root');
     await user.click(
       screen.getByRole('button', { name: strings.member.wirdFinishedToday }),
     );

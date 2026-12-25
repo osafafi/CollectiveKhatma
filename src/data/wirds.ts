@@ -1,5 +1,4 @@
 import {
-  arrayUnion,
   collection,
   deleteField,
   doc,
@@ -11,6 +10,7 @@ import {
 } from 'firebase/firestore';
 import type { Khatma, PageScope, WirdCompletion } from '@/domain/types';
 import { parseCalendarDate } from '@/domain/wird';
+import { readCoverage, recordFinishedPages } from './coverage';
 import { db } from './firebase';
 import { khatmasCol } from './khatmas';
 
@@ -189,10 +189,10 @@ export function completeWirdDay(input: CompleteWirdDayInput): Promise<void> {
       wirdCompletionsCol(input.wirdId),
       `${input.memberId}_${input.date}`,
     );
-    const personRef = doc(db, 'roster', input.memberId);
-    const [wirdSnap, completionSnap] = await Promise.all([
+    const [wirdSnap, completionSnap, coverage] = await Promise.all([
       tx.get(wirdRef),
       tx.get(completionRef),
+      pages.length > 0 ? readCoverage(tx, input.memberId) : undefined,
     ]);
     if (completionSnap.exists()) return;
     if (!wirdSnap.exists()) throw new Error(`completeWirdDay: ${input.wirdId} not found`);
@@ -222,6 +222,6 @@ export function completeWirdDay(input: CompleteWirdDayInput): Promise<void> {
       roundCount: (wird.roundCount ?? 0) + 1,
       lastDistributionDate: input.date,
     });
-    if (pages.length > 0) tx.update(personRef, { completedPages: arrayUnion(...pages) });
+    recordFinishedPages(tx, input.memberId, coverage, pages);
   });
 }

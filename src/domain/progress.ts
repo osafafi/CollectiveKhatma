@@ -3,6 +3,8 @@
 import type { Assignment, Khatma, Person, RoundChunk, WirdCompletion } from './types';
 import { isKhatma, parseCalendarDate } from './wird';
 import { isChunkCompleted, isChunkReleased } from './chunkStatus';
+import { coverageRank } from './coverageCycle';
+import { QURAN_TOTAL_PAGES } from './quranPages';
 import {
   localCalendarDay,
   reliabilityGrade,
@@ -11,8 +13,7 @@ import {
 } from './readingStreak';
 
 export { isChunkCompleted, isChunkReleased } from './chunkStatus';
-
-export const QURAN_TOTAL_PAGES = 604;
+export { QURAN_TOTAL_PAGES } from './quranPages';
 
 /**
  * Personal lifetime completion as a whole-number percent of a full Quran.
@@ -60,7 +61,7 @@ export interface MemberReadingInsights {
 
 export interface MemberReadingInsightsInput {
   memberId: string;
-  roster: readonly Pick<Person, 'id' | 'completedPages'>[];
+  roster: readonly Pick<Person, 'id' | 'completedPages' | 'coverageCycles'>[];
   khatmas: readonly Pick<Khatma, 'kind' | 'status' | 'memberIds'>[];
   /** Assignment history from every selected-member khatma, active and completed. */
   assignments: readonly Assignment[];
@@ -139,11 +140,12 @@ export function memberReadingInsights({
   referenceTime = Date.now(),
 }: MemberReadingInsightsInput): MemberReadingInsights {
   const member = roster.find((person) => person.id === memberId);
-  const completedPageCount = member?.completedPages.length ?? 0;
+  // `completedPages` starts again with every personal khatma, so the pages a
+  // member has certainly read are the whole khatmas behind them plus the
+  // current one. The same number ranks the readers.
+  const completedPageCount = member ? coverageRank(member) : 0;
   const readersAhead = member
-    ? roster.filter(
-        (person) => person.completedPages.length > member.completedPages.length,
-      ).length
+    ? roster.filter((person) => coverageRank(person) > completedPageCount).length
     : 0;
   const topReaderPercent = member
     ? Math.ceil(((readersAhead + 1) / roster.length) * 100)

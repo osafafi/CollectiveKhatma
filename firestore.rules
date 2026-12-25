@@ -95,13 +95,14 @@ service cloud.firestore {
 
     function isValidPerson(d) {
       return d.keys().hasOnly([
-          'name', 'note', 'emoji', 'completedPages', 'distributionGrade', 'pagesPerDay',
-          'enabled', 'holdPages', 'createdAt'
+          'name', 'note', 'emoji', 'completedPages', 'coverageCycles', 'distributionGrade',
+          'pagesPerDay', 'enabled', 'holdPages', 'createdAt'
         ])
         && d.name is string
         && d.name.size() > 0
         && (!('note' in d) || d.note is string)
         && d.completedPages is list
+        && (!('coverageCycles' in d) || (d.coverageCycles is int && d.coverageCycles >= 0))
         && (!('distributionGrade' in d) || (d.distributionGrade is number
           && d.distributionGrade >= 0 && d.distributionGrade <= 10))
         && d.createdAt is number

@@ -19,11 +19,15 @@ export interface Person {
    */
   emoji?: string;
   /**
-   * Lifetime set of page numbers this person has marked done, across every
-   * khatma. Feeds the personal "pages of the Quran read" insight only —
-   * distribution prefers pages they have not read before.
+   * The different pages this person has read in their current personal
+   * khatma, across every group khatma and Quran Wird. Distribution prefers
+   * pages that are not in it yet. Once it holds all 604 pages the next finish
+   * starts it again and adds one to {@link coverageCycles}
+   * (`src/domain/coverageCycle.ts`).
    */
   completedPages: number[];
+  /** How many times this person has read every page of the Quran. */
+  coverageCycles?: number;
   /** Transactionally maintained khatma-only grade used by the distribution planner. */
   distributionGrade?: number;
   /**

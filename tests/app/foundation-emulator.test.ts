@@ -491,12 +491,12 @@ emulatorDescribe('Firestore emulator cross-client validation', () => {
               assignment?.rounds.find((chunk) => chunk.round === 2)?.completedAt,
             ).toBe(tappedAt);
             expect(assignment?.missedStreak).toBe(0);
-            expect(
-              selectPersonById(client.store.getState(), personId!)?.completedPages,
-            ).toEqual(FULL_QURAN_PAGES);
-            expect(selectPersonById(client.store.getState(), personId!)?.holdPages).toBe(
-              true,
-            );
+            // Every page read: the personal khatma is counted and starts again.
+            expect(selectPersonById(client.store.getState(), personId!)).toMatchObject({
+              completedPages: [],
+              coverageCycles: 1,
+              holdPages: true,
+            });
           }
         },
         { timeout: 10_000, interval: 50 },
@@ -531,7 +531,7 @@ emulatorDescribe('Firestore emulator cross-client validation', () => {
           {
             id: personId,
             capacity: FULL_QURAN_CAPACITY,
-            completedPages: FULL_QURAN_PAGES,
+            completedPages: [],
             enabled: false,
           },
         ],

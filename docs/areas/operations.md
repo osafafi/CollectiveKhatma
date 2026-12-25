@@ -114,7 +114,10 @@ Roster schema: `roster/{memberId}.holdPages` is an optional boolean for backward
 compatibility with existing documents. New members start with `false`; member
 and admin controls may update it, and completing assigned pages resets it.
 Legacy roster documents without `completedPages` are normalized to an empty
-array at the Firestore read boundary.
+array at the Firestore read boundary. `roster/{memberId}.coverageCycles` is an
+optional whole number the rules accept from zero up; the app writes it only in
+the transaction that completes a member's personal khatma, so the rules and
+the app must be deployed together (a push to `main` does both).
 
 `npm run migrate:schema` performs a read-only production schema audit using the
 web configuration in `.env` and reports counts without names or ids. Applying

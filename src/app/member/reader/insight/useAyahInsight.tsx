@@ -28,7 +28,8 @@ export function useAyahInsight(loaded: LoadedQuranPage, pages?: readonly number[
         sx={{
           alignItems: 'center',
           my: 2,
-          marginInlineEnd: pages ? 0 : '60px',
+          // Clear of the play button, which hangs under every reader's header.
+          marginInlineEnd: '60px',
           color: 'text.secondary',
         }}
       >

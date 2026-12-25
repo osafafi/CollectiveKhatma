@@ -62,38 +62,47 @@ describe('Wird data adapter', () => {
     expect(commit).toHaveBeenCalledTimes(1);
   });
 
-  it('writes one immutable day and increments the Wird counter', async () => {
-    const wird: Omit<Khatma, 'id'> = {
-      kind: 'wird',
-      seriesId: 'series-wird',
-      seriesName: 'ورد الملك',
-      seriesNumber: 1,
-      totalPages: 3,
-      scope: { kind: 'surahs', surahIds: [67] },
-      memberIds: ['p1'],
-      pastMemberIds: [],
-      capacities: { p1: { pages: 0, surahs: 0, juz: 0 } },
-      status: 'active',
-      remainingPages: [562, 563, 564],
-      roundCount: 4,
-      completionCount: 4,
-      duaReciterId: '',
-      createdAt: 1,
-    };
-    const set = vi.fn();
-    const update = vi.fn();
+  const dailyWird: Omit<Khatma, 'id'> = {
+    kind: 'wird',
+    seriesId: 'series-wird',
+    seriesName: 'ورد الملك',
+    seriesNumber: 1,
+    totalPages: 3,
+    scope: { kind: 'surahs', surahIds: [67] },
+    memberIds: ['p1'],
+    pastMemberIds: [],
+    capacities: { p1: { pages: 0, surahs: 0, juz: 0 } },
+    status: 'active',
+    remainingPages: [562, 563, 564],
+    roundCount: 4,
+    completionCount: 4,
+    duaReciterId: '',
+    createdAt: 1,
+  };
+
+  /** A transaction over Wird `w1`, with `roster` as member p1's stored document. */
+  function completionTransaction(roster?: Record<string, unknown>) {
     const tx = {
-      get: vi.fn(async (ref: { path: string }) =>
-        ref.path.endsWith('/w1')
-          ? { exists: (): boolean => true, data: () => wird }
-          : { exists: (): boolean => false },
-      ),
-      set,
-      update,
+      get: vi.fn(async (ref: { path: string }) => {
+        if (ref.path.endsWith('/w1')) {
+          return { exists: (): boolean => true, data: () => dailyWird };
+        }
+        if (roster && ref.path.endsWith('/roster/p1')) {
+          return { exists: (): boolean => true, data: () => roster };
+        }
+        return { exists: (): boolean => false };
+      }),
+      set: vi.fn(),
+      update: vi.fn(),
     };
     firestore.runTransaction.mockImplementation(
       async (_db: unknown, run: (transaction: typeof tx) => Promise<void>) => run(tx),
     );
+    return tx;
+  }
+
+  it('writes one immutable day and increments the Wird counter', async () => {
+    const { set, update } = completionTransaction();
 
     await completeWirdDay({
       wirdId: 'w1',
@@ -121,6 +130,28 @@ describe('Wird data adapter', () => {
     expect(update).toHaveBeenCalledWith(
       expect.objectContaining({ path: expect.stringContaining('/roster/p1') }),
       { completedPages: { union: [562, 563, 564] } },
+    );
+  });
+
+  it('starts the personal khatma again when the Wird pages complete it', async () => {
+    // Every page but the three of this Wird, read before: today completes it.
+    const others = Array.from({ length: 604 }, (_, index) => index + 1).filter(
+      (page) => page < 562 || page > 564,
+    );
+    const { update } = completionTransaction({ completedPages: others });
+
+    await completeWirdDay({
+      wirdId: 'w1',
+      memberId: 'p1',
+      date: '2026-10-18',
+      completedAt: 1234,
+      contentKind: 'quran',
+      pages: [562, 563, 564],
+    });
+
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ path: expect.stringContaining('/roster/p1') }),
+      { completedPages: [], coverageCycles: 1 },
     );
   });
 

@@ -123,7 +123,8 @@ Component recipes:
   the inline end (top-left in RTL). It is a zero-height sticky layer
   (`recitationDockLayout.top`: 8px below the safe area), so it floats over the
   page instead of pushing it down and never sits near the page nav or the tab
-  bar; the reader decides where in the flow it rests. The visible control
+  bar; the reader decides where it rests (every reader hangs it under its
+  sticky top bar). The visible control
   carries `data-recitation-dock` so scrolling code can measure what it covers.
   Verse buttons follow the page nav's book order
   (previous on the right) with mirrored skip icons. `QariPicker`,
