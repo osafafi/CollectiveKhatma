@@ -20,3 +20,4 @@
   2026-12-25 10:06 | Codex | Verified 390px light and dark and 320px layouts. Tightened swap labels and collapsed creation capacities. Updated both docs.
   2026-12-25 10:07 | Codex | 79 focused tests passed. 48 phone states checked with no horizontal overflow. Removed screenshots and stopped Vite.
   2026-12-25 10:09 | Codex | Final checks passed for types, lint, format, admin icons, build, service worker and docs. Vitest 609 passed, 4 skipped, 1 member-reader swipe failure reproduced alone at line 476. npm check requires Vite runner workaround.
+  2026-12-25 10:17 | Claude | Merged Codex 6a and 6b, rebuilt the swipe as a carousel, polished member screens, swept old icons, updated docs, full check green (610 tests), before/after gallery created as an artifact.
