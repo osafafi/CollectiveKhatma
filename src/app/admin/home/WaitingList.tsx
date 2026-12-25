@@ -68,8 +68,7 @@ export function ReaderList({
               <Typography component="span" variant="body2" color="text.secondary">
                 {labels.roundWord} {toWesternDigits(record.round)} ·{' '}
                 <Box
-                  component="bdi"
-                  dir="ltr"
+                  component="span"
                   sx={{ fontWeight: 800, color: 'primary.main', fontSize: '1rem' }}
                 >
                   {formatPageRanges(record.pages)}
