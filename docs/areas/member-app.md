@@ -368,6 +368,9 @@ Hard rules:
   one, so the neighbour is in view before anything turns. On release, a drag
   past about a quarter of the page width (110px at most) or a quick flick
   slides the rest of the way and then turns; anything shorter slides back.
+  The neighbours wait a gutter (`PAGE_GAP_PX`) away from the open page, so two
+  pages never touch text to text while they slide; on the spine side the gutter
+  shows the fold of the book (`PageGutter`, shaded with `pageSpineShade`).
   Where the reader has no page that way the strip barely gives. The neighbour
   is drawn where the new page's top will be, and the frame resets the strip
   and scrolls to the top in the same commit that shows the new page, so the
