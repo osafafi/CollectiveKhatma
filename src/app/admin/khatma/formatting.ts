@@ -1,19 +1,4 @@
-import { toWesternDigits } from '@/content/quran/symbols';
 import { strings } from '@/content/strings.ar';
-import type { RoundChunk } from '@/domain/types';
-
-/** Count plus first-last page numbers for one assigned chunk. */
-export function chunkSpan(chunk: RoundChunk): string {
-  const count = chunk.pages.length;
-  const word = count === 1 ? strings.member.pageWord : strings.member.pagesWord;
-  const first = chunk.pages[0];
-  const last = chunk.pages[count - 1];
-  const span =
-    first === undefined || last === undefined || first === last
-      ? toWesternDigits(first ?? 0)
-      : `${toWesternDigits(first)}–${toWesternDigits(last)}`;
-  return `${toWesternDigits(count)} ${word} (${span})`;
-}
 
 /** Clamp a text numeric field to a non-negative integer. */
 export function toCount(value: string): number {

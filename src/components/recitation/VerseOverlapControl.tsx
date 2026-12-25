@@ -1,5 +1,4 @@
-import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
-import StopRoundedIcon from '@mui/icons-material/StopRounded';
+import { AppIcon } from '@/components/icons';
 import { Box, CircularProgress, Stack, Typography } from '@mui/material';
 import { AppButton, AppSliderField } from '@/components/primitives';
 import { VERSE_OVERLAP_MS } from '@/content/quran/recitation';
@@ -82,9 +81,9 @@ export function VerseOverlapControl({
               testing && testLoading ? (
                 <CircularProgress size={18} color="inherit" aria-hidden="true" />
               ) : testing ? (
-                <StopRoundedIcon />
+                <AppIcon name="stop" selected />
               ) : (
-                <PlayArrowRoundedIcon />
+                <AppIcon name="play" selected />
               )
             }
           >

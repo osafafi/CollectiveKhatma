@@ -1,4 +1,4 @@
-import type { IconName } from '@/components/icons';
+import type { AppIconName } from '@/components/icons';
 
 /**
  * One navigation destination in the responsive shell.
@@ -8,8 +8,8 @@ import type { IconName } from '@/components/icons';
  * shared layout knowing their route shapes.
  */
 export interface ShellTab<R> {
-  /** Icon file base name under `public/icons/` (see {@link NavIcon}). */
-  readonly iconName: IconName;
+  /** Glyph of the shared icon set (see {@link NavIcon}). */
+  readonly iconName: AppIconName;
   /** Arabic label, sourced from `strings.ar.ts` (no hardcoded copy). */
   readonly label: string;
   /** Typed destination this tab links to. */

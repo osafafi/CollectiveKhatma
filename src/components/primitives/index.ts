@@ -1,6 +1,10 @@
 export { CountUp, type CountUpProps } from './CountUp';
 export { AppButton } from './AppButton';
+export { BookmarkRibbon } from './BookmarkRibbon';
+export type { BookmarkRibbonProps, BookmarkRibbonTone } from './BookmarkRibbon';
 export type { AppButtonProps } from './AppButton';
+export { CardIcon } from './CardIcon';
+export type { CardIconTone } from './CardIcon';
 export { CollapsibleCard } from './CollapsibleCard';
 export type { CollapsibleCardProps } from './CollapsibleCard';
 export { ConfirmationDialog } from './ConfirmationDialog';

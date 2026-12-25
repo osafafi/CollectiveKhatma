@@ -167,6 +167,7 @@ describe('admin application integration', () => {
     expect(await screen.findByRole('heading', { name: 'أهل القرآن 1' })).toBeVisible();
 
     // Editing the series name on the detail route saves through renameSeries.
+    await harness.user.click(screen.getByText(strings.admin.editKhatmaHeading));
     const editName = screen.getByLabelText(strings.admin.seriesNamePlaceholder);
     await harness.user.clear(editName);
     await harness.user.type(editName, 'أهل الذكر');

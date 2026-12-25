@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
-import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
+import { AppIcon } from '@/components/icons';
 import { Box, Stack, Typography } from '@mui/material';
 import {
   selectAssignmentsForKhatma,
@@ -249,6 +248,8 @@ function AssignedReaderCore({
           onTurn={(turn) => go(index + (turn === 'next' ? 1 : -1))}
           canNext={index < pages.length - 1}
           canPrev={index > 0}
+          nextPage={pages[index + 1]}
+          prevPage={pages[index - 1]}
         >
           <QuranPageContent
             {...insight.pageProps}
@@ -445,7 +446,7 @@ function FinishFooter({
           fontWeight: 600,
         }}
       >
-        <CheckRoundedIcon aria-hidden="true" fontSize="small" />
+        <AppIcon name="check" size={20} />
         {strings.member.doneToday}
       </NoticeBanner>
     );
@@ -467,7 +468,7 @@ function FinishFooter({
         hero
         gold
         aria-busy={finish.isPending}
-        startIcon={<CheckRoundedIcon />}
+        startIcon={<AppIcon name="check" />}
         disabled={finish.isPending}
         onClick={finish.run}
       >
@@ -506,7 +507,7 @@ function ReaderNoticeView({ khatmaId, message }: { khatmaId: string; message: st
         quiet
         variant="text"
         href={memberHash.khatma(khatmaId)}
-        startIcon={<ChevronRightRoundedIcon />}
+        startIcon={<AppIcon name="chevron-right" />}
         sx={{ alignSelf: 'start' }}
       >
         {strings.member.back}

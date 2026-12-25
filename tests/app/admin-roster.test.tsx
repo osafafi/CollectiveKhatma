@@ -66,8 +66,46 @@ function renderRoster(
 }
 
 describe('admin Roster', () => {
-  it('lists every member, whether enabled or paused', () => {
-    renderRoster([amina, maryam]);
+  const manage = (person: Person) =>
+    screen.getByRole('button', { name: strings.admin.manageMember + ': ' + person.name });
+  it('keeps paused names struck through and described before and after expansion', async () => {
+    const { user } = renderRoster([maryam, amina]);
+    const paused = manage(maryam);
+    expect(
+      screen.getAllByRole('button', { name: new RegExp(strings.admin.manageMember) }),
+    ).toEqual([manage(amina), paused]);
+    expect(paused).toHaveAccessibleDescription(strings.admin.disabledBadge);
+    expect(within(paused).getByText(maryam.name)).toHaveStyle({
+      textDecoration: 'line-through',
+    });
+    await user.click(paused);
+    expect(paused).toHaveAttribute('aria-expanded', 'true');
+    expect(paused).toHaveAccessibleDescription(strings.admin.disabledBadge);
+    expect(within(paused).getByText(maryam.name)).toHaveStyle({
+      textDecoration: 'line-through',
+    });
+  });
+
+  it('filters by state with controls initially closed', async () => {
+    const { user } = renderRoster([amina, maryam]);
+    expect(within(manage(amina)).getByText(strings.admin.activeBadge)).toBeVisible();
+    expect(within(manage(maryam)).getByText(strings.admin.disabledBadge)).toBeVisible();
+    expect(
+      screen.queryByRole('group', { name: strings.admin.pagesPerDayLabel }),
+    ).toBeNull();
+    await user.click(
+      screen.getByRole('button', { name: strings.admin.filterPaused + ' 1' }),
+    );
+    expect(screen.queryByText('Amina')).toBeNull();
+    await user.click(
+      screen.getByRole('button', { name: strings.admin.filterActive + ' 1' }),
+    );
+    expect(screen.queryByText('Maryam')).toBeNull();
+  });
+  it('lists every member, whether enabled or paused', async () => {
+    const { user } = renderRoster([amina, maryam]);
+    await user.click(manage(amina));
+    await user.click(manage(maryam));
 
     expect(
       screen.getByRole('heading', { name: strings.admin.rosterHeading }),
@@ -77,33 +115,27 @@ describe('admin Roster', () => {
     // toggle is what carries her state.
     const aminaRow = screen.getByText('Amina').closest('li')!;
     const maryamRow = screen.getByText('Maryam').closest('li')!;
-    const aminaActions = aminaRow.querySelector<HTMLElement>(
-      '[data-roster-row-section="actions"]',
-    )!;
-    const aminaMember = aminaRow.querySelector<HTMLElement>(
-      '[data-roster-row-section="member"]',
-    )!;
     expect(
-      within(aminaActions).getByRole('button', {
+      within(aminaRow).getByRole('button', {
         name: `${strings.admin.rename}: ${amina.name}`,
       }),
     ).toBeVisible();
     expect(
-      within(aminaActions).getByRole('button', {
+      within(aminaRow).getByRole('button', {
         name: `${strings.admin.remove}: ${amina.name}`,
       }),
     ).toBeVisible();
     expect(
-      within(aminaActions).getByLabelText(`${strings.admin.reliabilityScore}: 0 / 10`),
+      within(aminaRow).getByLabelText(`${strings.admin.reliabilityScore}: 0 / 10`),
     ).toBeVisible();
-    expect(within(aminaMember).getByText('Amina')).toBeVisible();
+    expect(within(aminaRow).getByText('Amina')).toBeVisible();
     expect(
-      within(aminaMember).getByRole('group', {
+      within(aminaRow).getByRole('group', {
         name: strings.admin.pagesPerDayLabel,
       }),
     ).toBeVisible();
     expect(
-      within(aminaMember).getByRole('button', { name: strings.admin.disable }),
+      within(aminaRow).getByRole('button', { name: strings.admin.disable }),
     ).toBeVisible();
     expect(
       within(maryamRow).getByRole('button', { name: strings.admin.enable }),
@@ -303,6 +335,8 @@ describe('admin Roster', () => {
   it('steps pages/round through updatePerson and floors the decrement at 1', async () => {
     const { user, operations } = renderRoster([amina, maryam]);
 
+    await user.click(manage(amina));
+    await user.click(manage(maryam));
     // Amina (2 pages) increments to 3.
     const aminaRow = screen.getByText('Amina').closest('li')!;
     await user.click(
@@ -323,6 +357,7 @@ describe('admin Roster', () => {
 
   it('toggles enablement through updatePerson', async () => {
     const { user, operations } = renderRoster([amina]);
+    await user.click(manage(amina));
 
     await user.click(screen.getByRole('button', { name: strings.admin.disable }));
     expect(operations.updatePerson).toHaveBeenCalledWith('p1', { enabled: false });
@@ -330,6 +365,7 @@ describe('admin Roster', () => {
 
   it('renames from an icon-triggered modal and blocks an existing normalized name', async () => {
     const { user, operations } = renderRoster([amina, maryam]);
+    await user.click(manage(amina));
 
     await user.click(
       screen.getByRole('button', { name: `${strings.admin.rename}: ${amina.name}` }),
@@ -360,6 +396,7 @@ describe('admin Roster', () => {
 
   it('removes a member only after the confirmation is approved', async () => {
     const { user, operations } = renderRoster([amina]);
+    await user.click(manage(amina));
 
     await user.click(
       screen.getByRole('button', { name: `${strings.admin.remove}: ${amina.name}` }),
@@ -378,9 +415,21 @@ describe('admin Roster', () => {
     expect(operations.removePerson).toHaveBeenCalledWith('p1');
   });
 
+  it('keeps the draft after a failed add', async () => {
+    const { user, operations } = renderRoster([amina]);
+    operations.addPerson.mockRejectedValueOnce(new Error('offline'));
+    await user.click(screen.getByRole('button', { name: strings.admin.addPerson }));
+    const field = screen.getByLabelText(strings.admin.namePlaceholder);
+    await user.type(field, 'Sara');
+    await user.click(screen.getByRole('button', { name: strings.admin.addPerson }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(strings.admin.saveError);
+    expect(field).toHaveValue('Sara');
+  });
   it('validates the add form and only writes a unique, trimmed member', async () => {
     const { user, operations } = renderRoster([amina]);
 
+    expect(screen.queryByLabelText(strings.admin.namePlaceholder)).toBeNull();
+    await user.click(screen.getByRole('button', { name: strings.admin.addPerson }));
     const addButton = screen.getByRole('button', { name: strings.admin.addPerson });
 
     // Blank name is rejected before any write.
@@ -411,7 +460,8 @@ describe('admin Roster', () => {
       pagesPerDay: 2,
     });
     // Name/note reset on success (no lingering validation alert).
-    expect(nameField).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: strings.admin.addPerson }));
+    expect(screen.getByLabelText(strings.admin.namePlaceholder)).toHaveValue('');
     expect(screen.getByLabelText(strings.settings.avatarLabel)).toHaveValue('');
     expect(screen.queryByRole('alert')).toBeNull();
   });

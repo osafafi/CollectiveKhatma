@@ -30,10 +30,12 @@ Hard rules:
   per-round page capacity, per-reader target khatma, reliability grade,
   pending-page policy, and skipped-reader details live
   in collapsed optional sections so the common path remains short.
-- The round-control dialog has no flat visual sections: its shell, title,
-  summary, optional controls, proposed assignments and rows, skipped/release
-  notices, rollover confirmation, and action footer use the shared token-based
-  emerald/gold/card gradients to make section boundaries scannable.
+- Home and active detail share the compact series launcher. Preparation is
+  outlined while any active round in that series has pending pages and filled
+  once all are clear. Detail retains the same legacy history when needed.
+  The dialog keeps confirmation in the footer. Proposed rows show avatar,
+  recipient, exact ranges and destination. Skipped readers have a counted
+  disclosure and the optional adjustment editor starts collapsed.
 - An assignment row offers “swap pages with” only when another proposed
   recipient is in the same khatma and has exactly equal loose-page, Surah, and
   Juz capacity settings. The admin swaps whole proposed chunks;
@@ -47,13 +49,28 @@ Hard rules:
 - Round controls wait for active assignments. New-round preparation additionally
   waits for historical assignment listeners only for a series with readers whose
   distribution grade is still missing.
-- Dashboard warnings are grouped per khatma in a count-labelled accordion that
-  is collapsed by default.
-- Each dashboard khatma groups retained round assignments into separate
-  count-labelled, collapsed pending and completed accordions. Pending rows show
-  the member's latest readable assignment; completed rows do the same, even when
-  that assignment belongs to an older round. Both show the actual round, member
-  avatar/name, and exact page ranges. Released chunks appear in neither list.
+- Home starts with jump controls for distinct waiting readers, active khatmas
+  and per-khatma warnings. The warning shortcut targets the first flagged
+  khatma. Active daily Wirds have separate blue rows at the end.
+- Pending readers are always visible, grouped by active khatma. The waiting
+  list and Arabic reminders use the same roundReaderRecords. Held pages
+  combine under the latest pending round. Released chunks never appear.
+  Share one khatma or all through the native share sheet. Cancellation
+  does nothing. Unavailable or failed sharing falls back to clipboard with
+  visible feedback. No warnings, scores or notes are shared. Sharing and
+  the all-read celebration wait for roster and active assignment snapshots.
+- Each series shares one set of planner controls. Each active khatma shows
+  progress and reader counts. Completed readers and warnings open from
+  count chips and the page map starts collapsed. Completed rows show the
+  latest readable round even when older. Both lists include avatar, name,
+  actual round and exact page ranges.
+- Roster search combines with all, active and paused filters. Each compact
+  row shows avatar, name, state and a fixed-width reliability badge at the
+  far left. Paused names stay struck through when expanded and the status
+  chip describes the row button. Expand to change capacity,
+  pause or resume, rename or confirm removal. Add opens an inline form.
+  A failed add keeps the draft. Success clears name, note and avatar,
+  retaining capacity. The rename dialog follows member ID across snapshots.
 - Admin assignment subscriptions cover active khatmas plus open detail. Home
   retains completed-khatma assignment subscriptions only while an active series
   needs a legacy distribution grade. The roster retains completed assignment
@@ -71,12 +88,29 @@ Hard rules:
   date and dua reciter.
 - The feedback listener is retained only by the mounted admin shell. Its header
   badge counts unread messages; the top drawer lists every message and supports
-  read/unread, clipboard copy, and confirmed deletion. Drawer height is controlled
+  labelled read/unread, clipboard copy, and confirmed deletion. Drawer height is controlled
   by `ADMIN_FEEDBACK_DRAWER_HEIGHT_PERCENT` (default 70).
 - The Khatmas route starts with a shared create action, then shows independently
   collapsible Khatma and Wird lists. The Khatma list hides completed rounds
   already represented by a later or active round, retaining only the last round
-  of a fully ended series.
+  of a fully ended series. Active entries show round, pending reader count
+  and progress. Archived Wirds and completed khatmas keep a status label.
+- Creation opens a full-screen dialog on phones with a fixed action footer.
+  Cancel retains the route draft. The date shows today without overriding the
+  default creation timestamp until edited. Scope uses Western digits. Select
+  all includes visibly paused members and preserves existing capacity edits.
+  The roster and admin member choices (including Wird, reciter, remainder
+  and planner participation) use `activeFirst` and `MemberName`. Active members
+  precede paused members in stable order. Only the name is struck through.
+  Display order does not change bulk selection, default capacities or planning.
+  Add-member still excludes paused people.
+- Detail keeps metadata and Wird editing collapsed. The shared Wird picker
+  searches Surahs by name or number and Juz by number. Selected chips stay
+  removable when search closes. Active khatma rows show the latest readable
+  round, exact ranges, state and warnings. Expand to manage a member.
+- Settings groups reading, appearance and content in that order. Section
+  labels, reading scale, prayer editors and daily prayer rows use decorative
+  icons alongside their existing labels.
 - The shell hero owns the route title as the page `h1` (pages dropped their own
   heading; the khatma detail keeps its series-name `h1`) and hosts the feedback
   bell in its action slot.

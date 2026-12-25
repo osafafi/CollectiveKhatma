@@ -1,7 +1,13 @@
-import { useMemo, useState, type MouseEvent, type ReactNode } from 'react';
-import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
-import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
+import {
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
+import { AppIcon } from '@/components/icons';
 import { Box, GlobalStyles, Stack, Typography, type Theme } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import { MushafPageSkeleton } from '@/components/feedback';
 import { recitationDockLayout } from '@/components/navigation/layoutContracts';
 import { AppButton } from '@/components/primitives';
@@ -11,8 +17,8 @@ import { splitSajdaPhrase } from '@/content/quran/sajda';
 import { strings } from '@/content/strings.ar';
 import { useAyahLongPress } from './insight/useAyahLongPress';
 import { mushafSide, pageEdgeLines } from './readerPaging';
-import { usePageSwipe, type PageTurn } from './usePageSwipe';
-import type { LoadedQuranPage } from './useQuranPage';
+import { PAGE_GAP_PX, usePageSwipe, type PageTurn } from './usePageSwipe';
+import { useQuranPage, type LoadedQuranPage } from './useQuranPage';
 
 /**
  * Shared building blocks for the mushaf readers. Each reader owns its current
@@ -133,7 +139,7 @@ export function ReaderNav({
       <AppButton
         onClick={onPrev}
         disabled={atStart}
-        startIcon={<ChevronRightRoundedIcon />}
+        startIcon={<AppIcon name="chevron-right" />}
         sx={{ flex: 'none', opacity: atStart ? 0.4 : 1 }}
       >
         {strings.reader.prev}
@@ -182,7 +188,7 @@ export function ReaderNav({
       <AppButton
         onClick={onNext}
         disabled={atEnd}
-        endIcon={<ChevronLeftRoundedIcon />}
+        endIcon={<AppIcon name="chevron-left" />}
         sx={{ flex: 'none', opacity: atEnd ? 0.4 : 1 }}
       >
         {strings.reader.next}
@@ -194,7 +200,10 @@ export function ReaderNav({
 /** Width of one leaf in the page-edge stack: a hairline plus its paper. */
 const PAGE_EDGE_LEAF_PX = 3;
 /** How far the spine shade reaches into the page. */
-const PAGE_SPINE_SHADE_PX = 30;
+const PAGE_SPINE_SHADE_PX = 44;
+/** How dark the fold's shadows get, and how bright the bend of the sheet. */
+const FOLD_SHADOW = 0.34;
+const FOLD_HIGHLIGHT = 0.5;
 
 /**
  * Makes the page read as one side of an open mushaf, so a member following
@@ -207,10 +216,14 @@ const PAGE_SPINE_SHADE_PX = 30;
  * with logical properties and gradients with angles: the RTL stylis pass flips
  * neither, which keeps a right-hand page on the right.
  *
- * With `onTurn`, a sideways swipe turns the page (`usePageSwipe`), and a page
- * that replaces another slides in from the side it lies on: the next page from
- * the left, the previous one from the right. The first page shown does not
- * animate.
+ * With `onTurn`, a sideways swipe slides across the spine or folds the outer
+ * edge over a stationary neighbour. Both use one strip, the next page waiting
+ * off the left side and the previous one off the right (`nextPage`,
+ * `prevPage`), so the neighbour is in view while the finger is still down and
+ * the turn lands without a jump. The neighbours are drawn only once a touch
+ * has landed on the page. A page turned any other way (the buttons, the
+ * recitation) slides in from the side it lies on; the first page shown does
+ * not animate.
  */
 export function MushafPageFrame({
   page,
@@ -218,6 +231,8 @@ export function MushafPageFrame({
   onTurn,
   canNext = false,
   canPrev = false,
+  nextPage,
+  prevPage,
   position = page,
 }: {
   page: number;
@@ -232,14 +247,113 @@ export function MushafPageFrame({
   onTurn?: (turn: PageTurn) => void;
   canNext?: boolean;
   canPrev?: boolean;
+  /** The mushaf pages a swipe would bring in, shown while the finger drags. */
+  nextPage?: number;
+  prevPage?: number;
 }) {
-  const swipeHandlers = usePageSwipe({ onTurn, canNext, canPrev });
+  // Neighbours cost two more pages of layout, so they wait for a first touch.
+  const [armed, setArmed] = useState(false);
+  // A swipe has already slid the new page into place: it must not slide again.
+  const [swiped, setSwiped] = useState(false);
+  const side = mushafSide(page);
+  const swipe = usePageSwipe({
+    side,
+    onTurn: onTurn
+      ? (turn) => {
+          setSwiped(true);
+          onTurn(turn);
+        }
+      : undefined,
+    canNext,
+    canPrev,
+    onArm: () => setArmed(true),
+  });
   const [shown, setShown] = useState<{ at: number; turn?: PageTurn }>({
     at: position,
   });
   const turn: PageTurn | undefined =
-    shown.at === position ? shown.turn : position > shown.at ? 'next' : 'prev';
-  if (shown.at !== position) setShown({ at: position, turn });
+    shown.at === position
+      ? shown.turn
+      : swiped
+        ? undefined
+        : position > shown.at
+          ? 'next'
+          : 'prev';
+  if (shown.at !== position) {
+    setShown({ at: position, turn });
+    if (swiped) setSwiped(false);
+  }
+  // The strip snaps back to rest in the commit that shows the new page; after
+  // a swipe the page opens at its top in that same commit, so the neighbour
+  // that slid in and the page that replaces it are in the same place.
+  const resetSwipe = swipe.reset;
+  useLayoutEffect(() => {
+    if (resetSwipe()) window.scrollTo({ top: 0 });
+  }, [resetSwipe, page, position]);
+  const lines = pageEdgeLines(page);
+
+  return (
+    <Box
+      data-mushaf-side={side}
+      data-page-edge-lines={lines}
+      {...swipe.handlers}
+      sx={{
+        position: 'relative',
+        mx: -4,
+        // Vertical scrolling and pinch stay the browser's; sideways is ours.
+        touchAction: onTurn ? 'pan-y pinch-zoom' : undefined,
+        // The neighbours wait just outside this box.
+        overflow: 'clip',
+        // Clip both leaves at the crease. Above a scrolled preview and below
+        // a short one this exposes the reader background, never the old text.
+        // usePageSwipe redraws the shapes for every frame, so nothing here
+        // has a transition.
+        '&[data-fold]': { overflowY: 'visible' },
+        '&[data-fold] [data-page-leaf="current"]': { clipPath: 'var(--fold-front)' },
+        '&:not([data-fold]) [data-page-fold]': { display: 'none' },
+        '&[data-fold="next"] [data-page-leaf="next"], &[data-fold="prev"] [data-page-leaf="prev"]':
+          {
+            insetInline: 0,
+            maxHeight: '100lvh',
+            overflow: 'clip',
+            clipPath: 'var(--fold-clip)',
+          },
+      }}
+    >
+      <Box data-page-track="" sx={{ position: 'relative', willChange: 'transform' }}>
+        {onTurn ? <PageGutter side={side} /> : null}
+        <PageLeaf page={page} turn={turn}>
+          {children}
+        </PageLeaf>
+        {armed && onTurn && canNext && nextPage !== undefined ? (
+          <PeekLeaf key={`next-${nextPage}`} page={nextPage} from="next" />
+        ) : null}
+        {armed && onTurn && canPrev && prevPage !== undefined ? (
+          <PeekLeaf key={`prev-${prevPage}`} page={prevPage} from="prev" />
+        ) : null}
+        {armed && onTurn ? <PageFold /> : null}
+      </Box>
+    </Box>
+  );
+}
+
+/**
+ * One side of the open book: the page's content between its stack of leaf
+ * edges (outer side) and the shade of the spine (inner side). As `peek` it is
+ * a neighbour parked off one side of the strip, for the eyes only.
+ */
+function PageLeaf({
+  page,
+  children,
+  turn,
+  peek,
+}: {
+  page: number;
+  children: ReactNode;
+  /** How this page arrived, for the slide-in when a button turned it. */
+  turn?: PageTurn | undefined;
+  peek?: PageTurn;
+}) {
   const side = mushafSide(page);
   const lines = pageEdgeLines(page);
   const edgeWidth = lines * PAGE_EDGE_LEAF_PX;
@@ -256,18 +370,27 @@ export function MushafPageFrame({
 
   return (
     <Box
-      data-mushaf-side={side}
-      data-page-edge-lines={lines}
-      {...swipeHandlers}
+      data-page-leaf={peek ?? 'current'}
+      aria-hidden={peek ? true : undefined}
+      inert={peek ? true : undefined}
       sx={(theme) => ({
         position: 'relative',
-        mx: -4,
         minHeight: '70svh',
-        // Vertical scrolling and pinch stay the browser's; sideways is ours.
-        touchAction: onTurn ? 'pan-y pinch-zoom' : undefined,
-        overflowX: 'clip',
         [`paddingInline${inner}`]: theme.spacing(4),
         [`paddingInline${outer}`]: `calc(${theme.spacing(3)} + ${edgeWidth}px)`,
+        ...(peek
+          ? {
+              position: 'absolute',
+              top: 'var(--peek-top, 0px)',
+              width: '100%',
+              // The next page lies to the left of this one: in RTL that is
+              // past the inline end, so its inline-start side meets our edge.
+              [peek === 'next' ? 'insetInlineStart' : 'insetInlineEnd']:
+                `calc(100% + ${PAGE_GAP_PX}px)`,
+              pointerEvents: 'none',
+              userSelect: 'none',
+            }
+          : null),
       })}
     >
       <Box
@@ -303,24 +426,161 @@ export function MushafPageFrame({
           WebkitMaskImage: fadeEnds,
         })}
       />
-      <Box
-        key={page}
-        data-page-content=""
-        data-page-turn={turn}
-        sx={(theme) => {
-          const { fast, easing } = theme.custom.motion;
-          return {
-            // The settle after a swipe that did not turn the page.
-            transition: `transform ${fast} ${easing}, opacity ${fast} ${easing}`,
-            '&[data-swiping]': { transition: 'none' },
-            '&[data-page-turn="next"]': { animation: `pageFromNext ${fast} ${easing}` },
-            '&[data-page-turn="prev"]': { animation: `pageFromPrev ${fast} ${easing}` },
-          };
-        }}
-      >
-        {children}
+      {peek ? (
+        children
+      ) : (
+        <Box
+          key={page}
+          data-page-content=""
+          data-page-turn={turn}
+          sx={(theme) => {
+            const { fast, easing } = theme.custom.motion;
+            return {
+              '&[data-page-turn="next"]': {
+                animation: `pageFromNext ${fast} ${easing}`,
+              },
+              '&[data-page-turn="prev"]': {
+                animation: `pageFromPrev ${fast} ${easing}`,
+              },
+            };
+          }}
+        >
+          {children}
+        </Box>
+      )}
+    </Box>
+  );
+}
+
+/**
+ * The fold of the book, drawn in the gap beside the open page's spine side: a
+ * valley of shade with a dark crease down the middle. It waits just outside
+ * the frame and comes into view with the page across the fold, so the two
+ * pages of a spread read as one open book. The outer side gets no fold: past
+ * it lies the next leaf, not the other half of this spread.
+ */
+function PageGutter({ side }: { side: 'right' | 'left' }) {
+  const inner = side === 'right' ? 'End' : 'Start';
+  return (
+    <Box
+      aria-hidden="true"
+      data-page-gutter=""
+      sx={(theme) => {
+        const shade = theme.custom.pageSpineShade;
+        const crease = alpha(theme.palette.common.black, 0.3);
+        return {
+          position: 'absolute',
+          insetBlock: 0,
+          [`insetInline${inner}`]: -PAGE_GAP_PX,
+          width: PAGE_GAP_PX,
+          pointerEvents: 'none',
+          backgroundColor: theme.custom.pageEdgePaper,
+          backgroundImage: [
+            `linear-gradient(90deg, transparent calc(50% - 1px), ${crease} 50%, transparent calc(50% + 1px))`,
+            `linear-gradient(90deg, ${shade}, ${crease} 50%, ${shade})`,
+          ].join(', '),
+        };
+      }}
+    />
+  );
+}
+
+/**
+ * A long strip laid along a line of the fold, for shading that runs beside
+ * it. It is centred on the fold layer's corner; the transform usePageSwipe
+ * sets moves that centre onto the line and turns the strip's own x axis
+ * across it, so a plain `90deg` gradient shades by distance from the line.
+ */
+function foldStrip(transform: string, gradient: string) {
+  return {
+    content: '""',
+    position: 'absolute',
+    top: 0,
+    insetInlineStart: 0,
+    width: 'var(--fold-reach, 0px)',
+    height: 'var(--fold-reach, 0px)',
+    marginTop: 'calc(var(--fold-reach, 0px) / -2)',
+    marginInlineStart: 'calc(var(--fold-reach, 0px) / -2)',
+    transform: `var(${transform}, none)`,
+    backgroundImage: gradient,
+  } as const;
+}
+
+/**
+ * The sheet being turned from the outer edge, in three layers over the two
+ * leaves: the shade the lifted sheet throws on the page it uncovers, the
+ * shadow under its free edge, and its paper back with a bright bend at the
+ * crease. Every shape arrives from usePageSwipe as a custom property in
+ * physical pixels, so the layer is laid out left to right whatever the page's
+ * direction.
+ */
+function PageFold() {
+  return (
+    <Box
+      aria-hidden="true"
+      data-page-fold=""
+      dir="ltr"
+      sx={(theme) => {
+        const { pageEdgePaper, pageEdgeLine } = theme.custom;
+        const dark = theme.palette.mode === 'dark';
+        const ink = theme.palette.common.black;
+        const shade = (strength: number) => alpha(ink, strength);
+        const light = alpha(theme.palette.common.white, dark ? 0.1 : FOLD_HIGHLIGHT);
+        const cast = dark ? FOLD_SHADOW * 1.6 : FOLD_SHADOW;
+        return {
+          position: 'absolute',
+          insetInline: 0,
+          top: 0,
+          height: '100%',
+          overflow: 'clip',
+          pointerEvents: 'none',
+          // The uncovered page is in shade right beside the crease.
+          '&::before': {
+            ...foldStrip(
+              '--fold-crease',
+              `linear-gradient(90deg, transparent calc(50% - var(--fold-bend, 0px) * 2.4), ${shade(cast * 0.45)} calc(50% - var(--fold-bend, 0px) * 0.7), ${shade(cast)} 50%, transparent 50%)`,
+            ),
+            opacity: 'var(--fold-light, 0)',
+          },
+          '& [data-fold-lift]': {
+            position: 'absolute',
+            inset: 0,
+            filter: `drop-shadow(0 calc(var(--fold-bend, 0px) * 0.15) calc(var(--fold-bend, 0px) * 0.6) rgb(0 0 0 / calc(${Math.min(0.9, cast * 1.5)} * var(--fold-light, 0))))`,
+          },
+          '& [data-fold-flap]': {
+            position: 'absolute',
+            inset: 0,
+            clipPath: 'var(--fold-flap, inset(50%))',
+            backgroundColor: pageEdgePaper,
+            // From the crease into the flap: the dark root of the bend, the
+            // light it catches, then paper that dims toward the far edge.
+            '&::before': foldStrip(
+              '--fold-crease',
+              `linear-gradient(90deg, transparent 50%, ${shade(0.2)} 50%, ${light} calc(50% + var(--fold-bend, 0px) * 0.45), transparent calc(50% + var(--fold-bend, 0px) * 1.5), transparent calc(50% + var(--fold-span, 0px) * 0.45), ${shade(dark ? 0.26 : 0.12)} calc(50% + var(--fold-span, 0px)))`,
+            ),
+            // The free edge: a thin line with a little shade leading up to it.
+            '&::after': foldStrip(
+              '--fold-edge',
+              `linear-gradient(90deg, transparent calc(50% - 14px), ${shade(dark ? 0.2 : 0.07)} calc(50% - 1px), ${pageEdgeLine} calc(50% - 1px), ${pageEdgeLine} 50%, transparent 50%)`,
+            ),
+          },
+        };
+      }}
+    >
+      <Box data-fold-lift="">
+        <Box data-fold-flap="" />
       </Box>
     </Box>
+  );
+}
+
+/** A neighbouring page, loaded and drawn beside the open one for the swipe. */
+function PeekLeaf({ page, from }: { page: number; from: PageTurn }) {
+  const loaded = useQuranPage(page);
+  return (
+    <PageLeaf page={page} peek={from}>
+      <QuranPageContent loaded={loaded} showSurahName />
+    </PageLeaf>
   );
 }
 
@@ -676,35 +936,14 @@ function SurahHeader({
   );
 }
 
-/** Two rotated gold squares + a center dot — the design's 8-point star. */
+/** The band's eight-point star, from the shared icon set. */
 function GoldStar() {
   return (
-    <Box
-      component="svg"
-      viewBox="0 0 32 32"
-      aria-hidden="true"
-      sx={{ width: 20, height: 20, flex: 'none', position: 'relative' }}
-    >
-      <Box component="rect" x={8} y={8} width={16} height={16} rx={2} sx={goldFill} />
-      <Box
-        component="rect"
-        x={8}
-        y={8}
-        width={16}
-        height={16}
-        rx={2}
-        transform="rotate(45 16 16)"
-        sx={goldFill}
-      />
-      <Box
-        component="circle"
-        cx={16}
-        cy={16}
-        r={6}
-        sx={(theme) => ({ fill: theme.palette.primary.dark })}
-      />
-    </Box>
+    <AppIcon
+      name="rosette"
+      size={20}
+      tone="gold"
+      sx={(theme) => ({ flex: 'none', position: 'relative', color: theme.custom.gold })}
+    />
   );
 }
-
-const goldFill = (theme: { custom: { gold: string } }) => ({ fill: theme.custom.gold });

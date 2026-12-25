@@ -1,12 +1,24 @@
+import { activeFirst } from '@/domain/memberOrder';
+import { MemberName } from '../MemberName';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
-import { Box, Stack, Typography } from '@mui/material';
+import { personAvatar } from '@/domain/personAppearance';
+import { todayIso } from '../todayIso';
+import {
+  Avatar,
+  Checkbox,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  useMediaQuery,
+  Stack,
+  Typography,
+} from '@mui/material';
 import { SeriesImagePicker } from '@/app/admin/SeriesImagePicker';
 import {
   AppButton,
-  AppCheckboxField,
   AppSelectField,
   AppTextField,
-  SurfaceCard,
   type SelectOption,
 } from '@/components/primitives';
 import { toWesternDigits } from '@/content/quran/symbols';
@@ -42,8 +54,11 @@ export function CreateKhatmaFields({
   onCreate,
   onCancel,
 }: CreateKhatmaFieldsProps) {
+  const phone = useMediaQuery('(max-width:599px)');
+  const all = roster.every((p) => draft.memberIds.has(p.id));
   const wird = draft.kind === 'wird';
-  const selected = roster.filter((person) => draft.memberIds.has(person.id));
+  const choices = [...roster].sort(activeFirst);
+  const selected = choices.filter((person) => draft.memberIds.has(person.id));
   const matchingSeries = findSeriesByName(khatmas, draft.seriesName, draft.kind);
   const matchingImageName = matchingSeries
     ? khatmas.find(
@@ -52,19 +67,22 @@ export function CreateKhatmaFields({
       )?.imageName
     : undefined;
 
-  const toggleMember = (person: Person, checked: boolean) => {
+  const toggleMembers = (people: readonly Person[], checked: boolean) => {
     setDraft((current) => {
       const memberIds = new Set(current.memberIds);
       const memberCaps = { ...current.memberCaps };
-      if (checked) {
-        memberIds.add(person.id);
-        memberCaps[person.id] =
-          memberIds.size === 1
-            ? { pages: 0, surahs: 0, juz: 1 }
-            : { pages: person.pagesPerDay, surahs: 0, juz: 0 };
-      } else {
-        memberIds.delete(person.id);
-        delete memberCaps[person.id];
+      for (const person of people) {
+        if (checked) {
+          if (memberIds.has(person.id)) continue;
+          memberIds.add(person.id);
+          memberCaps[person.id] =
+            memberIds.size === 1
+              ? { pages: 0, surahs: 0, juz: 1 }
+              : { pages: person.pagesPerDay, surahs: 0, juz: 0 };
+        } else {
+          memberIds.delete(person.id);
+          delete memberCaps[person.id];
+        }
       }
       return { ...current, memberIds, memberCaps };
     });
@@ -82,208 +100,275 @@ export function CreateKhatmaFields({
 
   const reciterOptions: SelectOption[] = [
     { value: '', label: strings.admin.reciterAuto },
-    ...selected.map((person) => ({ value: person.id, label: person.name })),
+    ...selected.map((person) => ({
+      value: person.id,
+      label: <MemberName person={person} />,
+    })),
   ];
   const reciterValue = draft.memberIds.has(draft.reciterId) ? draft.reciterId : '';
   const typeOptions: SelectOption[] = [
     { value: 'khatma', label: strings.admin.typeKhatma },
     { value: 'wird', label: strings.admin.typeWird },
   ];
-  const memberOptions: SelectOption[] = roster.map((person) => ({
+  const memberOptions: SelectOption[] = choices.map((person) => ({
     value: person.id,
-    label: person.enabled
-      ? `${person.emoji || ''} ${person.name}`
-      : `${person.emoji || ''} ${person.name} (${strings.admin.disabledBadge})`,
+    label: (
+      <span>
+        {person.emoji} <MemberName person={person} />
+      </span>
+    ),
   }));
 
   return (
-    <SurfaceCard
-      title={wird ? strings.admin.createWirdHeading : strings.admin.createHeading}
-      tone={wird ? 'wird' : 'default'}
-      sx={wird ? (theme) => ({ '& h2': { color: theme.custom.wirdInk } }) : undefined}
+    <Dialog
+      open
+      fullScreen={phone}
+      fullWidth
+      maxWidth="sm"
+      onClose={busy ? undefined : onCancel}
+      aria-labelledby="create-title"
     >
-      <Stack spacing={3}>
-        <AppSelectField
-          label={strings.admin.seriesTypeLabel}
-          value={draft.kind}
-          options={typeOptions}
-          onChange={(value) =>
-            setDraft((current) => ({
-              ...current,
-              kind: value as ReadingSeriesKind,
-              memberIds: new Set(),
-              memberCaps: {},
-              reciterId: '',
-            }))
-          }
-        />
-        <AppTextField
-          label={
-            draft.kind === 'wird'
-              ? strings.admin.wirdNamePlaceholder
-              : strings.admin.seriesNamePlaceholder
-          }
-          value={draft.seriesName}
-          onChange={(event) =>
-            setDraft((current) => ({ ...current, seriesName: event.target.value }))
-          }
-        />
-        <SeriesContinuationNote
-          khatmas={khatmas}
-          name={draft.seriesName}
-          kind={draft.kind}
-        />
-        <SeriesImagePicker
-          value={draft.imageName ?? matchingImageName ?? ''}
-          disabled={busy}
-          onChange={(imageName) => setDraft((current) => ({ ...current, imageName }))}
-        />
-
-        {draft.kind === 'khatma' ? (
-          <FieldGroup label={strings.admin.scopeLabel}>
-            <Typography>{strings.admin.fullQuranOnly}</Typography>
-          </FieldGroup>
-        ) : (
-          <FieldGroup label={strings.admin.wirdContentLabel}>
-            <WirdContentFields
-              draft={draft.wird}
-              surahs={surahs}
-              onChange={(wird) => setDraft((current) => ({ ...current, wird }))}
-            />
-          </FieldGroup>
-        )}
-
-        <FieldGroup
-          label={
-            draft.kind === 'wird'
-              ? strings.admin.wirdMemberLabel
-              : strings.admin.membersLabel
-          }
-        >
-          {roster.length === 0 ? (
-            <Typography color="text.secondary">{strings.admin.emptyRoster}</Typography>
-          ) : draft.kind === 'wird' ? (
-            <AppSelectField
-              label={strings.admin.wirdMemberLabel}
-              value={selected[0]?.id ?? ''}
-              options={[{ value: '', label: strings.admin.none }, ...memberOptions]}
-              onChange={(value) =>
-                setDraft((current) => ({
-                  ...current,
-                  memberIds: value ? new Set([value]) : new Set(),
-                  memberCaps: value ? { [value]: { pages: 0, surahs: 0, juz: 0 } } : {},
-                }))
-              }
-            />
-          ) : (
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
-              {roster.map((person) => (
-                <AppCheckboxField
-                  key={person.id}
-                  checked={draft.memberIds.has(person.id)}
-                  onChange={(checked) => toggleMember(person, checked)}
-                  label={
-                    person.enabled
-                      ? `${person.emoji || ''} ${person.name}`
-                      : `${person.emoji || ''} ${person.name} (${strings.admin.disabledBadge})`
-                  }
-                />
-              ))}
-            </Box>
-          )}
-        </FieldGroup>
-
-        {draft.kind === 'khatma' && selected.length > 0 ? (
-          <FieldGroup label={strings.admin.capacityLabel}>
-            <Stack spacing={2}>
-              {selected.map((person) => (
-                <CreateKhatmaCapacityRow
-                  key={person.id}
-                  person={person}
-                  capacity={requiredDraftCapacity(draft, person.id)}
-                  surahs={surahs}
-                  onChange={(patch) => setCapacity(person.id, patch)}
-                />
-              ))}
-            </Stack>
-          </FieldGroup>
-        ) : null}
-
-        {draft.kind === 'khatma' ? (
+      <DialogTitle
+        id="create-title"
+        sx={(theme) => ({
+          background: wird ? theme.custom.wirdHeroGrad : theme.custom.heroGrad,
+          color: theme.custom.heroInk,
+        })}
+      >
+        {wird ? strings.admin.createWirdHeading : strings.admin.createHeading}
+      </DialogTitle>
+      <DialogContent dividers sx={{ p: 4, '& .MuiInputBase-root': { minHeight: 44 } }}>
+        <Stack spacing={4} sx={{ pt: 1 }}>
           <AppSelectField
-            label={strings.admin.reciterLabel}
-            value={reciterValue}
-            options={reciterOptions}
+            label={strings.admin.seriesTypeLabel}
+            value={draft.kind}
+            options={typeOptions}
             onChange={(value) =>
-              setDraft((current) => ({ ...current, reciterId: value }))
-            }
-          />
-        ) : null}
-
-        <Stack direction="row" spacing={4} useFlexGap sx={{ flexWrap: 'wrap' }}>
-          <AppTextField
-            type="date"
-            label={strings.admin.createdDateLabel}
-            value={draft.createdDate}
-            fieldWidth={200}
-            onChange={(event) =>
-              setDraft((current) => ({ ...current, createdDate: event.target.value }))
-            }
-            slotProps={{ inputLabel: { shrink: true } }}
-          />
-          <AppTextField
-            type="number"
-            label={
-              draft.kind === 'wird'
-                ? strings.admin.wirdNumberLabel
-                : strings.admin.khatmaNumberLabel
-            }
-            value={draft.seriesNumberOverride}
-            fieldWidth={120}
-            onChange={(event) =>
               setDraft((current) => ({
                 ...current,
-                seriesNumberOverride: event.target.value,
+                kind: value as ReadingSeriesKind,
+                memberIds: new Set(),
+                memberCaps: {},
+                reciterId: '',
               }))
             }
-            slotProps={{ htmlInput: { min: 1, inputMode: 'numeric' } }}
           />
-        </Stack>
-
-        <Stack
-          direction="row"
-          spacing={2}
-          useFlexGap
-          sx={{ alignItems: 'center', flexWrap: 'wrap' }}
-        >
-          <AppButton
+          <AppTextField
+            label={
+              draft.kind === 'wird'
+                ? strings.admin.wirdNamePlaceholder
+                : strings.admin.seriesNamePlaceholder
+            }
+            value={draft.seriesName}
+            onChange={(event) =>
+              setDraft((current) => ({ ...current, seriesName: event.target.value }))
+            }
+          />
+          <SeriesContinuationNote
+            khatmas={khatmas}
+            name={draft.seriesName}
+            kind={draft.kind}
+          />
+          <SeriesImagePicker
+            value={draft.imageName ?? matchingImageName ?? ''}
             disabled={busy}
-            onClick={onCreate}
-            sx={
-              wird
-                ? (theme) => ({
-                    '&:not(.Mui-disabled)': {
-                      background: theme.custom.wirdHeroGrad,
-                      color: theme.custom.heroInk,
-                    },
-                  })
-                : undefined
+            onChange={(imageName) => setDraft((current) => ({ ...current, imageName }))}
+          />
+
+          {draft.kind === 'khatma' ? (
+            <FieldGroup label={strings.admin.scopeLabel}>
+              <Typography>{strings.admin.fullQuranOnly}</Typography>
+            </FieldGroup>
+          ) : (
+            <FieldGroup label={strings.admin.wirdContentLabel}>
+              <WirdContentFields
+                draft={draft.wird}
+                surahs={surahs}
+                onChange={(wird) => setDraft((current) => ({ ...current, wird }))}
+              />
+            </FieldGroup>
+          )}
+
+          <FieldGroup
+            label={
+              draft.kind === 'wird'
+                ? strings.admin.wirdMemberLabel
+                : strings.admin.membersLabel
             }
           >
-            {wird ? strings.admin.createWirdButton : strings.admin.createButton}
-          </AppButton>
-          <AppButton variant="text" quiet color="inherit" onClick={onCancel}>
-            {strings.admin.cancel}
-          </AppButton>
-        </Stack>
+            {roster.length === 0 ? (
+              <Typography color="text.secondary">{strings.admin.emptyRoster}</Typography>
+            ) : draft.kind === 'wird' ? (
+              <AppSelectField
+                label={strings.admin.wirdMemberLabel}
+                value={selected[0]?.id ?? ''}
+                options={[{ value: '', label: strings.admin.none }, ...memberOptions]}
+                onChange={(value) =>
+                  setDraft((current) => ({
+                    ...current,
+                    memberIds: value ? new Set([value]) : new Set(),
+                    memberCaps: value ? { [value]: { pages: 0, surahs: 0, juz: 0 } } : {},
+                  }))
+                }
+              />
+            ) : (
+              <Stack>
+                <Stack
+                  direction="row"
+                  sx={{ alignItems: 'center', justifyContent: 'space-between' }}
+                >
+                  <Typography role="status" variant="body2">
+                    {strings.admin.chosenMembers}{' '}
+                    <bdi dir="ltr">
+                      {toWesternDigits(selected.length)} /{' '}
+                      {toWesternDigits(roster.length)}
+                    </bdi>
+                  </Typography>
+                  <AppButton variant="text" onClick={() => toggleMembers(roster, !all)}>
+                    {all ? strings.admin.clearSelection : strings.admin.selectEveryone}
+                  </AppButton>
+                </Stack>
+                {choices.map((person) => (
+                  <Stack
+                    key={person.id}
+                    component="label"
+                    direction="row"
+                    sx={(theme) => ({
+                      alignItems: 'center',
+                      gap: 2,
+                      minHeight: 52,
+                      cursor: 'pointer',
+                      borderBlockStart: '1px solid',
+                      borderColor: 'divider',
+                      bgcolor: draft.memberIds.has(person.id)
+                        ? theme.custom.emeraldSoft
+                        : undefined,
+                    })}
+                  >
+                    <Checkbox
+                      checked={draft.memberIds.has(person.id)}
+                      onChange={(_, checked) => toggleMembers([person], checked)}
+                    />
+                    <Avatar
+                      aria-hidden
+                      sx={{
+                        width: 32,
+                        height: 32,
+                        fontSize: '1rem',
+                        bgcolor: 'background.paper',
+                        color: 'text.primary',
+                      }}
+                    >
+                      {personAvatar(person)}
+                    </Avatar>
+                    <Typography
+                      sx={{
+                        color: person.enabled ? 'text.primary' : 'text.secondary',
+                        overflowWrap: 'anywhere',
+                      }}
+                    >
+                      <MemberName person={person} />
+                    </Typography>
+                  </Stack>
+                ))}
+              </Stack>
+            )}
+          </FieldGroup>
 
-        {error ? (
-          <Typography role="alert" color="error.main">
-            {error}
-          </Typography>
-        ) : null}
-      </Stack>
-    </SurfaceCard>
+          {draft.kind === 'khatma' && selected.length > 0 ? (
+            <FieldGroup label={strings.admin.capacityLabel}>
+              <Stack spacing={2}>
+                {selected.map((person) => (
+                  <CreateKhatmaCapacityRow
+                    key={person.id}
+                    person={person}
+                    capacity={requiredDraftCapacity(draft, person.id)}
+                    surahs={surahs}
+                    onChange={(patch) => setCapacity(person.id, patch)}
+                  />
+                ))}
+              </Stack>
+            </FieldGroup>
+          ) : null}
+
+          {draft.kind === 'khatma' ? (
+            <AppSelectField
+              label={strings.admin.reciterLabel}
+              value={reciterValue}
+              options={reciterOptions}
+              onChange={(value) =>
+                setDraft((current) => ({ ...current, reciterId: value }))
+              }
+            />
+          ) : null}
+
+          <Stack direction="row" spacing={4} useFlexGap sx={{ flexWrap: 'wrap' }}>
+            <AppTextField
+              type="date"
+              label={strings.admin.createdDateLabel}
+              value={draft.createdDate || todayIso()}
+              fieldWidth={200}
+              onChange={(event) =>
+                setDraft((current) => ({ ...current, createdDate: event.target.value }))
+              }
+              slotProps={{ inputLabel: { shrink: true } }}
+            />
+            <AppTextField
+              type="number"
+              label={
+                draft.kind === 'wird'
+                  ? strings.admin.wirdNumberLabel
+                  : strings.admin.khatmaNumberLabel
+              }
+              value={draft.seriesNumberOverride}
+              fieldWidth={120}
+              onChange={(event) =>
+                setDraft((current) => ({
+                  ...current,
+                  seriesNumberOverride: event.target.value,
+                }))
+              }
+              slotProps={{ htmlInput: { min: 1, inputMode: 'numeric' } }}
+            />
+          </Stack>
+        </Stack>
+      </DialogContent>
+      {error && (
+        <Typography role="alert" color="error.main" sx={{ px: 4, pt: 2 }}>
+          {error}
+        </Typography>
+      )}
+      <DialogActions
+        sx={{ p: 4, paddingBlockEnd: 'max(16px, env(safe-area-inset-bottom))' }}
+      >
+        <AppButton
+          fullWidth
+          disabled={busy}
+          onClick={onCreate}
+          sx={
+            wird
+              ? (theme) => ({
+                  '&:not(.Mui-disabled)': {
+                    background: theme.custom.wirdHeroGrad,
+                    color: theme.custom.heroInk,
+                  },
+                })
+              : undefined
+          }
+        >
+          {wird ? strings.admin.createWirdButton : strings.admin.createButton}
+        </AppButton>
+        <AppButton
+          disabled={busy}
+          variant="text"
+          quiet
+          color="inherit"
+          onClick={onCancel}
+        >
+          {strings.admin.cancel}
+        </AppButton>
+      </DialogActions>
+    </Dialog>
   );
 }
 
@@ -313,7 +398,7 @@ function SeriesContinuationNote({
 function FieldGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Stack spacing={1}>
-      <Typography component="span" color="text.secondary">
+      <Typography component="h3" variant="h3">
         {label}
       </Typography>
       {children}

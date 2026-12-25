@@ -108,6 +108,8 @@ export function BrowseReaderPage({ page: routePage }: { page: number | undefined
           onTurn={(turn) => goToPage(page + (turn === 'next' ? 1 : -1))}
           canNext={page < TOTAL_PAGES}
           canPrev={page > 1}
+          nextPage={page + 1}
+          prevPage={page - 1}
         >
           <QuranPageContent
             {...insight.pageProps}

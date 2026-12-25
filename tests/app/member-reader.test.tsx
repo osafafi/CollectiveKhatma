@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { createEvent, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemberIdentityBoundary } from '@/app/member/MemberIdentityBoundary';
 import { MemberExperience } from '@/app/member/MemberApp';
@@ -448,30 +448,90 @@ describe('member assigned reader', () => {
     await screen.findByText(/page-body-10/);
     // Each turn mounts a fresh page, so the finger lands on the one shown now.
     const page = () => document.querySelector<HTMLElement>('[data-page-content]')!;
-    const swipe = (from: number, to: number, lift = true) => {
-      const touch = { pointerType: 'touch', pointerId: 1, isPrimary: true, clientY: 300 };
-      fireEvent.pointerDown(page(), { ...touch, clientX: from });
-      fireEvent.pointerMove(page(), { ...touch, clientX: (from + to) / 2 });
-      fireEvent.pointerMove(page(), { ...touch, clientX: to });
-      if (lift) fireEvent.pointerUp(page(), { ...touch, clientX: to });
+    const track = () => document.querySelector<HTMLElement>('[data-page-track]')!;
+    const leaves = () =>
+      [...document.querySelectorAll<HTMLElement>('[data-page-leaf]')].map(
+        (leaf) =>
+          `${leaf.dataset.pageLeaf}:${/page-body-(\d+)/.exec(leaf.textContent)?.[1]}`,
+      );
+    // A slow, steady finger: each event a tenth of a second after the last, so
+    // a busy test machine can never make a short drag look like a flick.
+    let clock = 0;
+    const fire = (type: 'pointerDown' | 'pointerMove' | 'pointerUp', x: number) => {
+      const event = createEvent[type](page(), {
+        pointerType: 'touch',
+        pointerId: 1,
+        isPrimary: true,
+        clientX: x,
+        clientY: 300,
+      });
+      Object.defineProperty(event, 'timeStamp', { value: (clock += 100) });
+      fireEvent(page(), event);
     };
+    const swipe = (from: number, to: number, lift = true) => {
+      fire('pointerDown', from);
+      fire('pointerMove', (from + to) / 2);
+      fire('pointerMove', to);
+      if (lift) fire('pointerUp', to);
+    };
+
+    // A finger on the page lays the next page beside it, out of reach of
+    // screen readers and taps, ready to come in with the drag.
+    expect(leaves()).toEqual(['current:10']);
+    swipe(100, 160, false);
+    await waitFor(() => expect(leaves()).toEqual(['current:10', 'next:11']));
+    const peek = document.querySelector<HTMLElement>('[data-page-leaf="next"]')!;
+    expect(peek).toHaveAttribute('aria-hidden', 'true');
+    expect(peek).toHaveAttribute('inert');
+    expect(track().style.transform).toBe('translate3d(60px, 0, 0)');
+    fire('pointerUp', 160);
+    expect(track().style.transform).toBe('');
+    expect(screen.getByText('1 من 2')).toBeVisible();
 
     // The next page lies to the left: dragging the page rightward brings it in.
     swipe(100, 220);
-    expect(await screen.findByText(/page-body-11/)).toBeVisible();
+    await waitFor(() => expect(page()).toHaveTextContent(/page-body-11/));
     expect(screen.getByText('2 من 2')).toBeVisible();
-    expect(page()).toHaveAttribute('data-page-turn', 'next');
+    expect(leaves()).toEqual(['current:11', 'prev:10']);
+    // The drag already slid the page in: it must not slide in a second time.
+    expect(page()).not.toHaveAttribute('data-page-turn');
 
     // No page after the last one: the page barely gives, then settles back.
     swipe(100, 220, false);
-    expect(page().style.transform).toBe('translateX(14px)');
-    fireEvent.pointerUp(page(), { pointerType: 'touch', pointerId: 1, clientX: 220 });
-    expect(page().style.transform).toBe('');
+    expect(track().style.transform).toBe('translate3d(17px, 0, 0)');
+    fire('pointerUp', 220);
+    expect(track().style.transform).toBe('');
     expect(screen.getByText('2 من 2')).toBeVisible();
 
-    swipe(220, 100);
-    expect(await screen.findByText(/page-body-10/)).toBeVisible();
-    expect(page()).toHaveAttribute('data-page-turn', 'prev');
+    // Going back from the right-hand page folds its outer edge. The real
+    // frame clears the fold in the commit that installs the previewed page.
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    try {
+      const frame = track().parentElement!;
+      swipe(220, 100);
+      expect(frame).toHaveAttribute('data-fold', 'prev');
+      expect(frame.querySelector('[data-page-fold]')).toHaveAttribute(
+        'aria-hidden',
+        'true',
+      );
+      await waitFor(() => expect(page()).toHaveTextContent(/page-body-10/));
+      expect(frame).not.toHaveAttribute('data-fold');
+      expect(frame).not.toHaveAttribute('data-swiping');
+      expect(frame.style.length).toBe(0);
+      expect(track().style.length).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(page()).not.toHaveAttribute('data-page-turn');
+
+    // The buttons still slide the page in from the side it lies on.
+    fireEvent.click(screen.getByRole('button', { name: strings.reader.next }));
+    await waitFor(() => expect(page()).toHaveTextContent(/page-body-11/));
+    expect(page()).toHaveAttribute('data-page-turn', 'next');
   });
 
   it('opens the khatm du3a from the reader bar without finishing anything', async () => {

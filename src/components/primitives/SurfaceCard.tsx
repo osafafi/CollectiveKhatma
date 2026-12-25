@@ -8,13 +8,20 @@ import {
   Typography,
   type PaperProps,
 } from '@mui/material';
-import type { SxProps, Theme } from '@mui/material/styles';
+import { alpha, type SxProps, type Theme } from '@mui/material/styles';
+import type { AppIconName } from '@/components/icons';
 import { appearSx } from './appearSx';
+import { BookmarkRibbon, type BookmarkRibbonTone } from './BookmarkRibbon';
+import { CardIcon, type CardIconTone } from './CardIcon';
 import { mergeSx } from './mergeSx';
 
 export interface SurfaceCardProps {
   children: ReactNode;
   title?: ReactNode;
+  /** Icon tile leading the title (`CardIcon`); needs a `title` to show. */
+  icon?: AppIconName;
+  /** Tint of the icon tile; follows the card's `tone` when omitted. */
+  iconTone?: CardIconTone;
   /**
    * Shown at the far end of the title row (the left edge in RTL). Not part of
    * the heading, so the card's accessible name stays the title alone.
@@ -39,16 +46,18 @@ export interface SurfaceCardProps {
   appear?: number;
   /** Optional gold accent or blue daily Wird border and tint. */
   tone?: 'default' | 'gold' | 'wird';
+  /** Hangs the silk bookmark over the card's top edge: the member's place. */
+  ribbon?: BookmarkRibbonTone;
   sx?: SxProps<Theme>;
 }
 
 const goldToneSx: SxProps<Theme> = (theme) => ({
-  borderColor: theme.custom.gold,
+  borderColor: alpha(theme.custom.gold, 0.7),
   backgroundImage: theme.custom.goldCardBg,
 });
 
 const wirdToneSx: SxProps<Theme> = (theme) => ({
-  borderColor: theme.custom.wird,
+  borderColor: alpha(theme.custom.wird, 0.42),
   backgroundImage: theme.custom.wirdCardBg,
 });
 
@@ -56,6 +65,8 @@ const wirdToneSx: SxProps<Theme> = (theme) => ({
 export function SurfaceCard({
   children,
   title,
+  icon,
+  iconTone,
   titleEnd,
   actions,
   media,
@@ -64,15 +75,28 @@ export function SurfaceCard({
   headingComponent = 'h2',
   appear,
   tone = 'default',
+  ribbon,
   sx,
 }: SurfaceCardProps) {
   const generatedId = useId();
   const titleId = title ? `surface-card-${generatedId.replace(/:/g, '')}` : undefined;
-  const heading = title ? (
+  const titleText = title ? (
     <Typography id={titleId} component={headingComponent} variant="h3">
       {title}
     </Typography>
   ) : null;
+  const heading =
+    titleText && icon ? (
+      <Stack direction="row" sx={{ alignItems: 'center', gap: 2.5, minWidth: 0 }}>
+        <CardIcon
+          name={icon}
+          tone={iconTone ?? (tone === 'default' ? 'primary' : tone)}
+        />
+        {titleText}
+      </Stack>
+    ) : (
+      titleText
+    );
   const actionRow = actions ? (
     <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
       {actions}
@@ -107,12 +131,13 @@ export function SurfaceCard({
       aria-labelledby={titleId}
       sx={mergeSx(
         mergeSx(
-          mergeSx({ overflow: 'hidden' }, appearSx(appear)),
+          mergeSx({ position: 'relative', overflow: 'hidden' }, appearSx(appear)),
           tone === 'wird' ? wirdToneSx : tone === 'gold' ? goldToneSx : undefined,
         ),
         sx,
       )}
     >
+      {ribbon ? <BookmarkRibbon tone={ribbon} /> : null}
       {href ? (
         <>
           <CardActionArea href={href} aria-label={linkLabel}>
@@ -135,8 +160,8 @@ export type NestedSurfaceProps = Omit<PaperProps, 'variant'>;
 
 /**
  * Lower-elevation bordered section used inside dashboard cards. Pinned to the
- * solid app background: the tweakable card gradient must never reach nested
- * surfaces (design §2.4).
+ * solid sunken surface: the tweakable card gradient must never reach nested
+ * surfaces.
  */
 export function NestedSurface({ children, sx, ...props }: NestedSurfaceProps) {
   return (
@@ -148,7 +173,7 @@ export function NestedSurface({ children, sx, ...props }: NestedSurfaceProps) {
         (theme) => ({
           p: 3,
           borderRadius: `${theme.custom.radii.cardSm}px`,
-          bgcolor: 'background.default',
+          bgcolor: theme.custom.surfaceSunken,
         }),
         sx,
       )}

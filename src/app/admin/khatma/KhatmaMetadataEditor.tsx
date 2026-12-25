@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Stack, Typography } from '@mui/material';
 import { useWriteOperation } from '@/app/operations';
 import { SeriesImagePicker } from '@/app/admin/SeriesImagePicker';
-import { AppButton, AppTextField, SurfaceCard } from '@/components/primitives';
+import { AppButton, AppTextField, CollapsibleCard } from '@/components/primitives';
 import { strings } from '@/content/strings.ar';
 import type { Khatma } from '@/domain/types';
 import { dateToEpoch, dateToInput } from './formatting';
@@ -11,6 +11,7 @@ import { isWird } from '@/domain/wird';
 /** Edit series-wide identity plus this khatma's number and creation date. */
 export function KhatmaMetadataEditor({ khatma }: { khatma: Khatma }) {
   // Seed once so live snapshots never overwrite an edit in progress.
+  const [open, setOpen] = useState(false);
   const [name, setName] = useState(khatma.seriesName);
   const [number, setNumber] = useState(String(khatma.seriesNumber));
   const [date, setDate] = useState(dateToInput(khatma.createdAt));
@@ -62,12 +63,25 @@ export function KhatmaMetadataEditor({ khatma }: { khatma: Khatma }) {
   };
 
   return (
-    <SurfaceCard
+    <CollapsibleCard
+      icon="edit"
+      iconTone={isWird(khatma) ? 'wird' : 'primary'}
+      open={open}
+      onOpenChange={setOpen}
+      headingComponent="h2"
+      sx={
+        isWird(khatma)
+          ? (theme) => ({
+              backgroundImage: theme.custom.wirdCardBg,
+              '& summary h2': { color: theme.custom.wirdInk },
+            })
+          : undefined
+      }
       title={
         isWird(khatma) ? strings.admin.editWirdHeading : strings.admin.editKhatmaHeading
       }
     >
-      <Stack spacing={3}>
+      <Stack spacing={4} sx={{ pt: 2 }}>
         <AppTextField
           label={
             isWird(khatma)
@@ -128,6 +142,6 @@ export function KhatmaMetadataEditor({ khatma }: { khatma: Khatma }) {
           ) : null}
         </Stack>
       </Stack>
-    </SurfaceCard>
+    </CollapsibleCard>
   );
 }

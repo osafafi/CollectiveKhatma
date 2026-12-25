@@ -1,3 +1,5 @@
+import { activeFirst } from '@/domain/memberOrder';
+import { MemberName } from '../MemberName';
 import { Stack, Typography } from '@mui/material';
 import { useWriteOperation } from '@/app/operations';
 import { useRememberedRemainderAssigneeId } from '@/app/persistence';
@@ -65,9 +67,9 @@ export function ActiveKhatmaControls({
     }
   };
 
-  const reciterOptions: SelectOption[] = members.map((person) => ({
+  const reciterOptions: SelectOption[] = members.sort(activeFirst).map((person) => ({
     value: person.id,
-    label: person.name,
+    label: <MemberName person={person} />,
   }));
 
   return (
@@ -110,6 +112,7 @@ export function ActiveKhatmaControls({
                 onChange={(value) => rememberAssigneeId(value)}
               />
               <AppButton
+                variant="outlined"
                 disabled={!remainderAssigneeId || assignRemainingPages.isPending}
                 onClick={() => void onAssignRemaining()}
               >
@@ -125,7 +128,7 @@ export function ActiveKhatmaControls({
         ) : null}
         <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
           <StartNextKhatmaButton khatma={khatma} />
-          <AppButton onClick={() => void onComplete()}>
+          <AppButton gold onClick={() => void onComplete()}>
             {strings.admin.markComplete}
           </AppButton>
           <AppButton variant="text" quiet color="error" onClick={() => void onDelete()}>

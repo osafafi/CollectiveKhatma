@@ -124,6 +124,7 @@ describe('admin form-draft stability under live snapshots', () => {
       assignments: { k: [makeAssignment(amina.id)] },
     });
 
+    await user.click(screen.getByText(strings.admin.editKhatmaHeading));
     const nameField = screen.getByLabelText(strings.admin.seriesNamePlaceholder);
     await user.clear(nameField);
     await user.type(nameField, 'أهل الذكر');
@@ -142,6 +143,7 @@ describe('admin form-draft stability under live snapshots', () => {
   it('P2 — a roster snapshot does not clobber the add-person draft', async () => {
     const { user, subscriptions } = render('/roster', { roster: [amina], khatmas: [] });
 
+    await user.click(screen.getByRole('button', { name: strings.admin.addPerson }));
     const nameField = screen.getByLabelText(strings.admin.namePlaceholder);
     await user.type(nameField, 'سارة');
 

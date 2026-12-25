@@ -7,7 +7,13 @@ import {
   useAppSelector,
 } from '@/app/store';
 import { memberHash } from '@/app/routing/routes';
-import { KhatmaSeriesArtwork, StatusChip, SurfaceCard } from '@/components/primitives';
+import { AppIcon } from '@/components/icons';
+import {
+  KhatmaSeriesArtwork,
+  StatusChip,
+  SurfaceCard,
+  appearSx,
+} from '@/components/primitives';
 import { strings } from '@/content/strings.ar';
 import { toWesternDigits } from '@/content/quran/symbols';
 import { currentChunk } from '@/domain/progress';
@@ -62,11 +68,28 @@ export function PendingAssignmentsCard() {
       );
 
   return (
-    <SurfaceCard title={strings.personal.pendingAssignmentsHeading} appear={0}>
+    <Stack
+      component="section"
+      spacing={3}
+      aria-labelledby="pending-assignments-heading"
+      sx={appearSx(0)}
+    >
+      <Typography id="pending-assignments-heading" component="h2" variant="h3">
+        {strings.personal.pendingAssignmentsHeading}
+      </Typography>
       {pending.length === 0 && pendingWirds.length === 0 ? (
-        <Typography color="text.secondary">
-          {strings.personal.noPendingAssignments}
-        </Typography>
+        <SurfaceCard>
+          <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+            <AppIcon
+              name="check-circle"
+              tone="success"
+              sx={{ color: 'success.main', flex: 'none' }}
+            />
+            <Typography color="text.secondary">
+              {strings.personal.noPendingAssignments}
+            </Typography>
+          </Stack>
+        </SurfaceCard>
       ) : (
         <Stack spacing={3}>
           {pending.map(({ khatma, chunk }) => (
@@ -83,7 +106,7 @@ export function PendingAssignmentsCard() {
           ))}
         </Stack>
       )}
-    </SurfaceCard>
+    </Stack>
   );
 }
 
@@ -98,10 +121,10 @@ function PendingWirdEntry({ wird, memberId }: { wird: Khatma; memberId: string }
       linkLabel={`${strings.member.openWird}: ${title}`}
       actions={
         pages.length > 0 ? (
-          <EntryActions seriesId={wird.id} pages={pages} place={place} />
+          <EntryActions seriesId={wird.id} pages={pages} place={place} tone="wird" />
         ) : undefined
       }
-      tone="gold"
+      tone="wird"
       sx={{ height: '100%' }}
     >
       <Stack direction="row" spacing={3} sx={{ alignItems: 'center' }}>
@@ -124,7 +147,7 @@ function PendingWirdEntry({ wird, memberId }: { wird: Khatma; memberId: string }
             {title}
           </Typography>
           <StatusChip
-            tone="accent"
+            tone="wird"
             label={
               wird.scope.kind === 'dua'
                 ? strings.admin.wirdCustomDua
@@ -205,17 +228,19 @@ function EntryActions({
   seriesId,
   pages,
   place,
+  tone,
 }: {
   seriesId: string;
   pages: readonly number[];
   place: ReadingPlace;
+  tone?: 'wird';
 }) {
   return (
     <Stack spacing={2}>
       {place.resumePage !== undefined ? (
         <ReadPagesButton seriesId={seriesId} resumePage={place.resumePage} />
       ) : null}
-      <AssignedPageTiles khatmaId={seriesId} pages={pages} place={place} />
+      <AssignedPageTiles khatmaId={seriesId} pages={pages} place={place} tone={tone} />
     </Stack>
   );
 }

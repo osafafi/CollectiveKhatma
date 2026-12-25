@@ -75,11 +75,24 @@ describe('Member shell navigation', () => {
     }
   });
 
-  it('hosts every tab icon as an aria-hidden mask span (override-aware since )', () => {
+  it('draws every tab icon from the shared icon set, hidden from assistive tech', () => {
     const { container } = renderMember();
-    const icons = container.querySelectorAll('nav .icon-mask');
+    const icons = container.querySelectorAll('nav svg');
     expect(icons).toHaveLength(4);
     icons.forEach((node) => expect(node).toHaveAttribute('aria-hidden', 'true'));
+  });
+
+  it('floats one pill behind the active tab, outside the tab order and the tree', () => {
+    const { container } = renderMember('#/personal');
+    const pills = container.querySelectorAll('nav [data-nav-pill]');
+    expect(pills).toHaveLength(1);
+    expect(pills[0]).toHaveAttribute('aria-hidden', 'true');
+    expect(pills[0]).toHaveStyle({ backgroundColor: TOKENS.light.tabActiveBg });
+    expect(
+      within(
+        screen.getByRole('navigation', { name: strings.common.appName }),
+      ).getAllByRole('listitem'),
+    ).toHaveLength(4);
   });
 
   it('marks only the active tab with aria-current on the default route', () => {
@@ -94,12 +107,16 @@ describe('Member shell navigation', () => {
     ).not.toHaveAttribute('aria-current');
   });
 
-  it('backs every tab icon with the redesign pill span (icon inside a sized span)', () => {
+  it('seats every tab icon in a pill-sized span', () => {
     renderMember();
     const nav = screen.getByRole('navigation', { name: strings.common.appName });
     for (const link of within(nav).getAllByRole('link')) {
-      const pill = link.querySelector('span > .icon-mask')?.parentElement;
-      expect(pill).not.toBeNull();
+      const seat = link.querySelector('span[data-nav-icon] > svg')?.parentElement;
+      expect(seat).not.toBeNull();
+      expect(seat).toHaveStyle({
+        width: `${appNavLayout.mobile.pillInlineSize}px`,
+        height: `${appNavLayout.mobile.pillBlockSize}px`,
+      });
     }
   });
 
@@ -125,10 +142,9 @@ describe('Member shell navigation', () => {
     const idleLink = within(
       screen.getByRole('navigation', { name: strings.common.appName }),
     ).getByRole('link', { name: strings.nav.quran });
-    const idlePill = idleLink.querySelector('span > .icon-mask')!.parentElement!;
+    const idleSeat = idleLink.querySelector('span[data-nav-icon]')!;
     expect(idleLink).toHaveStyle({ color: TOKENS.light.goldInk });
-    expect(idlePill).toHaveStyle({ backgroundColor: TOKENS.light.goldSoft });
-    expect(idlePill).toHaveStyle({ boxShadow: 'none' });
+    expect(idleSeat).toHaveStyle({ backgroundColor: TOKENS.light.goldSoft });
     idle.unmount();
 
     renderMember('#/quran');
@@ -136,9 +152,11 @@ describe('Member shell navigation', () => {
       screen.getByRole('navigation', { name: strings.common.appName }),
     ).getByRole('link', { name: strings.nav.quran });
     expect(activeLink).toHaveAttribute('aria-current', 'page');
-    const activePill = activeLink.querySelector('span > .icon-mask')!.parentElement!;
+    expect(activeLink).toHaveStyle({ color: TOKENS.light.goldInk });
+    const activePill = activeLink.closest('nav')!.querySelector('[data-nav-pill]')!;
     expect(activePill).toHaveStyle({
-      boxShadow: `inset 0 0 0 2px ${TOKENS.light.gold}`,
+      backgroundColor: TOKENS.light.goldSoft,
+      boxShadow: `inset 0 0 0 1.5px ${TOKENS.light.gold}`,
     });
   });
 
@@ -167,10 +185,24 @@ describe('HeroHeader', () => {
       background: TOKENS[mode].wirdHeroGrad,
       color: TOKENS[mode].heroInk,
     });
+    expect(hero).toHaveAttribute('data-hero', 'wird');
     expect(hero.children[0]).toHaveStyle({ backgroundImage: TOKENS[mode].wirdHeroGlow });
-    expect(hero.children[1]).toHaveStyle({
-      backgroundImage: `linear-gradient(180deg, transparent, ${TOKENS[mode].wirdHeroShimmer}, transparent)`,
+  });
+
+  it('crops the rosette into the corner as decoration only', () => {
+    const { container } = render(
+      <ThemeProvider theme={createKhatmaTheme('light')}>
+        <HeroHeader title="نظرة عامة" />
+      </ThemeProvider>,
+    );
+    const ornament = container.querySelector('[data-hero-ornament]')!;
+    expect(ornament).toHaveAttribute('aria-hidden', 'true');
+    expect(ornament).toHaveStyle({
+      position: 'absolute',
+      backgroundColor: TOKENS.light.heroOrnament,
+      pointerEvents: 'none',
     });
+    expect(ornament).toBeEmptyDOMElement();
   });
 
   it('renders eyebrow, title, avatar chip, action slot, and extra rows as pure props', () => {
@@ -213,22 +245,25 @@ describe('HeroHeader', () => {
 });
 
 describe('Responsive shell contracts', () => {
-  it('pins the mobile tab bar to the dynamic viewport and reserves the RTL desktop rail', () => {
+  it('floats the mobile dock off the dynamic viewport edge and reserves the RTL desktop rail', () => {
     expect(appShellFrameSx.paddingInlineStart).toEqual({ lg: '96px' });
     expect(appShellContentSx).toMatchObject({
       width: '100%',
-      pb: { xs: 28, lg: 8 },
+      pb: { xs: 30, lg: 8 },
     });
     expect(appNavLayout).toEqual({
       mobile: {
-        insetInline: 0,
+        insetInline: 12,
         top: '100dvh',
-        transform: 'translateY(-100%)',
-        borderTopWidth: '1px',
-        maxListWidth: 576,
+        transform:
+          'translateY(calc(-100% - max(10px, env(safe-area-inset-bottom, 0px) - 6px)))',
+        maxListWidth: 520,
         flexDirection: 'row',
         minTargetHeight: '3.5rem',
-        barBlockSize: '4.5rem',
+        barBlockSize: '4.25rem',
+        pillInlineSize: 60,
+        pillBlockSize: 34,
+        pillTop: 7,
       },
       desktop: {
         insetInlineStart: 0,

@@ -1,4 +1,5 @@
-import { Stack } from '@mui/material';
+import { SeriesControls } from '../distribution/SeriesControls';
+
 import {
   selectAssignmentsForKhatma,
   selectAssignmentsListener,
@@ -20,12 +21,10 @@ import { KhatmaHistoryCard } from '@/app/admin/khatma/KhatmaHistoryCard';
 import { KhatmaMembersCard } from '@/app/admin/khatma/KhatmaMembersCard';
 import { KhatmaMetadataEditor } from '@/app/admin/khatma/KhatmaMetadataEditor';
 import { KhatmaReadingLogCard } from '@/app/admin/khatma/KhatmaReadingLogCard';
-import {
-  KhatmaBackLink,
-  MissingKhatmaState,
-} from '@/app/admin/khatma/KhatmaRouteSupport';
+import { DetailLayout, MissingKhatmaState } from '@/app/admin/khatma/KhatmaRouteSupport';
 import { fullyUnreadSurahIds } from '@/domain/assignment';
-import { isWird } from '@/domain/wird';
+import { activeSeriesGroups } from '@/domain/series';
+import { isKhatma, isWird } from '@/domain/wird';
 import { WirdAdminDetail } from '@/app/admin/wird/WirdAdminDetail';
 
 /** Route container for one admin khatma detail page. */
@@ -50,8 +49,7 @@ export function AdminKhatmaPage({ id }: { id: string }) {
 
   if (isWird(khatma)) {
     return (
-      <Stack component="section" spacing={4} data-react-surface="admin" data-route="wird">
-        <KhatmaBackLink />
+      <DetailLayout route="wird">
         <WirdAdminDetail
           wird={khatma}
           roster={roster}
@@ -60,10 +58,12 @@ export function AdminKhatmaPage({ id }: { id: string }) {
           completions={wirdCompletions}
           completionStatus={wirdCompletionsListener?.status}
         />
-      </Stack>
+      </DetailLayout>
     );
   }
 
+  const ordinary = khatmas.filter(isKhatma);
+  const group = activeSeriesGroups(ordinary).find((g) => g.seriesId === khatma.seriesId);
   const unreadSurahIds = scopeMaps
     ? fullyUnreadSurahIds(khatma.remainingPages, scopeMaps.pageUnitMaps.surah)
     : null;
@@ -73,10 +73,18 @@ export function AdminKhatmaPage({ id }: { id: string }) {
       : null;
 
   return (
-    <Stack component="section" spacing={4} data-react-surface="admin" data-route="khatma">
-      <KhatmaBackLink />
-      <KhatmaHeaderCard khatma={khatma} assignments={assignments} roster={roster} />
-      <KhatmaMetadataEditor khatma={khatma} />
+    <DetailLayout route="khatma">
+      <KhatmaHeaderCard khatma={khatma} assignments={assignments} roster={roster}>
+        {khatma.status === 'active' && group && (
+          <SeriesControls
+            retainHistory
+            group={group}
+            allKhatmas={ordinary}
+            scopeMaps={scopeMaps}
+          />
+        )}
+      </KhatmaHeaderCard>
+
       {khatma.status === 'active' ? (
         <>
           <KhatmaMembersCard
@@ -91,12 +99,13 @@ export function AdminKhatmaPage({ id }: { id: string }) {
       ) : (
         <CompletedKhatmaControls khatma={khatma} />
       )}
+      <KhatmaMetadataEditor khatma={khatma} />
       <KhatmaReadingLogCard
         assignments={assignments}
         roster={roster}
         status={assignmentsListener?.status}
       />
       <KhatmaHistoryCard khatma={khatma} khatmas={khatmas} roster={roster} />
-    </Stack>
+    </DetailLayout>
   );
 }

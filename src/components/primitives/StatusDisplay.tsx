@@ -39,9 +39,12 @@ export function NoticeBanner({
       sx={mergeSx((theme) => {
         const color = toneColor(theme, tone);
         return {
-          borderRadius: `${theme.custom.radii.button}px`,
+          borderRadius: `${theme.custom.radii.cardSm}px`,
           bgcolor: alpha(color, 0.1),
+          border: `1px solid ${alpha(color, 0.2)}`,
           color,
+          fontWeight: 600,
+          lineHeight: 1.55,
           ...(icon
             ? {
                 display: 'flex',
@@ -66,18 +69,20 @@ function statusSx(tone: StatusTone): SxProps<Theme> {
     const color = toneColor(theme, tone);
     return {
       '& .MuiChip-icon': { color: 'inherit', fontSize: 'inherit' },
+      borderRadius: `${theme.custom.radii.round}px`,
+      '& .MuiChip-label': { paddingInline: theme.spacing(2.5) },
       // Accent and Wird badges have solid tinted surfaces, including on heroes;
       // other status tones use a translucent tint over the ambient background.
       bgcolor:
         tone === 'neutral'
-          ? theme.palette.background.default
+          ? theme.custom.surfaceSunken
           : tone === 'accent'
             ? theme.custom.goldSoft
             : tone === 'wird'
               ? theme.custom.wirdSoft
               : alpha(color, 0.1),
       color,
-      fontWeight: tone === 'warning' || tone === 'danger' ? 600 : 400,
+      fontWeight: tone === 'warning' || tone === 'danger' ? 700 : 600,
     };
   };
 }

@@ -7,20 +7,21 @@ import { appNavLayout } from './layoutContracts';
 /**
  * Responsive primary navigation.
  *
- * - **Mobile (`< lg`)**: a fixed full-width **bottom** bar with a top border. It
- *   uses the dynamic viewport's lower edge instead of `bottom: 0`, avoiding an
- *   iOS 26 WebKit bug after browser-toolbar or keyboard viewport changes. The
- *   `.tab-bar` retained global style adds the iOS home-indicator safe-area inset.
- * - **Desktop (`>= lg`)**: promotes to a **right-anchored vertical rail**. In RTL
- *   the physical right edge is the inline **start**, so the rail is pinned with
- *   `insetInlineStart: 0` and its inner separator is `borderInlineEnd`; the same
- *   global style drops the (now moot) safe-area inset at 1024px.
+ * - **Mobile (`< lg`)**: a floating **dock** — inset from the screen edges,
+ *   lifted off the bottom, translucent with a blur so the page shows through
+ *   as it scrolls underneath. It is anchored to the dynamic viewport's lower
+ *   edge instead of `bottom: 0`, avoiding an iOS 26 WebKit bug after
+ *   browser-toolbar or keyboard viewport changes. One pill sits behind the
+ *   active tab's icon and glides to the next tab on navigation.
+ * - **Desktop (`>= lg`)**: promotes to a **right-anchored vertical rail**. In
+ *   RTL the physical right edge is the inline **start**, so the rail is pinned
+ *   with `insetInlineStart: 0` and its inner separator is `borderInlineEnd`.
  *
  * Tabs are real `<a href="#/…">` links (via React Router `Link`), so they are
- * keyboard-accessible and drive the hash router for free; the active tab carries
- * `aria-current="page"` and the primary color, inactive tabs the muted color. A
- * `tone: 'gold'` tab keeps gold ink and a gold pill in both states, and shows
- * its active state as a gold ring around that pill.
+ * keyboard-accessible and drive the hash router for free; the active tab
+ * carries `aria-current="page"`, bold ink and a filled icon. A `tone: 'gold'`
+ * tab keeps gold ink and a soft gold pill while idle, so it never passes for
+ * its neighbours, and gains a gold ring when active.
  *
  * Generic over the app's route union so member and admin share one layout.
  */
@@ -33,56 +34,90 @@ interface AppNavProps<R> {
 }
 
 export function AppNav<R>({ tabs, route, toPath, label }: AppNavProps<R>) {
+  const activeIndex = tabs.findIndex((tab) => tab.isActive(route));
+  const activeTab = activeIndex >= 0 ? tabs[activeIndex] : undefined;
+  const { mobile, desktop } = appNavLayout;
+
   return (
     <Box
       component="nav"
-      className="tab-bar"
+      data-app-nav=""
       aria-label={label}
-      sx={{
+      sx={(theme) => ({
         position: 'fixed',
         zIndex: 'appBar',
-        bgcolor: 'background.paper',
         borderColor: 'divider',
         borderStyle: 'solid',
-        borderWidth: 0,
-        // Mobile bottom bar (full width, top border) → desktop right rail.
-        insetInline: { xs: appNavLayout.mobile.insetInline, lg: 'auto' },
-        top: { xs: appNavLayout.mobile.top, lg: appNavLayout.desktop.top },
+        // Mobile floating dock → desktop right rail.
+        insetInline: { xs: mobile.insetInline, lg: 'auto' },
+        top: { xs: mobile.top, lg: desktop.top },
         bottom: 'auto',
-        transform: {
-          xs: appNavLayout.mobile.transform,
-          lg: 'none',
-        },
-        borderTopWidth: { xs: appNavLayout.mobile.borderTopWidth, lg: 0 },
-        insetInlineStart: { lg: appNavLayout.desktop.insetInlineStart },
-        height: { lg: appNavLayout.desktop.height },
-        width: { lg: appNavLayout.desktop.railWidth },
+        transform: { xs: mobile.transform, lg: 'none' },
+        maxWidth: { xs: mobile.maxListWidth, lg: 'none' },
+        mx: { xs: 'auto', lg: 0 },
+        borderWidth: { xs: 1, lg: 0 },
+        borderRadius: { xs: `${theme.custom.radii.dock}px`, lg: 0 },
+        bgcolor: { xs: theme.custom.dockBg, lg: 'background.paper' },
+        backdropFilter: { xs: 'blur(18px) saturate(1.6)', lg: 'none' },
+        WebkitBackdropFilter: { xs: 'blur(18px) saturate(1.6)', lg: 'none' },
+        boxShadow: { xs: theme.custom.floatShadow, lg: 'none' },
+        insetInlineStart: { lg: desktop.insetInlineStart },
+        height: { lg: desktop.height },
+        width: { lg: desktop.railWidth },
         borderInlineEndWidth: { lg: '1px' },
-      }}
+      })}
     >
       <Box
         component="ul"
         sx={{
+          position: 'relative',
           listStyle: 'none',
           m: 0,
           p: 0,
           display: 'flex',
           alignItems: 'stretch',
-          // Mobile: centered evenly-spaced row → desktop: top-aligned column.
-          maxWidth: { xs: appNavLayout.mobile.maxListWidth, lg: 'none' },
-          mx: { xs: 'auto', lg: 0 },
-          flexDirection: {
-            xs: appNavLayout.mobile.flexDirection,
-            lg: appNavLayout.desktop.flexDirection,
-          },
+          // Mobile: evenly spaced row → desktop: top-aligned column.
+          flexDirection: { xs: mobile.flexDirection, lg: desktop.flexDirection },
           justifyContent: { xs: 'space-around', lg: 'flex-start' },
-          height: { xs: appNavLayout.mobile.barBlockSize, lg: '100%' },
+          height: { xs: mobile.barBlockSize, lg: '100%' },
           gap: { lg: 1 },
           pt: { lg: 6 },
         }}
       >
+        {activeTab ? (
+          <Box
+            component="li"
+            role="presentation"
+            aria-hidden="true"
+            data-nav-pill=""
+            sx={(theme) => ({
+              display: { xs: 'block', lg: 'none' },
+              position: 'absolute',
+              top: mobile.pillTop,
+              // Centered behind the active tab's icon; every tab is one equal
+              // share of the row, so the offset is index × share.
+              insetInlineStart: `calc(${activeIndex} * (100% / ${tabs.length}) + (100% / ${tabs.length} - ${mobile.pillInlineSize}px) / 2)`,
+              width: mobile.pillInlineSize,
+              height: mobile.pillBlockSize,
+              borderRadius: `${theme.custom.radii.tabPill}px`,
+              bgcolor:
+                activeTab.tone === 'gold'
+                  ? theme.custom.goldSoft
+                  : theme.custom.tabActiveBg,
+              boxShadow:
+                activeTab.tone === 'gold'
+                  ? `inset 0 0 0 1.5px ${theme.custom.gold}`
+                  : 'none',
+              transition: [
+                `inset-inline-start ${theme.custom.motion.quick} ${theme.custom.motion.easing}`,
+                `background-color ${theme.custom.motion.quick} ${theme.custom.motion.easing}`,
+              ].join(', '),
+              pointerEvents: 'none',
+            })}
+          />
+        ) : null}
         {tabs.map((tab) => {
-          const active = tab.isActive(route);
+          const active = tab === activeTab;
           const gold = tab.tone === 'gold';
           return (
             <Box component="li" key={tab.iconName} sx={{ flex: { xs: 1, lg: 'none' } }}>
@@ -93,45 +128,52 @@ export function AppNav<R>({ tabs, route, toPath, label }: AppNavProps<R>) {
                 underline="none"
                 color="inherit"
                 sx={(theme) => ({
+                  position: 'relative',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: 1,
-                  px: 2,
-                  py: 2,
-                  minHeight: appNavLayout.mobile.minTargetHeight,
-                  fontSize: '0.75rem', // text-xs
-                  fontWeight: active ? 700 : 500,
+                  gap: 0.5,
+                  px: 1,
+                  height: { xs: '100%', lg: 'auto' },
+                  py: { lg: 2 },
+                  minHeight: mobile.minTargetHeight,
+                  borderRadius: `${theme.custom.radii.tabPill}px`,
+                  fontSize: '0.75rem',
+                  lineHeight: 1.3,
+                  fontWeight: active ? 800 : 500,
                   color: gold
                     ? theme.custom.goldInk
                     : active
                       ? theme.custom.tabActiveInk
                       : theme.custom.tabIdle,
+                  transition: `color ${theme.custom.motion.quick} ${theme.custom.motion.easing}`,
+                  WebkitTapHighlightColor: 'transparent',
                 })}
               >
-                {/* The redesign's active-tab pill sits behind the icon only. */}
                 <Box
                   component="span"
+                  data-nav-icon=""
                   sx={(theme) => ({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    width: 56,
-                    height: 32,
+                    width: mobile.pillInlineSize,
+                    height: mobile.pillBlockSize,
                     borderRadius: `${theme.custom.radii.tabPill}px`,
+                    // A gold tab keeps its soft pill even while idle. The rail
+                    // has no gliding pill; its active tab is tinted in place.
                     bgcolor: gold
                       ? theme.custom.goldSoft
-                      : active
-                        ? theme.custom.tabActiveBg
-                        : 'transparent',
-                    // A gold tab is tinted while idle, so its active state is
-                    // the ring rather than the fill.
-                    boxShadow:
-                      gold && active ? `inset 0 0 0 2px ${theme.custom.gold}` : 'none',
+                      : {
+                          xs: 'transparent',
+                          lg: active ? theme.custom.tabActiveBg : 'transparent',
+                        },
+                    transform: active ? 'translateY(-1px)' : 'none',
+                    transition: `transform ${theme.custom.motion.quick} ${theme.custom.motion.spring}`,
                   })}
                 >
-                  <NavIcon name={tab.iconName} />
+                  <NavIcon name={tab.iconName} selected={active} />
                 </Box>
                 <Box component="span">{tab.label}</Box>
               </Link>

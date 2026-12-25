@@ -19,6 +19,10 @@ Tests: `admin-roster`, `member-identity`, `member-personal-settings`, `validatio
 Hard rules:
 
 - Normalized names are unique. Note is separate from name.
+- A name is writing only. `normalizeName` drops any emoji, and `addPerson` / `updatePerson` in
+  `src/data/roster.ts` move an emoji typed into the name to the person's `emoji` field when they have none
+  (`splitNameEmoji` in `src/domain/personAppearance.ts`). The avatar is drawn from `emoji` everywhere, so an
+  emoji in the name would show twice. The live roster was cleaned this way on 2026-12-25.
 - `pagesPerDay` is a default. Actual round amount is khatma capacity.
 - Paused person gets no new pages. When a member pauses themselves, every pending
   chunk they hold in an active khatma is released back to its pool in the same
@@ -43,8 +47,13 @@ Hard rules:
   The row tooltip shows the longest streak in rounds. Grades below
   5 use a red badge, 5 through 8 use orange, and 8 through 10 use a gold
   badge with a star.
-- Each admin roster member stays in one bounded row split into two responsive
-  subrows: rename, remove, and score above; name, capacity, and activation below.
-  The lower subrow stacks its fields on phones and uses one line from `sm` up.
+- Roster search uses a placeholder and accessible name alongside the search
+  icon. Search combines with all, active and paused filters. Each row shows
+  avatar, name, state and a fixed left column for the grade or loading dash.
+  Active members appear first, preserving order within each group. A paused
+  name stays struck through when expanded. The status chip supplies the
+  button’s accessible description for paused members. Expand it for capacity, activation, rename
+  and confirmed removal. Khatma detail uses separate expandable rows for
+  progress and per-khatma controls, including the global hold preference.
 
 Update this doc when person fields, identity, pause, or avatar flow changes.

@@ -32,7 +32,7 @@ export function SeriesImagePicker({ value, disabled, onChange }: SeriesImagePick
 
   return (
     <Stack spacing={1}>
-      <Typography component="span" color="text.secondary">
+      <Typography component="h3" variant="h3">
         {strings.admin.seriesImageLabel}
       </Typography>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
@@ -40,9 +40,9 @@ export function SeriesImagePicker({ value, disabled, onChange }: SeriesImagePick
           variant="avatar"
           imageName={value}
           alt={strings.admin.seriesImageAlt}
-          size={72}
+          size={56}
         />
-        <Stack spacing={1} sx={{ minWidth: 0 }}>
+        <Stack spacing={1} sx={{ minWidth: 0, flex: 1, overflowWrap: 'anywhere' }}>
           <AppButton variant="outlined" disabled={disabled} onClick={openPicker}>
             {strings.admin.chooseSeriesImage}
           </AppButton>
@@ -68,7 +68,7 @@ export function SeriesImagePicker({ value, disabled, onChange }: SeriesImagePick
           <Box
             sx={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 104px), 1fr))',
               gap: 2,
               pt: 1,
             }}
@@ -145,7 +145,11 @@ function ImageChoice({
       }}
     >
       <KhatmaSeriesArtwork variant="media" imageName={imageName} alt="" />
-      <Typography component="span" variant="body2" sx={{ display: 'block', p: 1.5 }}>
+      <Typography
+        component="span"
+        variant="body2"
+        sx={{ display: 'block', overflowWrap: 'anywhere', p: 1.5 }}
+      >
         {label}
       </Typography>
     </Box>

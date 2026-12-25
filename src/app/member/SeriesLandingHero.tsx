@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';
+import { AppIcon } from '@/components/icons';
 import { IconButton } from '@mui/material';
 import { memberHash } from '@/app/routing/routes';
 import { HeroHeader } from '@/components/navigation';
@@ -48,7 +48,7 @@ export function SeriesLandingHero({
             '&:focus-visible': { outlineColor: custom.heroInk },
           })}
         >
-          <ArrowForwardRoundedIcon />
+          <AppIcon name="arrow-right" />
         </IconButton>
       }
       avatar={

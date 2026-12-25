@@ -1,6 +1,5 @@
 import type { ReactElement } from 'react';
-import DarkModeRoundedIcon from '@mui/icons-material/DarkModeRounded';
-import LightModeRoundedIcon from '@mui/icons-material/LightModeRounded';
+import { AppIcon } from '@/components/icons';
 import { Stack } from '@mui/material';
 import { useThemeSettings } from '@/app/providers/themeSettingsContext';
 import { AppButton, SurfaceCard } from '@/components/primitives';
@@ -20,12 +19,12 @@ export function AppearanceSettingsCard() {
     label: string;
     icon: ReactElement;
   }> = [
-    { mode: 'light', label: strings.settings.themeLight, icon: <LightModeRoundedIcon /> },
-    { mode: 'dark', label: strings.settings.themeDark, icon: <DarkModeRoundedIcon /> },
+    { mode: 'light', label: strings.settings.themeLight, icon: <AppIcon name="sun" /> },
+    { mode: 'dark', label: strings.settings.themeDark, icon: <AppIcon name="moon" /> },
   ];
 
   return (
-    <SurfaceCard title={strings.settings.appearanceTitle}>
+    <SurfaceCard icon="eye" title={strings.settings.appearanceTitle}>
       <Stack
         direction="row"
         spacing={1.5}

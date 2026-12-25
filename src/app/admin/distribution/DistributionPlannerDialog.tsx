@@ -1,5 +1,9 @@
+import { activeFirst } from '@/domain/memberOrder';
+import { MemberName } from '../MemberName';
+import { AppIcon } from '@/components/icons';
 import { useMemo, useState } from 'react';
 import {
+  Avatar,
   Accordion,
   AccordionDetails,
   AccordionSummary,
@@ -19,12 +23,11 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
-import type { Theme } from '@mui/material/styles';
+import { personAvatar } from '@/domain/personAppearance';
 import { useWriteOperation } from '@/app/operations';
 import { AppButton, NestedSurface, StatusChip } from '@/components/primitives';
 import { strings } from '@/content/strings.ar';
-import { toWesternDigits } from '@/content/quran/symbols';
+import { formatPageRanges, toWesternDigits } from '@/content/quran/symbols';
 import { resolvePageScope } from '@/domain/assignment';
 import type { DistributionMember, DistributionKhatmaState } from '@/domain/distribution';
 import {
@@ -65,6 +68,7 @@ interface PlannerSnapshot {
 }
 
 interface DistributionPlannerDialogProps {
+  launcher?: 'compact' | 'default';
   group: SeriesGroup;
   allKhatmas: readonly Khatma[];
   roster: readonly Person[];
@@ -72,18 +76,6 @@ interface DistributionPlannerDialogProps {
   assignmentsReady: boolean;
   historyReady: boolean;
   scopeMaps: QuranScopeMaps | null;
-}
-
-function pageRanges(pages: readonly number[]): string {
-  const sorted = [...new Set(pages)].sort((left, right) => left - right);
-  const ranges: string[] = [];
-  for (let index = 0; index < sorted.length; index++) {
-    const start = sorted[index]!;
-    let end = start;
-    while (sorted[index + 1] === end + 1) end = sorted[++index]!;
-    ranges.push(start === end ? `${start}` : `${start}–${end}`);
-  }
-  return ranges.join('، ');
 }
 
 function memberName(roster: readonly Person[], memberId: string): string {
@@ -122,43 +114,8 @@ function skipReason(reason: DistributionDraft['skipped'][number]['reason']): str
   return strings.admin.distributionSkipReasons[reason];
 }
 
-type PlannerGradientTone = 'neutral' | 'gold' | 'emerald';
-
-function plannerGradient(theme: Theme, tone: PlannerGradientTone) {
-  const cardLayer = theme.custom.cardBg.startsWith('linear-gradient')
-    ? theme.custom.cardBg
-    : 'none';
-  if (tone === 'emerald') {
-    return {
-      color: theme.custom.heroInk,
-      backgroundColor: theme.palette.primary.dark,
-      backgroundImage: theme.custom.heroGrad,
-      border: `1px solid ${theme.palette.primary.main}`,
-      boxShadow: theme.custom.cardShadow,
-    };
-  }
-  if (tone === 'gold') {
-    return {
-      color: theme.palette.text.primary,
-      backgroundColor: theme.custom.goldSoft,
-      backgroundImage:
-        cardLayer === 'none'
-          ? theme.custom.heroGlow
-          : `${theme.custom.heroGlow}, ${cardLayer}`,
-      border: `1px solid ${theme.palette.secondary.main}`,
-      boxShadow: theme.custom.cardShadow,
-    };
-  }
-  return {
-    color: theme.palette.text.primary,
-    backgroundColor: theme.palette.background.paper,
-    backgroundImage: cardLayer,
-    border: `1px solid ${theme.palette.divider}`,
-    boxShadow: theme.custom.cardShadow,
-  };
-}
-
 export function DistributionPlannerDialog({
+  launcher = 'default',
   group,
   allKhatmas,
   roster,
@@ -323,28 +280,48 @@ export function DistributionPlannerDialog({
     commit.isPending ||
     (draft?.plan.rollover !== undefined && !rolloverAcknowledged);
 
+  const compact = launcher === 'compact';
+  const Wrapper = compact ? Box : NestedSurface;
+  const waiting = group.active.some((k) =>
+    assignmentsByKhatma[k.id]?.some((a) => pendingChunks(a).length > 0),
+  );
   return (
-    <NestedSurface>
+    <Wrapper>
       <Stack spacing={2}>
-        <Typography sx={{ fontWeight: 700 }}>
-          {strings.admin.roundControlHeading}
-        </Typography>
-        <Typography color="text.secondary">
-          {strings.admin.roundControlDescription}
-        </Typography>
-        <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
+        {!compact && (
+          <>
+            <Typography variant="h3">{strings.admin.roundControlHeading}</Typography>
+            <Typography variant="body2" color="text.secondary">
+              {strings.admin.roundControlDescription}
+            </Typography>
+          </>
+        )}
+        <Stack
+          direction="row"
+          sx={{
+            flexWrap: 'wrap',
+            gap: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
           <AppButton
-            hero
+            variant={waiting || !assignmentsReady ? 'outlined' : 'contained'}
+            sx={{ flex: '1 0 auto', gap: 1, minHeight: 46, px: 2 }}
             disabled={!assignmentsReady || !historyReady}
             onClick={() => openPlanner('new-round')}
           >
+            <AppIcon name="round" size={18} />
             {strings.admin.prepareNextRound}
           </AppButton>
           <AppButton
-            variant="outlined"
+            variant="text"
+            color="inherit"
+            sx={{ gap: 1, minHeight: 44, px: 2 }}
             disabled={!assignmentsReady}
             onClick={() => openPlanner('adjust-current')}
           >
+            <AppIcon name="adjust" size={18} />
             {strings.admin.adjustCurrentRound}
           </AppButton>
         </Stack>
@@ -392,38 +369,39 @@ export function DistributionPlannerDialog({
         maxWidth="md"
         slotProps={{
           paper: {
-            sx: (theme) => ({
-              ...plannerGradient(theme, 'neutral'),
+            sx: {
+              m: { xs: 2, sm: 8 },
+              width: '100%',
+              maxHeight: 'calc(100dvh - 24px)',
               overflow: 'hidden',
-            }),
+              fontVariantNumeric: 'tabular-nums',
+              overflowWrap: 'anywhere',
+            },
           },
         }}
       >
         <DialogTitle
-          sx={(theme) => ({
-            ...plannerGradient(theme, 'emerald'),
-            borderRadius: 0,
+          sx={{
             px: 4,
             py: 3,
-          })}
+            color: 'primary.main',
+            borderBlockEnd: '1px solid',
+            borderColor: 'divider',
+          }}
         >
           {snapshot?.mode === 'adjust-current'
             ? strings.admin.adjustCurrentRound
             : strings.admin.prepareNextRound}
         </DialogTitle>
-        <DialogContent sx={{ py: 3 }}>
+        <DialogContent sx={{ px: 4, py: 3, '& .MuiInputBase-root': { minHeight: 44 } }}>
           <Stack spacing={3} sx={{ pt: 1 }}>
             {snapshot ? (
               <Stack
-                spacing={1}
-                sx={(theme) => ({
-                  ...plannerGradient(theme, 'gold'),
-                  p: 3,
-                  borderRadius: `${theme.custom.radii.cardSm}px`,
-                })}
+                direction="row"
+                sx={{ alignItems: 'center', gap: 2, flexWrap: 'wrap' }}
               >
                 <StatusChip
-                  tone="accent"
+                  tone="primary"
                   label={`${strings.admin.roundWord} ${toWesternDigits(
                     snapshot.mode === 'adjust-current'
                       ? Math.max(
@@ -448,13 +426,7 @@ export function DistributionPlannerDialog({
             ) : null}
 
             {draft?.plan.rollover ? (
-              <Alert
-                severity="warning"
-                sx={(theme) => ({
-                  ...plannerGradient(theme, 'gold'),
-                  borderRadius: `${theme.custom.radii.cardSm}px`,
-                })}
-              >
+              <Alert severity="warning">
                 {strings.admin.rolloverPreview.replace(
                   '{number}',
                   toWesternDigits(snapshot?.newKhatmaSeriesNumber ?? 0),
@@ -464,43 +436,24 @@ export function DistributionPlannerDialog({
 
             {snapshot ? (
               <Accordion
+                sx={{ boxShadow: 'none', '&::before': { display: 'none' } }}
                 expanded={advancedOpen}
                 onChange={(_, expanded) => setAdvancedOpen(expanded)}
                 disableGutters
-                sx={(theme) => ({
-                  ...plannerGradient(theme, 'neutral'),
-                  borderRadius: `${theme.custom.radii.cardSm}px !important`,
-                  overflow: 'hidden',
-                  '&::before': { display: 'none' },
-                })}
               >
-                <AccordionSummary
-                  expandIcon={<ExpandMoreRoundedIcon />}
-                  sx={(theme) => ({
-                    ...plannerGradient(theme, 'gold'),
-                    border: 0,
-                    boxShadow: 'none',
-                  })}
-                >
+                <AccordionSummary expandIcon={<AppIcon name="chevron-down" size={20} />}>
                   <Typography sx={{ fontWeight: 700 }}>
                     {strings.admin.optionalRoundAdjustments}
                   </Typography>
                 </AccordionSummary>
-                <AccordionDetails
-                  sx={(theme) => ({
-                    ...plannerGradient(theme, 'neutral'),
-                    border: 0,
-                    borderTop: `1px solid ${theme.palette.divider}`,
-                    boxShadow: 'none',
-                  })}
-                >
+                <AccordionDetails sx={{ px: 2 }}>
                   <Stack spacing={2}>
                     {snapshot.mode === 'new-round' ? (
                       <Typography color="text.secondary">
                         {strings.admin.roundReliabilityPolicy}
                       </Typography>
                     ) : null}
-                    {snapshot.members.map((member, memberIndex) => {
+                    {[...snapshot.members].sort(activeFirst).map((member) => {
                       const adjustment = adjustments.members[member.id];
                       const capacity = adjustment?.capacity ?? member.capacity;
                       const pending = snapshot.khatmas.some((khatma) =>
@@ -513,22 +466,18 @@ export function DistributionPlannerDialog({
                       return (
                         <Box
                           key={member.id}
-                          sx={(theme) => ({
-                            ...plannerGradient(
-                              theme,
-                              memberIndex % 2 === 0 ? 'neutral' : 'gold',
-                            ),
+                          sx={{
+                            borderBlockStart: '1px solid',
+                            borderColor: 'divider',
                             display: 'grid',
                             gridTemplateColumns: {
-                              xs: '1fr',
+                              xs: 'minmax(0,1fr)',
                               md: 'repeat(2, minmax(0, 1fr))',
                             },
                             gap: 2,
                             alignItems: 'center',
-                            p: 2,
-                            borderRadius: `${theme.custom.radii.button}px`,
-                            boxShadow: 'none',
-                          })}
+                            py: 3,
+                          }}
                         >
                           <FormControlLabel
                             control={
@@ -541,9 +490,16 @@ export function DistributionPlannerDialog({
                               />
                             }
                             label={
-                              snapshot.mode === 'new-round'
-                                ? `${memberName(roster, member.id)} · ${strings.admin.reliabilityScore}: ${toWesternDigits(member.reliabilityScore ?? 0)} / 10`
-                                : memberName(roster, member.id)
+                              <>
+                                <MemberName
+                                  person={{
+                                    name: memberName(roster, member.id),
+                                    enabled: member.enabled,
+                                  }}
+                                />
+                                {snapshot.mode === 'new-round' &&
+                                  ` · ${strings.admin.reliabilityScore}: ${toWesternDigits(member.reliabilityScore ?? 0)} / 10`}
+                              </>
                             }
                           />
                           {snapshot.mode === 'new-round' ? (
@@ -598,7 +554,7 @@ export function DistributionPlannerDialog({
                             }
                           />
                           {pending && snapshot.mode === 'new-round' ? (
-                            <FormControl size="small">
+                            <FormControl size="small" sx={{ maxWidth: '100%' }}>
                               <InputLabel>{strings.admin.pendingPageDecision}</InputLabel>
                               <Select
                                 label={strings.admin.pendingPageDecision}
@@ -640,95 +596,112 @@ export function DistributionPlannerDialog({
             ) : null}
 
             {draft ? (
-              <Stack
-                component="section"
-                spacing={2}
-                sx={(theme) => ({
-                  ...plannerGradient(theme, 'emerald'),
-                  p: 3,
-                  borderRadius: `${theme.custom.radii.cardSm}px`,
-                })}
-              >
-                <Typography sx={{ fontWeight: 700 }}>
+              <Stack component="section" spacing={2}>
+                <Typography variant="h3">
                   {strings.admin.proposedAssignments} (
                   {toWesternDigits(draft.allocations.length)})
                 </Typography>
                 {draft.allocations.length === 0 ? (
-                  <Alert
-                    severity="info"
-                    sx={(theme) => ({
-                      ...plannerGradient(theme, 'neutral'),
-                      borderRadius: `${theme.custom.radii.button}px`,
-                    })}
-                  >
-                    {strings.admin.noProposedAssignments}
-                  </Alert>
+                  <Alert severity="info">{strings.admin.noProposedAssignments}</Alert>
                 ) : (
-                  draft.allocations.map((allocation, index) => (
-                    <Box
-                      key={allocation.slotId}
-                      sx={(theme) => ({
-                        ...plannerGradient(theme, index % 2 === 0 ? 'neutral' : 'gold'),
-                        display: 'grid',
-                        gridTemplateColumns: { xs: '1fr', md: '1fr 1fr 1fr' },
-                        gap: 2,
-                        alignItems: 'center',
-                        p: 2,
-                        borderRadius: `${theme.custom.radii.button}px`,
-                        boxShadow: 'none',
-                      })}
-                    >
-                      {allocation.swappableMemberIds.length > 1 ? (
-                        <FormControl size="small">
-                          <InputLabel id={`swap-recipient-${allocation.slotId}`}>
-                            {strings.admin.swapPagesWith}
-                          </InputLabel>
-                          <Select
-                            labelId={`swap-recipient-${allocation.slotId}`}
-                            label={strings.admin.swapPagesWith}
-                            value={allocation.memberId}
-                            onChange={(event) => swapRecipient(index, event.target.value)}
+                  draft.allocations.map((allocation, index) => {
+                    const person = roster.find((p) => p.id === allocation.memberId);
+                    return (
+                      <Box
+                        key={allocation.slotId}
+                        sx={{
+                          display: 'grid',
+                          gridTemplateColumns: '36px minmax(0,1fr)',
+                          gap: 2,
+                          alignItems: 'center',
+                          borderBlockStart: '1px solid',
+                          borderColor: 'divider',
+                          pt: 3,
+                        }}
+                      >
+                        <Avatar
+                          sx={(theme) => ({
+                            width: 36,
+                            height: 36,
+                            bgcolor: theme.custom.emeraldSoft,
+                            color: 'primary.main',
+                            fontSize: '1rem',
+                          })}
+                        >
+                          {person ? personAvatar(person) : '?'}
+                        </Avatar>
+                        <Stack spacing={1}>
+                          <Stack
+                            direction="row"
+                            sx={{
+                              alignItems: 'center',
+                              flexWrap: 'wrap',
+                              justifyContent: 'space-between',
+                              gap: 2,
+                            }}
                           >
-                            {allocation.swappableMemberIds.map((memberId) => (
-                              <MenuItem key={memberId} value={memberId}>
-                                {memberName(roster, memberId)}
-                              </MenuItem>
-                            ))}
-                          </Select>
-                        </FormControl>
-                      ) : (
-                        <Typography sx={{ fontWeight: 600 }}>
-                          {memberName(roster, allocation.memberId)}
-                        </Typography>
-                      )}
-                      <Typography>{pageRanges(allocation.pages)}</Typography>
-                      <StatusChip
-                        tone={allocation.khatmaId === null ? 'warning' : 'accent'}
-                        label={
-                          allocation.khatmaId === null
-                            ? `${group.seriesName} ${toWesternDigits(snapshot?.newKhatmaSeriesNumber ?? 0)}`
-                            : seriesTitle(
-                                group.active.find(
-                                  (khatma) => khatma.id === allocation.khatmaId,
-                                ) ?? group.latest,
-                                toWesternDigits,
-                              )
-                        }
-                      />
-                    </Box>
-                  ))
+                            {allocation.swappableMemberIds.length > 1 ? (
+                              <FormControl
+                                size="small"
+                                sx={{
+                                  maxWidth: '100%',
+                                  minWidth: 144,
+                                }}
+                              >
+                                <InputLabel id={`swap-recipient-${allocation.slotId}`}>
+                                  {strings.admin.swapPagesWith}
+                                </InputLabel>
+                                <Select
+                                  labelId={`swap-recipient-${allocation.slotId}`}
+                                  label={strings.admin.swapPagesWith}
+                                  value={allocation.memberId}
+                                  onChange={(event) =>
+                                    swapRecipient(index, event.target.value)
+                                  }
+                                >
+                                  {allocation.swappableMemberIds.map((memberId) => (
+                                    <MenuItem key={memberId} value={memberId}>
+                                      {memberName(roster, memberId)}
+                                    </MenuItem>
+                                  ))}
+                                </Select>
+                              </FormControl>
+                            ) : (
+                              <Typography sx={{ fontWeight: 600 }}>
+                                {memberName(roster, allocation.memberId)}
+                              </Typography>
+                            )}
+                            <Typography sx={{ fontWeight: 800, color: 'primary.main' }}>
+                              {formatPageRanges(allocation.pages)}
+                            </Typography>
+                          </Stack>
+                          <Typography
+                            variant="body2"
+                            color={
+                              allocation.khatmaId === null
+                                ? 'warning.main'
+                                : 'text.secondary'
+                            }
+                          >
+                            {allocation.khatmaId === null
+                              ? `${group.seriesName} ${toWesternDigits(snapshot?.newKhatmaSeriesNumber ?? 0)}`
+                              : seriesTitle(
+                                  group.active.find(
+                                    (khatma) => khatma.id === allocation.khatmaId,
+                                  ) ?? group.latest,
+                                  toWesternDigits,
+                                )}
+                          </Typography>
+                        </Stack>
+                      </Box>
+                    );
+                  })
                 )}
               </Stack>
             ) : null}
 
             {draft && draft.releases.length > 0 ? (
-              <Alert
-                severity="warning"
-                sx={(theme) => ({
-                  ...plannerGradient(theme, 'gold'),
-                  borderRadius: `${theme.custom.radii.cardSm}px`,
-                })}
-              >
+              <Alert severity="warning">
                 {strings.admin.pagesReturnedPreview.replace(
                   '{count}',
                   toWesternDigits(
@@ -743,35 +716,23 @@ export function DistributionPlannerDialog({
 
             {draft && draft.skipped.length > 0 ? (
               <Accordion
+                sx={{ boxShadow: 'none', '&::before': { display: 'none' } }}
                 disableGutters
-                sx={(theme) => ({
-                  ...plannerGradient(theme, 'gold'),
-                  borderRadius: `${theme.custom.radii.cardSm}px !important`,
-                  overflow: 'hidden',
-                  '&::before': { display: 'none' },
-                })}
               >
-                <AccordionSummary
-                  expandIcon={<ExpandMoreRoundedIcon />}
-                  sx={(theme) => ({
-                    ...plannerGradient(theme, 'gold'),
-                    border: 0,
-                    boxShadow: 'none',
-                  })}
-                >
-                  <Typography sx={{ fontWeight: 700 }}>
-                    {strings.admin.skippedMembers} (
-                    {toWesternDigits(draft.skipped.length)})
-                  </Typography>
+                <AccordionSummary expandIcon={<AppIcon name="chevron-down" size={20} />}>
+                  <Stack component="span" spacing={1}>
+                    <Typography component="span" sx={{ fontWeight: 700 }}>
+                      {strings.admin.skippedMembers} (
+                      {toWesternDigits(draft.skipped.length)})
+                    </Typography>
+                    <Typography component="span" variant="body2" color="text.secondary">
+                      {draft.skipped
+                        .map((skip) => memberName(roster, skip.memberId))
+                        .join('، ')}
+                    </Typography>
+                  </Stack>
                 </AccordionSummary>
-                <AccordionDetails
-                  sx={(theme) => ({
-                    ...plannerGradient(theme, 'neutral'),
-                    border: 0,
-                    borderTop: `1px solid ${theme.palette.divider}`,
-                    boxShadow: 'none',
-                  })}
-                >
+                <AccordionDetails sx={{ px: 2 }}>
                   <Stack spacing={1}>
                     {draft.skipped.map((skip) => (
                       <Typography key={skip.memberId} color="text.secondary">
@@ -784,13 +745,7 @@ export function DistributionPlannerDialog({
             ) : null}
 
             {draft?.plan.rollover ? (
-              <Box
-                sx={(theme) => ({
-                  ...plannerGradient(theme, 'gold'),
-                  p: 2,
-                  borderRadius: `${theme.custom.radii.cardSm}px`,
-                })}
-              >
+              <Box>
                 <FormControlLabel
                   sx={{ m: 0 }}
                   control={
@@ -805,26 +760,10 @@ export function DistributionPlannerDialog({
             ) : null}
 
             {changeCount === 0 ? (
-              <Alert
-                severity="info"
-                sx={(theme) => ({
-                  ...plannerGradient(theme, 'neutral'),
-                  borderRadius: `${theme.custom.radii.cardSm}px`,
-                })}
-              >
-                {strings.admin.noDistributionChanges}
-              </Alert>
+              <Alert severity="info">{strings.admin.noDistributionChanges}</Alert>
             ) : null}
             {commit.state.status === 'failure' ? (
-              <Alert
-                severity="error"
-                role="alert"
-                sx={(theme) => ({
-                  ...plannerGradient(theme, 'neutral'),
-                  borderColor: theme.palette.error.main,
-                  borderRadius: `${theme.custom.radii.cardSm}px`,
-                })}
-              >
+              <Alert severity="error" role="alert">
                 {commit.state.error.name === 'StaleDistributionDraftError'
                   ? 'reason' in commit.state.error &&
                     commit.state.error.reason === 'rollover-metadata'
@@ -838,23 +777,27 @@ export function DistributionPlannerDialog({
           </Stack>
         </DialogContent>
         <DialogActions
-          sx={(theme) => ({
-            ...plannerGradient(theme, 'gold'),
-            borderRadius: 0,
-            px: 4,
-            py: 3,
-          })}
+          sx={{
+            borderBlockStart: '1px solid',
+            borderColor: 'divider',
+            p: 3,
+            paddingBlockEnd: 'max(12px, env(safe-area-inset-bottom))',
+          }}
         >
           <AppButton variant="text" quiet color="inherit" onClick={close}>
             {strings.common.cancel}
           </AppButton>
-          <AppButton disabled={confirmDisabled} onClick={() => void confirm()}>
+          <AppButton
+            sx={{ flex: 1 }}
+            disabled={confirmDisabled}
+            onClick={() => void confirm()}
+          >
             {commit.isPending
               ? strings.admin.savingDistribution
               : strings.admin.confirmAndStartRound}
           </AppButton>
         </DialogActions>
       </Dialog>
-    </NestedSurface>
+    </Wrapper>
   );
 }

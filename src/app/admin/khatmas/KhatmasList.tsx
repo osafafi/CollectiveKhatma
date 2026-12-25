@@ -1,15 +1,20 @@
 import { useState } from 'react';
 import { Link, Stack, Typography } from '@mui/material';
-import { selectAssignmentsForKhatma, useAppSelector } from '@/app/store';
+import {
+  selectAssignmentsListener,
+  selectAssignmentsForKhatma,
+  useAppSelector,
+} from '@/app/store';
 import { AdminRouteLink } from '@/app/routing/RouteLink';
 import {
+  ProgressBar,
   CollapsibleCard,
   KhatmaSeriesArtwork,
   StatusChip,
 } from '@/components/primitives';
 import { toWesternDigits } from '@/content/quran/symbols';
 import { strings } from '@/content/strings.ar';
-import { khatmaProgress } from '@/domain/progress';
+import { khatmaProgress, roundReaderRecords } from '@/domain/progress';
 import { khatmasListEntries, seriesTitle } from '@/domain/series';
 import type { Khatma } from '@/domain/types';
 import { isKhatma, isWird } from '@/domain/wird';
@@ -39,6 +44,8 @@ function SeriesSection({
   const wird = kind === 'wird';
   return (
     <CollapsibleCard
+      icon={wird ? 'wird' : 'khatmas'}
+      iconTone={wird ? 'wird' : 'primary'}
       title={wird ? strings.admin.wirdsListHeading : strings.admin.khatmasListHeading}
       headingComponent="h2"
       open={open}
@@ -61,7 +68,7 @@ function SeriesSection({
       }
     >
       {entries.length > 0 ? (
-        <Stack sx={{ '& > :first-of-type': { borderTop: 0 } }}>
+        <Stack sx={{ '& > :first-of-type': { borderBlockStart: 0 } }}>
           {entries.map((khatma) => (
             <KhatmaListLine key={khatma.id} khatma={khatma} />
           ))}
@@ -80,6 +87,10 @@ function KhatmaListLine({ khatma }: { khatma: Khatma }) {
     selectAssignmentsForKhatma(state, khatma.id),
   );
   const wird = isWird(khatma);
+  const ready = useAppSelector(
+    (state) => selectAssignmentsListener(state, khatma.id)?.status === 'ready',
+  );
+  const active = khatma.status === 'active';
   const title = seriesTitle(khatma, toWesternDigits);
   const percent = wird
     ? 0
@@ -96,7 +107,7 @@ function KhatmaListLine({ khatma }: { khatma: Khatma }) {
         display: 'flex',
         alignItems: 'center',
         gap: { xs: 1.5, sm: 2 },
-        borderTop: 1,
+        borderBlockStart: 1,
         borderColor: 'divider',
         py: 2,
       }}
@@ -107,42 +118,59 @@ function KhatmaListLine({ khatma }: { khatma: Khatma }) {
         alt=""
         size={40}
       />
-      <Typography
-        component="span"
-        noWrap={wird}
-        title={wird ? title : undefined}
-        sx={(theme) => ({
-          flex: '1 1 0',
-          minWidth: 0,
-          fontWeight: 600,
-          color: wird ? theme.custom.wirdInk : 'primary.main',
-          overflowWrap: wird ? undefined : 'anywhere',
-        })}
-      >
-        {title}
-      </Typography>
       <Stack
-        direction={wird ? 'column' : 'row'}
-        spacing={wird ? 0.5 : 1}
-        sx={{ flexShrink: 0, alignItems: wird ? 'flex-end' : 'center' }}
+        spacing={1}
+        sx={{ flex: 1, minWidth: 0, fontVariantNumeric: 'tabular-nums' }}
       >
-        <StatusChip
-          size="small"
-          tone={khatma.status === 'active' ? (wird ? 'wird' : 'primary') : 'neutral'}
-          label={
-            khatma.status === 'active'
-              ? strings.admin.statusActive
-              : wird
-                ? strings.admin.statusArchived
-                : strings.admin.statusCompleted
-          }
-        />
         <Typography
           component="span"
-          variant={wird ? 'caption' : 'body2'}
-          color="text.secondary"
-          noWrap
-          sx={{ fontVariantNumeric: 'tabular-nums' }}
+          noWrap={wird}
+          title={title}
+          sx={(theme) => ({
+            fontWeight: 800,
+            color: !active
+              ? 'text.secondary'
+              : wird
+                ? theme.custom.wirdInk
+                : 'text.primary',
+            overflowWrap: 'anywhere',
+          })}
+        >
+          {title}
+        </Typography>
+        {active && !wird && (
+          <>
+            <Typography component="span" variant="body2" color="text.secondary">
+              {strings.admin.roundWord} {toWesternDigits(khatma.roundCount)} ·{' '}
+              {strings.admin.waitingCount}{' '}
+              {ready
+                ? toWesternDigits(roundReaderRecords(assignments).pending.length)
+                : '—'}
+            </Typography>
+            <ProgressBar value={percent} label={title} />
+          </>
+        )}
+      </Stack>
+      <Stack sx={{ alignItems: 'flex-end' }}>
+        {!active && (
+          <StatusChip
+            size="small"
+            tone="neutral"
+            label={wird ? strings.admin.statusArchived : strings.admin.statusCompleted}
+          />
+        )}
+        <Typography
+          component="span"
+          variant="body2"
+          sx={(theme) => ({
+            fontWeight: 700,
+            fontVariantNumeric: 'tabular-nums',
+            color: !active
+              ? 'text.secondary'
+              : wird
+                ? theme.custom.wirdInk
+                : 'primary.main',
+          })}
         >
           {wird
             ? `${toWesternDigits(khatma.completionCount ?? 0)} ${strings.member.wirdDaysCompleted}`

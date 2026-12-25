@@ -1,12 +1,16 @@
 import type { ReactNode } from 'react';
-import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
+import { AppIcon, type AppIconName } from '@/components/icons';
 import { Box, Paper, Typography } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
 import { appearSx } from './appearSx';
+import { CardIcon, type CardIconTone } from './CardIcon';
 import { mergeSx } from './mergeSx';
 
 export interface CollapsibleCardProps {
   title: ReactNode;
+  /** Icon tile leading the title (`CardIcon`). */
+  icon?: AppIconName;
+  iconTone?: CardIconTone;
   /** Disclosure state is lifted so it survives route-change re-renders. */
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -28,6 +32,8 @@ export interface CollapsibleCardProps {
  */
 export function CollapsibleCard({
   title,
+  icon,
+  iconTone,
   open,
   onOpenChange,
   children,
@@ -67,18 +73,26 @@ export function CollapsibleCard({
           gap: 3,
           cursor: 'pointer',
           px: 4,
-          py: 3,
+          py: 3.5,
+          minHeight: 56,
           userSelect: 'none',
+          WebkitTapHighlightColor: 'transparent',
           listStyle: 'none',
           '&::-webkit-details-marker': { display: 'none' },
         }}
       >
-        <Typography
-          component={headingComponent}
-          sx={{ m: 0, fontSize: '1.125rem', fontWeight: 700, color: 'text.primary' }}
+        <Box
+          component="span"
+          sx={{ display: 'flex', alignItems: 'center', gap: 2.5, minWidth: 0 }}
         >
-          {title}
-        </Typography>
+          {icon ? <CardIcon name={icon} tone={iconTone} /> : null}
+          <Typography
+            component={headingComponent}
+            sx={{ m: 0, fontSize: '1.0625rem', fontWeight: 800, color: 'text.primary' }}
+          >
+            {title}
+          </Typography>
+        </Box>
         <Box
           component="span"
           sx={{ display: 'flex', alignItems: 'center', gap: 3, flex: 'none' }}
@@ -100,11 +114,17 @@ function Chevron() {
       aria-hidden="true"
       sx={(theme) => ({
         display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        width: 32,
+        height: 32,
+        borderRadius: '50%',
+        bgcolor: theme.custom.surfaceSunken,
         color: 'text.secondary',
         transition: `transform ${theme.custom.motion.fast} ${theme.custom.motion.easing}`,
       })}
     >
-      <ExpandMoreRoundedIcon />
+      <AppIcon name="chevron-down" />
     </Box>
   );
 }

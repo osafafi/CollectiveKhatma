@@ -1,5 +1,5 @@
+import { AppIcon } from '@/components/icons';
 import { useState } from 'react';
-import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
 import { Box, Stack, Typography } from '@mui/material';
 import { CollapsibleCard, StatusChip } from '@/components/primitives';
 import { toWesternDigits } from '@/content/quran/symbols';
@@ -29,7 +29,7 @@ export function KhatmaHistoryCard({ khatma, khatmas, roster }: KhatmaHistoryCard
           component="span"
           sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.5 }}
         >
-          <HistoryRoundedIcon color="primary" fontSize="small" />
+          <AppIcon name="history" size={20} />
           <Box component="span">{strings.admin.historyHeading}</Box>
         </Box>
       }
@@ -54,7 +54,7 @@ export function KhatmaHistoryCard({ khatma, khatmas, roster }: KhatmaHistoryCard
               <Typography
                 key={entry.id}
                 variant="body2"
-                sx={{ borderTop: 1, borderColor: 'divider', py: 2 }}
+                sx={{ borderBlockStart: 1, borderColor: 'divider', py: 2 }}
               >
                 {`${seriesTitle(entry, toWesternDigits)} · ${strings.admin.completedOn} ${date} · ${strings.admin.reciterIs}: ${reciter}`}
               </Typography>

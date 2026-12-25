@@ -55,6 +55,16 @@ describe('admin Settings', () => {
     delete document.documentElement.dataset.readingScale;
   });
 
+  it('uses decorative tiles on reading and content cards', () => {
+    const { container } = renderSettings();
+    for (const name of ['text-size', 'dua-hands', 'calendar']) {
+      expect(container.querySelector(`[data-card-icon="${name}"]`)).toHaveAttribute(
+        'aria-hidden',
+        'true',
+      );
+    }
+  });
+
   it('seeds the du3a editor from live content and saves through setDu3aText', async () => {
     const { user, operations } = renderSettings({
       roster: [amina],

@@ -77,12 +77,14 @@ Hard rules:
 - The admin Khatmas list shows all active rounds. For a series with no active
   round, it shows only the latest completed round as the history entry point.
 - Khatmas and daily Wirds have separate, independently collapsible sections.
-  Both start open and show their entry counts when collapsed. Wird rows reserve
-  the left side for a vertical stack of status and completed-day count, leaving
-  a single line for the name.
-- One create button opens the shared form above the lists. The selected type
-  sets the form title and submit label. Choosing Wird applies the blue Wird
-  palette to the create card and submit button.
+  Both start open and show their entry counts when collapsed. An active khatma
+  row shows its round, how many readers are still waiting and a thin progress
+  bar; a Wird row shows its completed-day count. See `docs/areas/admin-app.md`
+  for the row layout.
+- One create button opens the shared form in a dialog (full screen on phones)
+  with the actions pinned at the bottom. The selected type sets the title and
+  submit label. Choosing Wird applies the blue Wird palette. Members are picked
+  from avatar rows with a select-all and a count of the chosen.
 - N and N+1 may both be active during rollover.
 - Image is a filename from `public/khatma-images/`; missing means placeholder.
 

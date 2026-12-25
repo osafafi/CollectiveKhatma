@@ -19,7 +19,7 @@ const ADMIN_TABS: ReadonlyArray<ShellTab<AdminRoute>> = [
     isActive: (r) => r.name === 'home',
   },
   {
-    iconName: 'personal',
+    iconName: 'people',
     label: strings.admin.navRoster,
     to: { name: 'roster' },
     isActive: (r) => r.name === 'roster',
@@ -65,6 +65,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         navigation never restarts the subscription (retention contract).
       */}
       <HeroHeader
+        tone={wirdDetail ? 'wird' : 'emerald'}
         eyebrow={strings.admin.heading}
         title={wirdDetail ? strings.admin.wirdDetailTitle : adminRouteTitle(route)}
         titleComponent={route.name === 'khatma' ? 'div' : 'h1'}

@@ -7,7 +7,7 @@ Start files:
 - UI: `src/components/`
 - Theme: `src/theme/` (`tokens.ts` → `muiTheme.ts` → `globalStyles.ts`)
 - Arabic copy: `src/content/strings.ar.ts`
-- Icons: `src/components/icons/`, `public/icons/`
+- Icons: `src/components/icons/` (`AppIcon` and its glyph data in `glyphs/`)
 
 Consumers: admin and member apps.
 
@@ -56,16 +56,32 @@ Component recipes:
   and one decorative sweep. The mushaf placeholder uses 15 lines at the
   reading column's scaled font size and 2.5em line pitch.
 
-- `AppButton gold` is the filled achievement action. It uses goldInk over
-  goldSoft, a gold border, goldCardBg on hover and a stronger pressed border.
-  Pair with `hero` for the full-width large action. Disabled actions retain
-  the gold treatment at the theme's disabled opacity.
-- Use rounded MUI icons for status and navigation. Decorative icons inherit
-  the label color and size and stay hidden from assistive technology.
+- `AppButton gold` is the filled achievement action: the gold gradient
+  (`goldBtnGrad`) with dark gold ink and a soft gold shadow. Pair with `hero`
+  for the full-width large action. Every "finish" (round, Wird) is gold; every
+  "read" is emerald. Disabled actions retain the gold treatment at the theme's
+  disabled opacity.
+- Every icon is an `AppIcon` (`src/components/icons/`): one component, one
+  glyph table, no icon package and no inline SVG in components. Glyphs are
+  drawn on a 24 grid with a 1.8 outline in the text color, a soft interior
+  fill and an optional gradient detail. `tone` colors the fill and detail,
+  `selected` strengthens the fill (active tab, transport buttons), `size`
+  takes a number or `inherit`, and `title` names the icon for assistive
+  technology (untitled icons are hidden from it). A missing glyph is added to
+  `glyphs/*.ts` in the same style, never drawn inside a component. Icons do
+  not mirror in RTL: pick `arrow-right` or `chevron-left` by where it points.
   `NoticeBanner` accepts a leading `icon`, as does `StatusChip`.
-- `DuaHandsIcon` (`src/components/icons/`) is the one hand-drawn icon: two
-  cupped hands under a spark, outline only, for the reader's du'a button. The
-  user chose it over an emoji so it looks the same on every phone.
+- The `dua-hands` glyph keeps the hand-drawn path the user chose for the
+  reader's du'a button (two cupped hands under a spark). Do not redraw it
+  unasked.
+- The file-based icon overrides (`public/icons/*.svg`, `useIconUrl`) are
+  retired: the navigation tabs take an `iconName` from the glyph table.
+- Signature details of the refresh: the hero's illuminated corner (a fine
+  medallion from `src/theme/ornaments/rosette.svg`, masked into the corner
+  away from the title, with the glow behind it), the floating navigation dock
+  with a pill that glides to the active tab, and `BookmarkRibbon`
+  (`SurfaceCard ribbon="emerald|wird|gold"`), the silk ribbon that marks the
+  card holding the member's reading.
 - `HeroHeader` (navigation): emerald gradient hero, pure props
   (eyebrow/title/avatar/action/children). Optional `leading` comes before
   the avatar and `titleSx` styles only the heading. `heroBleedSx` cancels the shell
@@ -75,6 +91,10 @@ Component recipes:
   Wird hero controls use the light hero ink for visible keyboard focus.
   `CollapsibleCard`: native details/summary card with rotating chevron, lifted
   open state, optional `summaryEnd` and heading level.
+- `SurfaceCard` and `CollapsibleCard` take `icon` (an `AppIcon` name) and optional
+  `iconTone` (`primary | gold | wird`): a tinted tile (`CardIcon`) before the title. Every
+  card on both settings pages has one; a new settings card should too. `CardIcon` can also
+  stand alone at the start of a settings row.
 - `SurfaceCard` takes `appear` for the staggered fadeUp entry and an optional
   `titleEnd` for the far end of the title row (outside the heading, so the
   card's accessible name stays the title); a link card
@@ -84,7 +104,11 @@ Component recipes:
   adds the gold `accent` tone. `SurfaceCard` and `StatusChip` also accept
   `tone="wird"` for dedicated blue surfaces; card text, badges, and focus rings
   are contrast guarded in both modes. `DonutChart` = the progress ring with
-  a `cellRem` track and accepts an optional short center caption; `SegmentBar`
+  a `cellRem` track and accepts an optional short center caption. The ring is a
+  box of exactly its own size (never an inline SVG on the text baseline), the
+  digits are centred on the ring and the percent sign hangs beside them outside
+  the centred box, so the number stays in the middle whatever its length;
+  `SegmentBar`
   neutral tone = cellRem; `AppNav` renders the 56×32 active pill on the bottom
   bar and the desktop rail. A `ShellTab` with `tone: 'gold'` keeps `goldInk`
   text and a `goldSoft` pill in both states and marks its active state with a
@@ -117,7 +141,8 @@ Hard rules:
 - Public asset URLs use `import.meta.env.BASE_URL`.
 - RTL theme and Emotion cache cover portals.
 - Keep visible focus, semantic status contrast, mobile nav clearance, desktop RTL rail.
-- Reading scale is shared and persisted.
+- Reading scale is shared and persisted. `ReadingScaleControl` uses a
+  text-size tile on its disclosure and an adjust tile beside the slider.
 - `.ayah.is-reciting` glows with a vertical gradient of two registered
   `@property` colors (`--ayah-glow-top/-bottom`), so the outgoing and incoming
   ayah crossfade at `MOTION.base`; without `@property`, or under reduced

@@ -1,3 +1,4 @@
+import { AppIcon, type AppIconName } from '@/components/icons';
 import { useEffect, useRef, useState } from 'react';
 import { Stack, Typography } from '@mui/material';
 import { AppearanceSettingsCard } from '@/app/appearance/AppearanceSettingsCard';
@@ -42,7 +43,7 @@ export function AdminSettingsPage({
       data-react-surface="admin"
       data-route="settings"
     >
-      <Du3aEditor />
+      <SectionLabel icon="mushaf" text={strings.admin.readingSection} />
       <ReadingScaleControl
         readingScale={readingScale}
         onReadingScaleChange={onReadingScaleChange}
@@ -51,7 +52,10 @@ export function AdminSettingsPage({
       />
       {/* Deliberate addition over admin mock 5i: admins get the same theme
           toggle so the admin entry is not locked to light mode. */}
+      <SectionLabel icon="sun" text={strings.admin.appearanceSection} />
       <AppearanceSettingsCard />
+      <SectionLabel icon="pages" text={strings.admin.contentSection} />
+      <Du3aEditor />
       <DailyDuasEditor />
     </Stack>
   );
@@ -84,11 +88,12 @@ function Du3aEditor() {
   const status = save.state.status;
 
   return (
-    <SurfaceCard title={strings.admin.du3aEditorHeading}>
+    <SurfaceCard icon="dua-hands" iconTone="gold" title={strings.admin.du3aEditorHeading}>
       <Stack spacing={2}>
         <AppTextField
           multiline
           minRows={4}
+          maxRows={10}
           value={text}
           onChange={(event) => {
             setText(event.target.value);
@@ -107,7 +112,12 @@ function Du3aEditor() {
           useFlexGap
           sx={{ alignItems: 'center', flexWrap: 'wrap' }}
         >
-          <AppButton onClick={() => void onSave()} disabled={save.isPending}>
+          <AppButton
+            startIcon={<AppIcon name="save" />}
+            fullWidth
+            onClick={() => void onSave()}
+            disabled={save.isPending}
+          >
             {strings.admin.save}
           </AppButton>
           {/*
@@ -127,5 +137,18 @@ function Du3aEditor() {
         </Stack>
       </Stack>
     </SurfaceCard>
+  );
+}
+function SectionLabel({ icon, text }: { icon: AppIconName; text: string }) {
+  return (
+    <Typography
+      component="h2"
+      variant="body2"
+      color="text.secondary"
+      sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 800, px: 1 }}
+    >
+      <AppIcon name={icon} size={18} />
+      {text}
+    </Typography>
   );
 }

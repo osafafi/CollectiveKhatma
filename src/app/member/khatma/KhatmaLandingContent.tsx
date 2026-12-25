@@ -1,4 +1,4 @@
-import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded';
+import { AppIcon } from '@/components/icons';
 import { Stack, Typography } from '@mui/material';
 import { NoticeBanner } from '@/components/primitives';
 import { strings } from '@/content/strings.ar';
@@ -54,7 +54,7 @@ export function KhatmaLandingContent({
       >
         {warning !== 'none' ? (
           <NoticeBanner
-            icon={<WarningAmberRoundedIcon fontSize="inherit" />}
+            icon={<AppIcon name="warning" size="inherit" />}
             tone={warning === 'red' ? 'danger' : 'warning'}
           >
             {strings.member.warningNote}

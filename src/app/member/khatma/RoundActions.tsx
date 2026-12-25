@@ -1,4 +1,4 @@
-import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
+import { AppIcon } from '@/components/icons';
 import { Stack, Typography } from '@mui/material';
 import { ReleasedChunkError } from '@/app/operations';
 import { useFinishWithDailyDua } from '../useFinishWithDailyDua';
@@ -36,7 +36,7 @@ export function RoundActions({
   if (done) {
     return (
       <NoticeBanner
-        icon={<CheckRoundedIcon fontSize="inherit" />}
+        icon={<AppIcon name="check" size="inherit" />}
         tone="success"
         sx={{ textAlign: 'center', fontWeight: 600 }}
       >
@@ -76,7 +76,7 @@ export function RoundActions({
         hero
         gold
         aria-busy={finish.isPending}
-        startIcon={<CheckRoundedIcon />}
+        startIcon={<AppIcon name="check" />}
         disabled={finish.isPending}
         onClick={finish.run}
       >

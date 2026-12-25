@@ -1,10 +1,10 @@
+import { AppIcon } from '@/components/icons';
 import { useState } from 'react';
-import { Box, IconButton } from '@mui/material';
-import SaveOutlinedIcon from '@mui/icons-material/SaveOutlined';
+import { Box } from '@mui/material';
 import { JuzCapacitySelect } from '@/app/admin/JuzCapacitySelect';
 import { useWriteOperation } from '@/app/operations';
 import { SurahCapacitySelect } from '@/app/admin/SurahCapacitySelect';
-import { AppTextField } from '@/components/primitives';
+import { AppButton, AppTextField } from '@/components/primitives';
 import { strings } from '@/content/strings.ar';
 import type { Surah } from '@/content/quran/types';
 import { requiredCapacity } from '@/domain/assignment';
@@ -43,9 +43,7 @@ export function KhatmaCapacityEditor({
   };
 
   return (
-    <Box
-      sx={{ display: 'flex', flexWrap: 'nowrap', alignItems: 'center', gap: 2, ps: 2 }}
-    >
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 3 }}>
       <AppTextField
         type="number"
         label={strings.admin.capacityPages}
@@ -56,14 +54,16 @@ export function KhatmaCapacityEditor({
       />
       <SurahCapacitySelect surahs={surahs} value={surah} onChange={setSurah} />
       <JuzCapacitySelect value={juz} onChange={setJuz} />
-      <IconButton
+      <AppButton
+        variant="outlined"
+        startIcon={<AppIcon name="save" size={18} />}
         size="small"
         title={strings.admin.saveCapacity}
         aria-label={`${strings.admin.saveCapacity}: ${person.name}`}
         onClick={onSave}
       >
-        <SaveOutlinedIcon fontSize="small" />
-      </IconButton>
+        {strings.admin.saveCapacity}
+      </AppButton>
     </Box>
   );
 }

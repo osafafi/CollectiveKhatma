@@ -33,6 +33,7 @@ export function PersonalReadingInsights({
 
   return (
     <SurfaceCard
+      icon="mushaf"
       title={strings.personal.quranCompletionHeading}
       titleEnd={<KhatmaCountBadge count={insights.fullKhatmas} tier={shields.current} />}
       appear={0}

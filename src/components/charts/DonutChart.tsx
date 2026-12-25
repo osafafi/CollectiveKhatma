@@ -54,6 +54,9 @@ export function DonutChart({ percent, size = 112, caption }: DonutChartProps) {
   const clamped = clampPercent(percent);
   const label = formatPercent(clamped);
   const drawn = useAnimatedNumber(clamped);
+  const drawnLabel = formatPercent(drawn);
+  const digits = drawnLabel.slice(0, -1);
+  const sign = drawnLabel.slice(-1);
 
   const stroke = 10;
   const r = 48 - stroke / 2 - 2; // viewBox is 96x96; keep the ring inside
@@ -61,12 +64,27 @@ export function DonutChart({ percent, size = 112, caption }: DonutChartProps) {
 
   return (
     <Box
+      // A box of exactly the ring's size: an inline SVG otherwise sits on the
+      // text baseline and leaves a strip under it, which pushed the number
+      // below the ring's centre.
       sx={{
         position: 'relative',
-        display: 'inline-block',
+        display: 'inline-grid',
+        placeItems: 'center',
+        flex: 'none',
+        width: size,
+        height: size,
+        lineHeight: 0,
       }}
     >
-      <svg viewBox="0 0 96 96" width={size} height={size} role="img" aria-label={label}>
+      <svg
+        viewBox="0 0 96 96"
+        width={size}
+        height={size}
+        role="img"
+        aria-label={label}
+        style={{ display: 'block' }}
+      >
         <circle
           cx="48"
           cy="48"
@@ -103,20 +121,47 @@ export function DonutChart({ percent, size = 112, caption }: DonutChartProps) {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
+          textAlign: 'center',
           fontVariantNumeric: 'tabular-nums',
         }}
       >
         <Box
           component="span"
           aria-hidden="true"
+          // One left-to-right run, so the sign always follows the digits.
+          dir="ltr"
+          data-donut-value=""
           sx={{
+            position: 'relative',
             color: 'primary.main',
-            fontSize: caption ? '1.375rem' : '1.125rem',
+            fontSize: `${(caption ? 1.375 : 1.125) * (digits.length > 2 ? 0.88 : 1)}rem`,
             fontWeight: 800,
             lineHeight: 1.2,
           }}
         >
-          {formatPercent(drawn)}
+          {digits}
+          {/*
+            The sign hangs outside the centred box: the eye centres on the
+            digits, and a sign inside the box pushed them off the ring's middle.
+          */}
+          <Box
+            component="span"
+            sx={{
+              position: 'absolute',
+              insetInlineStart: '100%',
+              top: 0,
+              bottom: 0,
+              display: 'flex',
+              alignItems: 'center',
+              marginInlineStart: '0.05em',
+              fontSize: '0.56em',
+              fontWeight: 700,
+              lineHeight: 1.2,
+              opacity: 0.8,
+            }}
+          >
+            {sign}
+          </Box>
         </Box>
         {caption ? (
           <Box

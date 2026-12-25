@@ -8,9 +8,8 @@ import { FONTS } from '@/theme/tokens';
  *
  * These are app-specific rules that must NOT be forced into MUI components:
  * the bundled Quran webfont, the reading-scale variables, the `.quran-text`
- * mushaf flow, the redesign keyframes + reduced-motion guard, the
- * `.ayah-marker` gold glyph, the `.icon-mask` paint, and the `.tab-bar`
- * safe-area inset. This file also defines the `--font-ui` / `--font-quran`
+ * mushaf flow, the redesign keyframes + reduced-motion guard, and the
+ * `.ayah-marker` gold glyph. This file also defines the `--font-ui` / `--font-quran`
  * CSS variables the theme and `.quran-text` reference. Base body/html color
  * and font rules belong to `CssBaseline` and the MUI theme.
  *
@@ -40,6 +39,15 @@ export function retainedGlobalStyles(theme: Theme) {
       '--font-quran': FONTS.quran,
       '--reading-scale': '1',
       colorScheme: theme.palette.mode,
+    },
+
+    // The page-wide light behind the top of every screen: a faint emerald dawn
+    // that a hero sits in front of and a hero-less screen (the identity gate)
+    // shows whole. Painted once, never scrolled-with, never repeated.
+    body: {
+      backgroundImage: theme.custom.canvasGlow,
+      backgroundRepeat: 'no-repeat',
+      backgroundSize: '100% 640px',
     },
 
     // Visible keyboard focus ring. `:focus-visible` only fires for
@@ -138,31 +146,6 @@ export function retainedGlobalStyles(theme: Theme) {
     '.ayah.is-reciting[data-basmala]': { color: theme.palette.text.primary },
     '[data-recitation-tappable] .ayah': { cursor: 'pointer' },
 
-    // Icons are image files painted with currentColor through a CSS mask so
-    // monochrome SVGs and PNGs-with-alpha both tint to the active color. The
-    // mask-image itself is set inline by the icon component.
-    '.icon-mask': {
-      display: 'inline-block',
-      backgroundColor: 'currentColor',
-      maskRepeat: 'no-repeat',
-      maskPosition: 'center',
-      maskSize: 'contain',
-      WebkitMaskRepeat: 'no-repeat',
-      WebkitMaskPosition: 'center',
-      WebkitMaskSize: 'contain',
-    },
-
-    // Bottom tab bar respects the iOS home-indicator safe area on phones; on large
-    // screens it becomes a side rail, so the inset is moot.
-    '.tab-bar': {
-      paddingBottom: 'env(safe-area-inset-bottom)',
-    },
-    '@media (min-width: 1024px)': {
-      '.tab-bar': {
-        paddingBottom: 0,
-      },
-    },
-
     // Redesign motion vocabulary (design-system §4). Components reference these
     // by name with durations/easing from `theme.custom.motion`.
     '@keyframes fadeUp': {
@@ -187,6 +170,32 @@ export function retainedGlobalStyles(theme: Theme) {
     '@keyframes glint': {
       '0%, 60%': { transform: 'translateX(-100%)' },
       '90%, 100%': { transform: 'translateX(100%)' },
+    },
+
+    // The hero's rosette turns once every minute and a half: slow enough that
+    // nobody sees it move, enough that the corner is never quite the same.
+    '@keyframes rosetteDrift': {
+      from: { transform: 'rotate(0deg)' },
+      to: { transform: 'rotate(360deg)' },
+    },
+    // The silk bookmark settles into the reading card.
+    '@keyframes ribbonDrop': {
+      from: { transform: 'translateY(-10px)', opacity: 0 },
+      to: { transform: 'none', opacity: 1 },
+    },
+    // A finished mark arriving: grows from slightly small, with the spring.
+    '@keyframes popIn': {
+      from: { opacity: 0, transform: 'scale(.7)' },
+      to: { opacity: 1, transform: 'none' },
+    },
+    // One soft ring leaving a call to action, then a rest.
+    '@keyframes haloPulse': {
+      '0%': { boxShadow: `0 0 0 0 ${alpha(theme.palette.primary.main, 0.34)}` },
+      '60%, 100%': { boxShadow: `0 0 0 14px ${alpha(theme.palette.primary.main, 0)}` },
+    },
+    '@keyframes sheetUp': {
+      from: { transform: 'translateY(24px)', opacity: 0 },
+      to: { transform: 'none', opacity: 1 },
     },
 
     // A mushaf page replacing another slides in from the side it lies on: the
