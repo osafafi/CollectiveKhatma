@@ -14,3 +14,9 @@
   2026-12-25 09:38 | Codex | Implemented live dashboard, Arabic reminders and compact roster controls.
   2026-12-25 09:42 | Codex | Reviewed 390px light and 320px dark emulator screens, including expanded roster. Updated admin rules and tests.
   2026-12-25 09:43 | Codex | Verified 30 focused and 601 full-suite tests passed, 4 skipped. TypeScript, ESLint, Prettier, build, service worker and docs passed separately with runner workaround for Vite cache. Stopped server and removed shots.
+  2026-12-25 09:57 | Codex | Reviewed 6a, before screenshots, admin drafts and write boundaries.
+  2026-12-25 09:59 | Codex | Built series list, creation dialog, member controls and searchable Wird picker.
+  2026-12-25 10:01 | Codex | Shared compact planner across Home and detail, flattened proposals, labelled feedback and grouped settings.
+  2026-12-25 10:06 | Codex | Verified 390px light and dark and 320px layouts. Tightened swap labels and collapsed creation capacities. Updated both docs.
+  2026-12-25 10:07 | Codex | 79 focused tests passed. 48 phone states checked with no horizontal overflow. Removed screenshots and stopped Vite.
+  2026-12-25 10:09 | Codex | Final checks passed for types, lint, format, admin icons, build, service worker and docs. Vitest 609 passed, 4 skipped, 1 member-reader swipe failure reproduced alone at line 476. npm check requires Vite runner workaround.
