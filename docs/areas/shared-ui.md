@@ -91,6 +91,10 @@ Component recipes:
   Wird hero controls use the light hero ink for visible keyboard focus.
   `CollapsibleCard`: native details/summary card with rotating chevron, lifted
   open state, optional `summaryEnd` and heading level.
+- `SurfaceCard` and `CollapsibleCard` take `icon` (an `AppIcon` name) and optional
+  `iconTone` (`primary | gold | wird`): a tinted tile (`CardIcon`) before the title. Every
+  card on both settings pages has one; a new settings card should too. `CardIcon` can also
+  stand alone at the start of a settings row.
 - `SurfaceCard` takes `appear` for the staggered fadeUp entry and an optional
   `titleEnd` for the far end of the title row (outside the heading, so the
   card's accessible name stays the title); a link card
@@ -100,7 +104,11 @@ Component recipes:
   adds the gold `accent` tone. `SurfaceCard` and `StatusChip` also accept
   `tone="wird"` for dedicated blue surfaces; card text, badges, and focus rings
   are contrast guarded in both modes. `DonutChart` = the progress ring with
-  a `cellRem` track and accepts an optional short center caption; `SegmentBar`
+  a `cellRem` track and accepts an optional short center caption. The ring is a
+  box of exactly its own size (never an inline SVG on the text baseline), the
+  digits are centred on the ring and the percent sign hangs beside them outside
+  the centred box, so the number stays in the middle whatever its length;
+  `SegmentBar`
   neutral tone = cellRem; `AppNav` renders the 56×32 active pill on the bottom
   bar and the desktop rail. A `ShellTab` with `tone: 'gold'` keeps `goldInk`
   text and a `goldSoft` pill in both states and marks its active state with a

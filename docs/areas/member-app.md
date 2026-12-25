@@ -372,6 +372,9 @@ Hard rules:
   draws the curved back and its shadow, mirrored for previous. On release, a drag
   past about a quarter of the page width (110px at most) or a quick flick
   completes the move. A shorter, slower drag lays the page back down.
+  In a slide the neighbours wait a gutter (`PAGE_GAP_PX`) away from the open
+  page, so two pages never touch text to text; on the spine side the gutter
+  shows the fold of the book (`PageGutter`, shaded with `pageSpineShade`).
   Where the reader has no page that way the strip barely gives. The neighbour
   is drawn where the new page's top will be, and the frame resets the strip
   and scrolls to the top in the same commit that shows the new page, so the
