@@ -65,7 +65,9 @@ Hard rules:
   latest readable round even when older. Both lists include avatar, name,
   actual round and exact page ranges.
 - Roster search combines with all, active and paused filters. Each compact
-  row shows avatar, name, state and reliability. Expand to change capacity,
+  row shows avatar, name, state and a fixed-width reliability badge at the
+  far left. Paused names stay struck through when expanded and the status
+  chip describes the row button. Expand to change capacity,
   pause or resume, rename or confirm removal. Add opens an inline form.
   A failed add keeps the draft. Success clears name, note and avatar,
   retaining capacity. The rename dialog follows member ID across snapshots.
@@ -97,11 +99,18 @@ Hard rules:
   Cancel retains the route draft. The date shows today without overriding the
   default creation timestamp until edited. Scope uses Western digits. Select
   all includes visibly paused members and preserves existing capacity edits.
+  The roster and admin member choices (including Wird, reciter, remainder
+  and planner participation) use `activeFirst` and `MemberName`. Active members
+  precede paused members in stable order. Only the name is struck through.
+  Display order does not change bulk selection, default capacities or planning.
+  Add-member still excludes paused people.
 - Detail keeps metadata and Wird editing collapsed. The shared Wird picker
   searches Surahs by name or number and Juz by number. Selected chips stay
   removable when search closes. Active khatma rows show the latest readable
   round, exact ranges, state and warnings. Expand to manage a member.
-- Settings groups reading, appearance and content in that order.
+- Settings groups reading, appearance and content in that order. Section
+  labels, reading scale, prayer editors and daily prayer rows use decorative
+  icons alongside their existing labels.
 - The shell hero owns the route title as the page `h1` (pages dropped their own
   heading; the khatma detail keeps its series-name `h1`) and hosts the feedback
   bell in its action slot.

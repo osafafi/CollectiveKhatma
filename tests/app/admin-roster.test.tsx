@@ -68,6 +68,24 @@ function renderRoster(
 describe('admin Roster', () => {
   const manage = (person: Person) =>
     screen.getByRole('button', { name: strings.admin.manageMember + ': ' + person.name });
+  it('keeps paused names struck through and described before and after expansion', async () => {
+    const { user } = renderRoster([maryam, amina]);
+    const paused = manage(maryam);
+    expect(
+      screen.getAllByRole('button', { name: new RegExp(strings.admin.manageMember) }),
+    ).toEqual([manage(amina), paused]);
+    expect(paused).toHaveAccessibleDescription(strings.admin.disabledBadge);
+    expect(within(paused).getByText(maryam.name)).toHaveStyle({
+      textDecoration: 'line-through',
+    });
+    await user.click(paused);
+    expect(paused).toHaveAttribute('aria-expanded', 'true');
+    expect(paused).toHaveAccessibleDescription(strings.admin.disabledBadge);
+    expect(within(paused).getByText(maryam.name)).toHaveStyle({
+      textDecoration: 'line-through',
+    });
+  });
+
   it('filters by state with controls initially closed', async () => {
     const { user } = renderRoster([amina, maryam]);
     expect(within(manage(amina)).getByText(strings.admin.activeBadge)).toBeVisible();

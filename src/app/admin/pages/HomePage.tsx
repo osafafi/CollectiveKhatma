@@ -196,7 +196,12 @@ export function AdminHomePage() {
         </SurfaceCard>
       ))}
       {activeWirds.length > 0 ? (
-        <SurfaceCard title={strings.member.wirdBadge} tone="wird">
+        <SurfaceCard
+          icon="wird"
+          iconTone="wird"
+          title={strings.member.wirdBadge}
+          tone="wird"
+        >
           <Stack spacing={2}>
             {activeWirds.map((wird) => (
               <Stack

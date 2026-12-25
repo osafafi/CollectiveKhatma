@@ -1,3 +1,4 @@
+import { MemberName } from '../MemberName';
 import { useState } from 'react';
 import { AppIcon } from '@/components/icons';
 import { toWesternDigits } from '@/content/quran/symbols';
@@ -48,7 +49,7 @@ export function CreateKhatmaCapacityRow({
         }}
       >
         <Typography component="span" sx={{ fontWeight: 700, flex: 1 }}>
-          {person.name}
+          <MemberName person={person} />
         </Typography>
         <Typography component="span" variant="body2" color="text.secondary">
           {summary || strings.admin.none}

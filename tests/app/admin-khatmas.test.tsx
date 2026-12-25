@@ -234,7 +234,7 @@ describe('admin Khatmas list/create', () => {
 
   it('shows Western scope digits and selects or clears the roster including paused people', async () => {
     const { user } = renderKhatmas({
-      roster: [amina, { ...maryam, enabled: false }],
+      roster: [{ ...maryam, enabled: false }, amina],
       khatmas: [],
     });
     await user.click(screen.getByRole('button', { name: strings.admin.createNewButton }));
@@ -242,6 +242,14 @@ describe('admin Khatmas list/create', () => {
     expect(screen.getByLabelText(strings.admin.createdDateLabel)).toHaveValue(todayIso());
     await user.click(screen.getByRole('button', { name: strings.admin.selectEveryone }));
     expect(screen.getByText(/2 \/ 2/)).toBeVisible();
+    const choices = screen.getAllByRole('checkbox');
+    expect(choices[0]).toHaveAccessibleName(amina.name);
+    expect(choices[1]).toHaveAccessibleName(
+      `${maryam.name} (${strings.admin.disabledBadge})`,
+    );
+    expect(within(choices[1]!.closest('label')!).getByText(maryam.name)).toHaveStyle({
+      textDecoration: 'line-through',
+    });
     expect(screen.getByRole('checkbox', { name: /Maryam/ })).toBeChecked();
     expect(
       screen.getByRole('checkbox', { name: /Maryam/ }).closest('label'),

@@ -45,7 +45,10 @@ Hard rules:
   badge with a star.
 - Roster search uses a placeholder and accessible name alongside the search
   icon. Search combines with all, active and paused filters. Each row shows
-  avatar, name, state and grade. Expand it for capacity, activation, rename
+  avatar, name, state and a fixed left column for the grade or loading dash.
+  Active members appear first, preserving order within each group. A paused
+  name stays struck through when expanded. The status chip supplies the
+  button’s accessible description for paused members. Expand it for capacity, activation, rename
   and confirmed removal. Khatma detail uses separate expandable rows for
   progress and per-khatma controls, including the global hold preference.
 
