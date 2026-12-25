@@ -142,7 +142,7 @@ describe('admin Home dashboard', () => {
     expect(screen.getByText(`${strings.admin.legendRemaining}: 2`)).toBeVisible();
     expect(
       screen.getByText(
-        `2 ${strings.admin.pagesRemaining} · ${strings.admin.roundWord} 2 · ${strings.admin.lastDistribution}: 2026-07-10`,
+        `2 ${strings.admin.pagesRemaining} · ${strings.admin.roundWord} 2 · ${strings.admin.lastDistribution}: \u20662026-07-10\u2069`,
       ),
     ).toBeVisible();
     expect(screen.getByRole('link', { name: title })).toHaveAttribute(
@@ -153,19 +153,12 @@ describe('admin Home dashboard', () => {
       screen.getByRole('button', { name: strings.admin.pageMapHeading }),
     ).toBeVisible();
 
-    // Round history is split into collapsed pending/completed sections.
-    const pending = screen.getByRole('button', {
-      name: `${strings.admin.pendingHeading} (${toWesternDigits(1)})`,
-    });
     const completed = screen.getByRole('button', {
       name: `${strings.admin.completedPagesHeading} (${toWesternDigits(1)})`,
     });
-    expect(pending.querySelectorAll('svg')).toHaveLength(2);
-    expect(completed.querySelectorAll('svg')).toHaveLength(2);
-    expect(screen.queryByText('Maryam')).toBeNull();
+    expect(completed).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByText('Maryam')).toBeVisible();
     expect(screen.queryByText('Amina')).toBeNull();
-
-    await user.click(pending);
     const pendingRow = screen.getByText('Maryam').closest('li')!;
     expect(pendingRow).toHaveTextContent(
       `${strings.admin.roundWord} ${toWesternDigits(1)} · 3–4`,
@@ -185,12 +178,90 @@ describe('admin Home dashboard', () => {
     const warnings = screen.getByRole('button', {
       name: `${strings.admin.warningsHeading} (1)`,
     });
-    expect(warnings.querySelectorAll('svg')).toHaveLength(2);
+    expect(warnings).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByText(`Maryam · ${strings.admin.warningYellowWord}`)).toBeNull();
     await user.click(warnings);
     expect(screen.getByText(`Maryam · ${strings.admin.warningYellowWord}`)).toBeVisible();
   });
 
+  function reminderHarness() {
+    return renderAdmin({
+      data: {
+        roster: [amina, maryam],
+        khatmas: [makeKhatma('a'), makeKhatma('b')],
+        assignments: {
+          a: [
+            makeAssignment(amina.id, [round(1, [1, 2, 4])]),
+            makeAssignment(maryam.id, [round(1, [3])], { 1: 100 }),
+          ],
+          b: [makeAssignment(amina.id, [round(2, [5, 6])])],
+        },
+      },
+    });
+  }
+  it('shares one khatma or all pending pages, counting a reader once', async () => {
+    const { user } = reminderHarness();
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'share', { configurable: true, value: share });
+    try {
+      expect(
+        screen.getByRole('button', { name: '1 ' + strings.admin.waitingCount }),
+      ).toBeVisible();
+      await user.click(
+        screen.getByRole('button', {
+          name:
+            strings.admin.shareGroup +
+            ': ' +
+            seriesTitle(makeKhatma('a'), toWesternDigits),
+        }),
+      );
+      expect(share.mock.calls[0]![0].text).toContain('1–2، 4');
+      expect(share.mock.calls[0]![0].text).not.toContain('5–6');
+      await user.click(screen.getByRole('button', { name: strings.admin.shareAll }));
+      expect(share.mock.calls[1]![0].text).toContain('5–6');
+      expect(share.mock.calls[1]![0].text).not.toContain('Maryam');
+    } finally {
+      Reflect.deleteProperty(navigator, 'share');
+    }
+  });
+  it('does not copy when the share sheet is dismissed', async () => {
+    const { user } = reminderHarness();
+    const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: vi.fn().mockRejectedValue(new DOMException('Cancelled', 'AbortError')),
+    });
+    try {
+      await user.click(screen.getByRole('button', { name: strings.admin.shareAll }));
+      expect(copy).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(navigator, 'share');
+      copy.mockRestore();
+    }
+  });
+  it('copies a reminder with visible feedback when native sharing is unavailable', async () => {
+    const { user } = reminderHarness();
+    const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    try {
+      await user.click(screen.getByRole('button', { name: strings.admin.shareAll }));
+      expect(copy).toHaveBeenCalledWith(expect.stringContaining('1–2، 4'));
+      expect(await screen.findByText(strings.admin.reminderCopied)).toBeVisible();
+    } finally {
+      copy.mockRestore();
+    }
+  });
+  it('celebrates only after the last pending assignment is done', () => {
+    const { subscriptions } = reminderHarness();
+    act(() => subscriptions.assignment('b').emit([]));
+    expect(screen.queryByText(strings.admin.allRead)).toBeNull();
+    act(() =>
+      subscriptions
+        .assignment('a')
+        .emit([makeAssignment(amina.id, [round(1, [1])], { 1: 100 })]),
+    );
+    expect(screen.getByText(strings.admin.allRead)).toBeVisible();
+    expect(screen.queryByText(strings.admin.shareAll)).toBeNull();
+  });
   it('shows the empty dashboard when no series is active', () => {
     renderAdmin({
       data: {

@@ -1,24 +1,14 @@
-import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { shallowEqual } from 'react-redux';
-import AccessTimeRoundedIcon from '@mui/icons-material/AccessTimeRounded';
-import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
-import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
-import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded';
-import {
-  Accordion,
-  AccordionDetails,
-  AccordionSummary,
-  Avatar,
-  Box,
-  Link,
-  Stack,
-  Typography,
-} from '@mui/material';
+import { Box, ButtonBase, Link, Stack, Typography } from '@mui/material';
+import { AppIcon } from '@/components/icons';
+import { WaitingList, ReaderList } from '../home/WaitingList';
 import {
   selectAssignmentsForKhatma,
   selectAssignmentsListener,
   selectKhatmas,
   selectRoster,
+  selectRosterListener,
   useAppSelector,
   useAssignmentsSubscription,
 } from '@/app/store';
@@ -26,31 +16,27 @@ import { AdminRouteLink } from '@/app/routing/RouteLink';
 import { DonutChart, QuranPageGrid, SegmentBar } from '@/components/charts';
 import {
   KhatmaSeriesArtwork,
-  NestedSurface,
+  CountUp,
   StatusChip,
   SurfaceCard,
 } from '@/components/primitives';
 import { strings } from '@/content/strings.ar';
-import { formatPageRanges, toWesternDigits } from '@/content/quran/symbols';
+import { toWesternDigits } from '@/content/quran/symbols';
 import { warningLevel } from '@/domain/distribution';
-import { personAvatar } from '@/domain/personAppearance';
-import {
-  currentChunk,
-  khatmaProgress,
-  roundReaderRecords,
-  type RoundReaderRecord,
-} from '@/domain/progress';
+
+import { currentChunk, khatmaProgress, roundReaderRecords } from '@/domain/progress';
 import { activeSeriesGroups, seriesTitle, type SeriesGroup } from '@/domain/series';
 import type { Assignment, Khatma, Person } from '@/domain/types';
 import { isKhatma, isWird } from '@/domain/wird';
 import { useQuranScopeMaps, type QuranScopeMaps } from '@/app/admin/useQuranScopeMaps';
 import { DistributionPlannerDialog } from '@/app/admin/distribution/DistributionPlannerDialog';
 
-/**
- * Admin Home `#/home` (current UI contract). One block per active series, one sub-block
- * per active khatma: at-a-glance metrics, pending readers, warnings,
- * and the series-level preview/adjust/confirm controls that drive the round model.
- */
+const labels = strings.admin;
+function jump(id: string) {
+  const target = document.getElementById(id);
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView?.({ block: 'start' });
+}
 export function AdminHomePage() {
   const khatmas = useAppSelector(selectKhatmas);
   const roster = useAppSelector(selectRoster);
@@ -68,8 +54,61 @@ export function AdminHomePage() {
   // Loaded once for the whole dashboard (distribution needs surah/juz maps).
   const scopeMaps = useQuranScopeMaps();
 
+  const active = groups.flatMap((group) => group.active);
+  const people = new Map(roster.map((person) => [person.id, person]));
+  const ready = useAppSelector(
+    (state) =>
+      selectRosterListener(state).status === 'ready' &&
+      active.every((k) => selectAssignmentsListener(state, k.id)?.status === 'ready'),
+  );
+  const assignments = useAppSelector(
+    (state) =>
+      Object.fromEntries(
+        active.map((k) => [k.id, selectAssignmentsForKhatma(state, k.id)]),
+      ),
+    shallowEqual,
+  );
+  const rows = active.map((khatma) => {
+    const list = assignments[khatma.id]!;
+    return {
+      khatma,
+      id: khatma.id,
+      title: seriesTitle(khatma, toWesternDigits),
+      assignments: list,
+      ...roundReaderRecords(list),
+      flagged: list
+        .map((a) => ({ memberId: a.memberId, level: warningLevel(a.missedStreak) }))
+        .filter((f) => f.level !== 'none'),
+    };
+  });
+  const waiting = rows.filter((row) => row.pending.length);
+  const waitingCount = new Set(
+    waiting.flatMap((row) => row.pending.map((record) => record.memberId)),
+  ).size;
+  const firstWarning = rows.find((row) => row.flagged.length);
+  const stats = [
+    { label: labels.waitingCount, count: waitingCount, target: 'waiting', icon: 'clock' },
+    {
+      label: labels.activeCount,
+      count: active.length,
+      target: 'health',
+      icon: 'khatmas',
+    },
+    {
+      label: labels.warningsHeading,
+      count: rows.reduce((n, row) => n + row.flagged.length, 0),
+      target: firstWarning ? 'health-' + firstWarning.id : 'health',
+      icon: 'warning',
+    },
+  ] as const;
   return (
-    <Stack component="section" spacing={4} data-react-surface="admin" data-route="home">
+    <Stack
+      component="section"
+      spacing={4}
+      data-react-surface="admin"
+      data-route="home"
+      sx={{ fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}
+    >
       {(needsHistory ? ordinaryKhatmas : [])
         .filter((khatma) => khatma.status === 'completed')
         .map((khatma) => (
@@ -82,13 +121,80 @@ export function AdminHomePage() {
           <Typography color="text.secondary">{strings.admin.noActive}</Typography>
         </SurfaceCard>
       ) : null}
-      {groups.map((group) => (
-        <SeriesBlock
-          key={group.seriesId}
-          group={group}
-          allKhatmas={ordinaryKhatmas}
-          scopeMaps={scopeMaps}
-        />
+
+      {active.length > 0 && (
+        <>
+          <SurfaceCard appear={0} sx={{ '& .MuiCardContent-root:last-child': { p: 2 } }}>
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))' }}>
+              {stats.map((stat) => (
+                <ButtonBase
+                  key={stat.label}
+                  onClick={() => jump(stat.target)}
+                  sx={(theme) => ({
+                    flexDirection: 'column',
+                    gap: 1,
+                    py: 1,
+                    color:
+                      stat.icon === 'warning' && stat.count
+                        ? 'warning.main'
+                        : 'primary.main',
+                    borderRadius: theme.custom.radii.cardSm + 'px',
+                    '&:hover': { bgcolor: theme.custom.surfaceSunken },
+                  })}
+                >
+                  <Stack
+                    direction="row"
+                    sx={{
+                      alignItems: 'center',
+                      gap: 1,
+                      fontWeight: 800,
+                      fontSize: '1.375rem',
+                    }}
+                  >
+                    <AppIcon name={stat.icon} size={20} />
+                    {ready || stat.icon === 'khatmas' ? (
+                      <CountUp value={stat.count} />
+                    ) : (
+                      '—'
+                    )}
+                  </Stack>
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ fontWeight: 700 }}
+                  >
+                    {stat.label}
+                  </Typography>
+                </ButtonBase>
+              ))}
+            </Box>
+          </SurfaceCard>
+          <Box id="waiting" tabIndex={-1}>
+            <WaitingList
+              groups={waiting}
+              people={people}
+              ready={ready}
+              hasCompleted={rows.some((row) => row.completed.length > 0)}
+            />
+          </Box>
+          <Typography id="health" tabIndex={-1} component="h2" variant="h3">
+            {labels.healthTitle}
+          </Typography>
+        </>
+      )}
+      {groups.map((group, index) => (
+        <SurfaceCard key={group.seriesId} appear={index + 2}>
+          {rows
+            .filter((row) => row.khatma.seriesId === group.seriesId)
+            .map((row) => (
+              <HealthRow key={row.id} row={row} people={people} roster={roster} />
+            ))}
+          <SeriesControls
+            group={group}
+            allKhatmas={ordinaryKhatmas}
+            scopeMaps={scopeMaps}
+          />
+        </SurfaceCard>
       ))}
       {activeWirds.length > 0 ? (
         <SurfaceCard title={strings.member.wirdBadge} tone="wird">
@@ -98,7 +204,8 @@ export function AdminHomePage() {
                 key={wird.id}
                 direction="row"
                 spacing={2}
-                sx={{ alignItems: 'center' }}
+                useFlexGap
+                sx={{ alignItems: 'center', flexWrap: 'wrap' }}
               >
                 <KhatmaSeriesArtwork
                   variant="avatar"
@@ -110,7 +217,14 @@ export function AdminHomePage() {
                   component={AdminRouteLink}
                   to={{ name: 'khatma', id: wird.id }}
                   underline="always"
-                  sx={{ flex: 1, fontWeight: 700 }}
+                  sx={(theme) => ({
+                    flex: 1,
+                    minHeight: 44,
+                    display: 'flex',
+                    alignItems: 'center',
+                    color: theme.custom.wirdInk,
+                    fontWeight: 700,
+                  })}
                 >
                   {seriesTitle(wird, toWesternDigits)}
                 </Link>
@@ -127,7 +241,7 @@ export function AdminHomePage() {
   );
 }
 
-function SeriesBlock({
+function SeriesControls({
   group,
   allKhatmas,
   scopeMaps,
@@ -162,53 +276,57 @@ function SeriesBlock({
       (khatma) => selectAssignmentsListener(state, khatma.id)?.status === 'ready',
     ),
   );
+  // The planner owns its triggers. Flatten only its inline launcher, leaving the portal alone.
   return (
-    <SurfaceCard title={seriesTitle(group.latest, toWesternDigits)}>
-      <Stack spacing={3}>
-        {group.active.map((khatma) => (
-          <KhatmaBlock key={khatma.id} khatma={khatma} />
-        ))}
-        <DistributionPlannerDialog
-          group={group}
-          allKhatmas={allKhatmas}
-          roster={roster}
-          assignmentsByKhatma={assignmentsByKhatma}
-          assignmentsReady={assignmentsReady}
-          historyReady={historyReady}
-          scopeMaps={scopeMaps}
-        />
-      </Stack>
-    </SurfaceCard>
+    <Box
+      sx={{
+        '& > section': { p: 0, border: 0, bgcolor: 'transparent' },
+        '& > section > .MuiStack-root > p:nth-of-type(-n+2):not([role])': {
+          display: 'none',
+        },
+        '& > section > .MuiStack-root > .MuiStack-root': {
+          mt: 0,
+          justifyContent: 'center',
+          gap: 1,
+        },
+        '& .MuiButton-outlined': {
+          borderColor: 'transparent',
+          color: 'text.secondary',
+          minHeight: 44,
+        },
+        '& .MuiButton-contained': { minHeight: 48 },
+      }}
+    >
+      <DistributionPlannerDialog
+        group={group}
+        allKhatmas={allKhatmas}
+        roster={roster}
+        assignmentsByKhatma={assignmentsByKhatma}
+        assignmentsReady={assignmentsReady}
+        historyReady={historyReady}
+        scopeMaps={scopeMaps}
+      />
+    </Box>
   );
 }
 
-/** Keep one khatma's metrics, readers, and warnings visibly together. */
-function KhatmaBlock({ khatma }: { khatma: Khatma }) {
-  const assignments = useAppSelector((state) =>
-    selectAssignmentsForKhatma(state, khatma.id),
-  );
-  const roster = useAppSelector(selectRoster);
-
-  return (
-    <NestedSurface>
-      <Stack spacing={3}>
-        <KhatmaMetrics khatma={khatma} assignments={assignments} />
-        <QuranPageGrid khatma={khatma} assignments={assignments} roster={roster} />
-        <RoundReadingStatus assignments={assignments} roster={roster} />
-        <Warnings assignments={assignments} roster={roster} />
-      </Stack>
-    </NestedSurface>
-  );
-}
-
-/** Donut + segment breakdown + facts line + title link → detail. */
-function KhatmaMetrics({
-  khatma,
-  assignments,
-}: {
+type Health = ReturnType<typeof roundReaderRecords> & {
   khatma: Khatma;
+  title: string;
   assignments: readonly Assignment[];
+  flagged: { memberId: string; level: ReturnType<typeof warningLevel> }[];
+};
+function HealthRow({
+  row,
+  people,
+  roster,
+}: {
+  row: Health;
+  people: ReadonlyMap<string, Person>;
+  roster: readonly Person[];
 }) {
+  const { khatma, assignments, completed, pending, flagged } = row;
+  const [detail, setDetail] = useState<'completed' | 'warnings'>();
   const progress = khatmaProgress(khatma, assignments);
   const pendingPages = assignments.reduce(
     (sum, assignment) => sum + (currentChunk(assignment)?.pages.length ?? 0),
@@ -218,247 +336,126 @@ function KhatmaMetrics({
     `${toWesternDigits(khatma.remainingPages.length)} ${strings.admin.pagesRemaining}` +
     ` · ${strings.admin.roundWord} ${toWesternDigits(khatma.roundCount)}` +
     (khatma.lastDistributionDate
-      ? ` · ${strings.admin.lastDistribution}: ${khatma.lastDistributionDate}`
+      ? ` · ${strings.admin.lastDistribution}: \u2066${khatma.lastDistributionDate}\u2069`
       : '');
 
   return (
-    <Stack direction="row" spacing={4} sx={{ alignItems: 'center' }}>
-      <DonutChart percent={progress.percent} size={88} />
-      <Stack spacing={2} sx={{ flex: 1, minWidth: 0 }}>
-        <Link
-          component={AdminRouteLink}
-          to={{ name: 'khatma', id: khatma.id }}
-          underline="always"
-          color="primary.main"
-          sx={{ alignSelf: 'start', fontWeight: 600 }}
-        >
-          {seriesTitle(khatma, toWesternDigits)}
-        </Link>
-        <SegmentBar
-          segments={[
-            {
-              value: progress.donePages,
-              color: 'primary',
-              label: strings.admin.legendDone,
-            },
-            {
-              value: pendingPages,
-              color: 'accent',
-              label: strings.admin.legendPending,
-            },
-            {
-              value: khatma.remainingPages.length,
-              color: 'neutral',
-              label: strings.admin.legendRemaining,
-            },
-          ]}
+    <Stack id={'health-' + khatma.id} tabIndex={-1} spacing={2}>
+      <Stack direction="row" sx={{ alignItems: 'center', gap: 2 }}>
+        <KhatmaSeriesArtwork
+          variant="avatar"
+          imageName={khatma.imageName}
+          alt=""
+          size={44}
         />
-        <Typography variant="body2" color="text.secondary">
-          {facts}
-        </Typography>
-      </Stack>
-    </Stack>
-  );
-}
-
-/** Each member's latest completed or pending assignment, collapsed by status. */
-function RoundReadingStatus({
-  assignments,
-  roster,
-}: {
-  assignments: readonly Assignment[];
-  roster: readonly Person[];
-}) {
-  const records = roundReaderRecords(assignments);
-
-  return (
-    <Stack spacing={2}>
-      <ReaderStatusAccordion
-        title={strings.admin.pendingHeading}
-        icon={<AccessTimeRoundedIcon color="action" fontSize="small" />}
-        records={records.pending}
-        roster={roster}
-        showRound
-      />
-      <ReaderStatusAccordion
-        title={strings.admin.completedPagesHeading}
-        icon={<CheckCircleRoundedIcon color="success" fontSize="small" />}
-        records={records.completed}
-        roster={roster}
-        showRound
-      />
-    </Stack>
-  );
-}
-
-function ReaderStatusAccordion({
-  title,
-  icon,
-  records,
-  roster,
-  showRound = false,
-}: {
-  title: string;
-  icon: ReactNode;
-  records: readonly RoundReaderRecord[];
-  roster: readonly Person[];
-  showRound?: boolean;
-}) {
-  return (
-    <Accordion
-      disableGutters
-      elevation={0}
-      slotProps={{ transition: { unmountOnExit: true } }}
-      sx={(theme) => ({
-        border: 1,
-        borderColor: 'divider',
-        borderRadius: `${theme.custom.radii.button}px !important`,
-        bgcolor: 'background.default',
-        boxShadow: 'none',
-        '&:before': { display: 'none' },
-      })}
-    >
-      <AccordionSummary
-        expandIcon={<ExpandMoreRoundedIcon />}
-        sx={{ minHeight: 52, px: 3, '& .MuiAccordionSummary-content': { my: 2 } }}
-      >
-        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-          {icon}
-          <Typography sx={{ fontWeight: 600 }}>
-            {title} ({toWesternDigits(records.length)})
-          </Typography>
-        </Stack>
-      </AccordionSummary>
-      <AccordionDetails sx={{ px: 3, pt: 0, pb: 3 }}>
-        {records.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">
-            {strings.feedback.empty}
-          </Typography>
-        ) : (
-          <Stack
-            component="ul"
-            spacing={1}
-            sx={{ listStyle: 'none', m: 0, p: 0, fontSize: '0.875rem' }}
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Link
+            component={AdminRouteLink}
+            to={{ name: 'khatma', id: khatma.id }}
+            underline="hover"
+            sx={{ display: 'flex', alignItems: 'center', minHeight: 44, fontWeight: 800 }}
           >
-            {records.map((record) => (
-              <Box
-                component="li"
-                key={`${record.memberId}:${record.round}`}
-                sx={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  justifyContent: 'space-between',
-                  gap: 2,
-                }}
-              >
-                <MemberIdentity roster={roster} memberId={record.memberId} />
-                <Typography component="span" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                  {showRound
-                    ? `${strings.admin.roundWord} ${toWesternDigits(record.round)} · `
-                    : ''}
-                  {formatPageRanges(record.pages)}
-                </Typography>
-              </Box>
-            ))}
-          </Stack>
-        )}
-      </AccordionDetails>
-    </Accordion>
-  );
-}
-
-/** Collapsed yellow/red warning chips for this khatma. */
-function Warnings({
-  assignments,
-  roster,
-}: {
-  assignments: readonly Assignment[];
-  roster: readonly Person[];
-}) {
-  const flagged = assignments
-    .map((assignment) => ({
-      memberId: assignment.memberId,
-      level: warningLevel(assignment.missedStreak),
-    }))
-    .filter((entry) => entry.level !== 'none');
-  if (flagged.length === 0) return null;
-
-  return (
-    <Accordion
-      disableGutters
-      elevation={0}
-      slotProps={{ transition: { unmountOnExit: true } }}
-      sx={(theme) => ({
-        border: 1,
-        borderColor: 'divider',
-        borderRadius: `${theme.custom.radii.button}px !important`,
-        bgcolor: 'background.default',
-        boxShadow: 'none',
-        '&:before': { display: 'none' },
-      })}
-    >
-      <AccordionSummary
-        expandIcon={<ExpandMoreRoundedIcon />}
-        sx={{ minHeight: 52, px: 3, '& .MuiAccordionSummary-content': { my: 2 } }}
-      >
-        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-          <WarningAmberRoundedIcon color="warning" fontSize="small" />
-          <Typography sx={{ fontWeight: 600 }}>
-            {strings.admin.warningsHeading} ({toWesternDigits(flagged.length)})
+            {row.title}
+          </Link>
+          <Typography variant="body2" color="text.secondary">
+            {facts}
           </Typography>
-        </Stack>
-      </AccordionSummary>
-      <AccordionDetails sx={{ px: 3, pt: 0, pb: 3 }}>
-        <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
+        </Box>
+        <DonutChart percent={progress.percent} size={64} />
+      </Stack>
+      <SegmentBar
+        segments={[
+          {
+            value: progress.donePages,
+            color: 'primary',
+            label: strings.admin.legendDone,
+          },
+          {
+            value: pendingPages,
+            color: 'accent',
+            label: strings.admin.legendPending,
+          },
+          {
+            value: khatma.remainingPages.length,
+            color: 'neutral',
+            label: strings.admin.legendRemaining,
+          },
+        ]}
+      />
+
+      <Stack direction="row" sx={{ alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+        <StatusChip
+          icon={<AppIcon name="clock" size={16} />}
+          label={toWesternDigits(pending.length)}
+          aria-label={
+            labels.pendingHeading + ' (' + toWesternDigits(pending.length) + ')'
+          }
+          onClick={pending.length ? () => jump('waiting-' + khatma.id) : undefined}
+          sx={{ height: 44 }}
+        />
+        {(['completed', 'warnings'] as const).map((kind) => {
+          const done = kind === 'completed';
+          const count = done ? completed.length : flagged.length;
+          const label = done ? labels.completedPagesHeading : labels.warningsHeading;
+          return (
+            <StatusChip
+              key={kind}
+              tone={done ? 'success' : count ? 'warning' : 'neutral'}
+              icon={<AppIcon name={done ? 'check' : 'warning'} size={17} />}
+              aria-expanded={detail === kind}
+              aria-label={label + ' (' + toWesternDigits(count) + ')'}
+              label={
+                <>
+                  {toWesternDigits(count)}{' '}
+                  <AppIcon
+                    name={detail === kind ? 'chevron-up' : 'chevron-down'}
+                    size={14}
+                  />
+                </>
+              }
+              onClick={() => setDetail(detail === kind ? undefined : kind)}
+              sx={{ height: 44 }}
+            />
+          );
+        })}
+      </Stack>
+      {detail === 'completed' &&
+        (completed.length ? (
+          <ReaderList records={completed} people={people} />
+        ) : (
+          <Typography variant="body2">{strings.feedback.empty}</Typography>
+        ))}
+      {detail === 'warnings' && (
+        <Stack direction="row" sx={{ gap: 2, flexWrap: 'wrap' }}>
+          {!flagged.length && (
+            <Typography variant="body2">{strings.feedback.empty}</Typography>
+          )}
           {flagged.map(({ memberId, level }) => (
             <StatusChip
               key={memberId}
               tone={level === 'red' ? 'danger' : 'warning'}
-              icon={<WarningAmberRoundedIcon fontSize="inherit" />}
-              label={`${memberName(roster, memberId)} · ${
-                level === 'red'
-                  ? strings.admin.warningRedWord
-                  : strings.admin.warningYellowWord
-              }`}
+              icon={<AppIcon name="warning" size={16} />}
+              label={
+                (people.get(memberId)?.name ?? memberId) +
+                ' · ' +
+                (level === 'red' ? labels.warningRedWord : labels.warningYellowWord)
+              }
             />
           ))}
         </Stack>
-      </AccordionDetails>
-    </Accordion>
-  );
-}
-
-function MemberIdentity({
-  roster,
-  memberId,
-}: {
-  roster: readonly Person[];
-  memberId: string;
-}) {
-  const person = roster.find((candidate) => candidate.id === memberId);
-  const name = person?.name ?? memberId;
-  const avatar = person ? personAvatar(person) : '?';
-  return (
-    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', minWidth: 0 }}>
-      <Avatar
-        component="span"
-        role="img"
-        aria-label={`${name}: ${avatar}`}
-        sx={{ width: 30, height: 30, fontSize: '0.8rem' }}
+      )}
+      <Box
+        sx={{
+          '& .MuiAccordionSummary-root[aria-expanded="false"] .MuiTypography-caption': {
+            display: 'none',
+          },
+        }}
       >
-        {avatar}
-      </Avatar>
-      <Typography component="span" sx={{ minWidth: 0, fontWeight: 500 }}>
-        {name}
-      </Typography>
+        <QuranPageGrid khatma={khatma} assignments={assignments} roster={roster} />
+      </Box>
     </Stack>
   );
 }
-
-function memberName(roster: readonly Person[], memberId: string): string {
-  return roster.find((person) => person.id === memberId)?.name ?? memberId;
-}
-
 function HistorySubscription({ khatmaId }: { khatmaId: string }) {
   useAssignmentsSubscription(khatmaId);
   return null;
