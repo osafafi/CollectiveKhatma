@@ -19,6 +19,10 @@ Tests: `admin-roster`, `member-identity`, `member-personal-settings`, `validatio
 Hard rules:
 
 - Normalized names are unique. Note is separate from name.
+- A name is writing only. `normalizeName` drops any emoji, and `addPerson` / `updatePerson` in
+  `src/data/roster.ts` move an emoji typed into the name to the person's `emoji` field when they have none
+  (`splitNameEmoji` in `src/domain/personAppearance.ts`). The avatar is drawn from `emoji` everywhere, so an
+  emoji in the name would show twice. The live roster was cleaned this way on 2026-12-25.
 - `pagesPerDay` is a default. Actual round amount is khatma capacity.
 - Paused person gets no new pages. When a member pauses themselves, every pending
   chunk they hold in an active khatma is released back to its pool in the same

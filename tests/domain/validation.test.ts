@@ -24,6 +24,12 @@ describe('validation', () => {
     expect(normalizeName('  a   b  ')).toBe('a b');
   });
 
+  it('keeps a name writing only: an emoji is not part of it', () => {
+    expect(normalizeName('فاطمة 🌷')).toBe('فاطمة');
+    expect(isNameUnique('فاطمة 🌷', roster)).toBe(false);
+    expect(normalizeName('🌿')).toBe('');
+  });
+
   it('compares names without case differences', () => {
     expect(isNameUnique('AMINA', [{ name: 'Amina' }])).toBe(false);
   });

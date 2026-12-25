@@ -12,7 +12,8 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import { DEFAULT_PAGES_PER_DAY, type Person } from '@/domain/types';
-import { isNameUnique, normalizeName } from '@/domain/validation';
+import { splitNameEmoji } from '@/domain/personAppearance';
+import { isNameUnique } from '@/domain/validation';
 import { db } from './firebase';
 import { distributionHistoryDoc, newDistributionHistory } from './distributionHistory';
 import { khatmasCol, removeMemberFromKhatma } from './khatmas';
@@ -40,12 +41,21 @@ export class DuplicatePersonNameError extends Error {
   }
 }
 
-async function assertNameAvailable(name: string, excludedId?: string): Promise<void> {
+/**
+ * Refuses a name someone else in the latest roster already uses. Answers the
+ * emoji the excluded person has right now, read from the same snapshot.
+ */
+async function assertNameAvailable(
+  name: string,
+  excludedId?: string,
+): Promise<string | undefined> {
   const snap = await getDocs(rosterCol);
   const people = snap.docs
     .filter((entry) => entry.id !== excludedId)
     .map((entry) => ({ name: String(entry.data().name ?? '') }));
   if (!isNameUnique(name, people)) throw new DuplicatePersonNameError();
+  const own: unknown = snap.docs.find((entry) => entry.id === excludedId)?.data().emoji;
+  return typeof own === 'string' && own.trim() ? own.trim() : undefined;
 }
 
 /**
@@ -77,14 +87,18 @@ export function subscribeRoster(
 export async function addPerson(
   input: Pick<Person, 'name'> & Partial<Pick<Person, 'note' | 'emoji' | 'pagesPerDay'>>,
 ): Promise<string> {
-  const name = normalizeName(input.name);
+  // A name is writing only: an emoji typed into it becomes the person's emoji
+  // (unless one was chosen), so the avatar is never drawn twice.
+  const typed = splitNameEmoji(input.name);
+  const name = typed.name;
+  const emoji = input.emoji?.trim() || typed.emoji;
   await assertNameAvailable(name);
   const ref = doc(rosterCol);
   const batch = writeBatch(db);
   batch.set(ref, {
     name,
     ...(input.note ? { note: input.note } : {}),
-    ...(input.emoji?.trim() ? { emoji: input.emoji.trim() } : {}),
+    ...(emoji ? { emoji } : {}),
     completedPages: [],
     distributionGrade: 0,
     pagesPerDay: input.pagesPerDay ?? DEFAULT_PAGES_PER_DAY,
@@ -98,7 +112,8 @@ export async function addPerson(
 }
 
 /**
- * Update a person's editable fields: name/note, their daily capacity
+ * Update a person's editable fields: name/note (the name is kept writing only,
+ * see `addPerson`), their daily capacity
  * (`pagesPerDay`, adjustable any time), and `enabled` (temporarily pausing them
  * from assignment without removing them — REQUIREMENTS §5+).
  */
@@ -108,15 +123,23 @@ export async function updatePerson(
     Pick<Person, 'name' | 'note' | 'emoji' | 'pagesPerDay' | 'enabled' | 'holdPages'>
   >,
 ): Promise<void> {
-  const name = changes.name === undefined ? undefined : normalizeName(changes.name);
-  if (name !== undefined) await assertNameAvailable(name, id);
+  const typed = changes.name === undefined ? undefined : splitNameEmoji(changes.name);
+  const name = typed?.name;
+  const currentEmoji =
+    name === undefined ? undefined : await assertNameAvailable(name, id);
   const { emoji, ...otherChanges } = changes;
+  // An emoji typed into the name moves to the emoji field, unless the person
+  // already has one or this same update chooses one.
+  const movedEmoji =
+    typed?.emoji && !('emoji' in changes) && !currentEmoji ? typed.emoji : undefined;
   await updateDoc(doc(rosterCol, id), {
     ...otherChanges,
     ...(name === undefined ? {} : { name }),
     ...('emoji' in changes
       ? { emoji: emoji?.trim() ? emoji.trim() : deleteField() }
-      : {}),
+      : movedEmoji
+        ? { emoji: movedEmoji }
+        : {}),
   });
 }
 
