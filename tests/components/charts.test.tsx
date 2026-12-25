@@ -27,7 +27,11 @@ describe('DonutChart', () => {
     const donut = screen.getByRole('img', { name: '57٪' });
     expect(donut).toBeInTheDocument();
     // The visible hero number twins the accessible name and stays hidden from AT.
-    expect(screen.getByText('57٪')).toHaveAttribute('aria-hidden', 'true');
+    // The visual twin of the label: digits centred in the ring, sign hanging after them.
+    const value = donut.parentElement?.querySelector('[data-donut-value]');
+    expect(value).toHaveTextContent('57٪');
+    expect(value).toHaveAttribute('aria-hidden', 'true');
+    expect(value).toHaveAttribute('dir', 'ltr');
   });
 
   it('clamps out-of-range percentages to the 0–100 determinate range', () => {
