@@ -199,6 +199,14 @@ describe('MUI theme — token mapping', () => {
     expect(contrastRatio(rgb(t.wirdInk), rgb(t.wirdSoft))).toBeGreaterThanOrEqual(4.5);
   });
 
+  it.each(MODES)('keeps %s personal coverage digits legible', (mode) => {
+    const t = TOKENS[mode];
+    expect(contrastRatio(rgb(t.coverageOn), rgb(t.coverage))).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(rgb(t.coverageInk), rgb(t.coverageSoft))).toBeGreaterThanOrEqual(
+      4.5,
+    );
+  });
+
   it.each(MODES)('keeps %s text legible on the recited-ayah glow', (mode) => {
     const t = TOKENS[mode];
     const glow = (value: string): Rgb => {

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemberIdentityBoundary } from '@/app/member/MemberIdentityBoundary';
@@ -5,6 +6,8 @@ import { MemberExperience } from '@/app/member/MemberApp';
 import { writeOperations, type WriteOperations } from '@/app/operations';
 import { formatPercent } from '@/components/primitives';
 import { strings } from '@/content/strings.ar';
+import * as loader from '@/content/quran/loader';
+import type { QuranIndex } from '@/content/quran/types';
 import { toWesternDigits } from '@/content/quran/symbols';
 import type { Assignment, Khatma, Person, RoundChunk } from '@/domain/types';
 import { localDateIso } from '@/domain/wird';
@@ -83,6 +86,75 @@ describe('member personal and settings routes', () => {
   beforeEach(() => {
     localStorage.clear();
     delete document.documentElement.dataset.readingScale;
+  });
+
+  it('loads the personal page map only on expansion and describes tapped pages', async () => {
+    const index = JSON.parse(
+      readFileSync('public/quran/index.json', 'utf8'),
+    ) as QuranIndex;
+    const load = vi.spyOn(loader, 'getQuranIndex').mockResolvedValue(index);
+    const harness = renderMember({
+      route: '/personal',
+      data: {
+        roster: [{ ...amina, completedPages: [1] }],
+        khatmas: [makeKhatma('one')],
+        assignments: {
+          one: [assignment([round(1, [1, 2]), round(2, [1])], { 1: 1, 2: 2 })],
+        },
+      },
+    });
+    const copy = strings.personal;
+    const card = screen.getByText(copy.coverageTitle).closest('details')!;
+    const map = within(card);
+    expect(card.open).toBe(false);
+    expect(map.getByText('1 / 604')).toBeVisible();
+    expect(load).not.toHaveBeenCalled();
+    expect(card.querySelector('li')).toBeNull();
+    await harness.user.click(card.querySelector('summary')!);
+    await map.findByText(copy.coverageJuz.replace('{juz}', '30'));
+    expect(map.getAllByRole('listitem')).toHaveLength(30);
+    expect(card.querySelectorAll('button[tabindex="-1"]')).toHaveLength(604);
+    const first = map.getAllByRole('listitem')[0]!;
+    expect(first).toHaveAttribute('tabindex', '0');
+    expect(first).toHaveAccessibleName(
+      copy.coverageJuzLabel
+        .replace('{juz}', copy.coverageJuz.replace('{juz}', '1'))
+        .replace('{count}', '1')
+        .replace('{total}', '21'),
+    );
+    function cell(page: string, count: string) {
+      return within(first).getByRole('button', {
+        name: copy.coveragePage.replace('{page}', page).replace('{count}', count),
+      });
+    }
+    const twice = cell('1', '2');
+    expect(twice).toHaveTextContent('2');
+    expect(cell('2', '1')).toHaveTextContent('1');
+    expect(cell('3', '0')).toBeEmptyDOMElement();
+    await harness.user.click(twice);
+    expect(map.getByRole('status')).toHaveTextContent(twice.getAttribute('aria-label')!);
+    expect(map.getByRole('status')).toHaveTextContent(copy.coverageCurrent);
+    await harness.user.click(cell('3', '0'));
+    expect(map.getByRole('status')).toHaveTextContent(copy.coverageOutside);
+    load.mockRestore();
+  });
+
+  it('keeps the roster summary when the coverage map fails to load', async () => {
+    const load = vi
+      .spyOn(loader, 'getQuranIndex')
+      .mockRejectedValue(new Error('offline'));
+    const harness = renderMember({
+      route: '/personal',
+      data: { roster: [{ ...amina, coverageCycles: 2 }] },
+    });
+    await harness.user.click(screen.getByText(strings.personal.coverageTitle));
+    expect(await screen.findByText(strings.personal.coverageError)).toBeVisible();
+    expect(
+      screen.getByText(strings.personal.coverageSummary.replace('{count}', '0'), {
+        exact: false,
+      }),
+    ).toHaveTextContent(strings.personal.coverageCycles.replace('{count}', '2'));
+    load.mockRestore();
   });
 
   it('renders the empty personal insight and follows live member updates', () => {

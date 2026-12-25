@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { shallowEqual } from 'react-redux';
 import { FormControlLabel, Stack, Switch, Typography } from '@mui/material';
 import { useWriteOperation } from '@/app/operations';
@@ -18,11 +19,13 @@ import { isKhatma, isWird, memberBelongsToWird } from '@/domain/wird';
 import { MemberHero } from './MemberHero';
 import { MemberIdentitySummary } from './MemberIdentitySummary';
 import { PendingAssignmentsCard } from './PendingAssignmentsCard';
+import { PersonalCoverageCard } from './PersonalCoverageCard';
 import { PersonalReadingInsights } from './PersonalReadingInsights';
 import { useMemberIdentity } from './memberIdentityContext';
 
 /** Selected-member identity plus Quran completion and reading-history insights. */
 export function PersonalPage() {
+  const [coverageOpen, setCoverageOpen] = useState(false);
   const { memberId, member } = useMemberIdentity();
   const roster = useAppSelector(selectRoster);
   const khatmas = useAppSelector(selectKhatmas);
@@ -61,6 +64,15 @@ export function PersonalPage() {
         </MemberHero>
         <PendingAssignmentsCard />
         <PersonalReadingInsights insights={insights} />
+        <PersonalCoverageCard
+          open={coverageOpen}
+          onOpenChange={setCoverageOpen}
+          memberId={memberId}
+          assignments={assignments}
+          wirdCompletions={wirdCompletions}
+          cyclePages={member?.completedPages ?? []}
+          completedCycles={member?.coverageCycles}
+        />
         <SurfaceCard icon="person" title={strings.personal.accountHeading}>
           <MemberIdentitySummary />
           <HoldPagesSwitch memberId={memberId} enabled={member?.holdPages === true} />
