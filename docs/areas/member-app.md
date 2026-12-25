@@ -216,6 +216,11 @@ Hard rules:
   While enabled it shows an orange accumulation warning, and unread rounds are
   combined into one pending card and one assigned-reader page set. Finishing
   that accumulated set switches the preference off automatically.
+- The personal coverage card renders its 604 circles by juz only while open.
+  Hollow means never read, tinted means read before, and solid marks the current
+  personal khatma (`completedPages`). Digits count completed khatma chunks and
+  Quran Wird logs per page, at least `coverageCycles` plus one for current pages
+  when history is incomplete.
 - The personal page's Quran summary (`PersonalReadingInsights`) mirrors the
   reference donut layout and keeps its four gradient statistic tiles inside
   the same completion card. The page number, ring percentage and four tile
