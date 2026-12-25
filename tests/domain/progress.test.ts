@@ -313,6 +313,29 @@ describe('memberReadingInsights', () => {
     });
   });
 
+  it('ranks a reader in their second personal khatma ahead of one still in the first', () => {
+    // `selected` finished the whole Quran once and has started again: 3 pages
+    // of the new personal khatma outrank 600 pages of someone's first.
+    const insights = memberReadingInsights({
+      memberId: 'selected',
+      roster: [
+        { ...member('selected', [1, 2, 3]), coverageCycles: 1 },
+        member(
+          'first-time',
+          Array.from({ length: 600 }, (_, index) => index + 1),
+        ),
+        { ...member('further', [1, 2, 3, 4]), coverageCycles: 1 },
+      ],
+      khatmas: [],
+      assignments: [],
+      referenceTime: atLocalNoon(2026, 7, 22),
+    });
+    expect(insights.topReaderPercent).toBe(67);
+    // The roster proves at least one whole Quran plus three pages were read.
+    expect(insights.lifetimePagesRead).toBe(607);
+    expect(insights.fullKhatmas).toBe(1);
+  });
+
   it('ignores other members, untimed released rounds, empty rounds, and invalid done marks', () => {
     const released = chunk(1, '2026-07-20', [1, 2], true);
     const empty = chunk(2, '2026-07-20', []);

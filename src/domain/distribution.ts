@@ -9,21 +9,27 @@
  * return to the pool only when the admin explicitly calls it in (see
  * `releaseChunk`). Each member's chunk is their additive {@link MemberCapacity}
  * (pages + a selected Surah + a selected Juz) taken from the oldest pool. Loose
- * pages advance from the front. New-round previews prioritize reliability with
- * no lifetime overlap penalty; legacy/current-round plans retain coverage matching.
+ * pages advance from the front. In a new round the reliability grade decides
+ * which khatma a reader draws from; among the readers of one khatma the pages
+ * go to whoever has not read them yet in their own personal khatma
+ * (`coverageCycle.ts`). Current-round plans match coverage block by block.
  * The data layer applies the resulting plan in one Firestore transaction.
  */
 
 import type { PageUnitMaps } from './assignment';
 import type { Assignment, MemberCapacity, WarningLevel } from './types';
 import { isChunkCompleted, isChunkReleased } from './chunkStatus';
+import { currentCyclePages } from './coverageCycle';
 
 /** Roster info the planner needs about one participating member. */
 export interface DistributionMember {
   id: string;
   /** Additive per-round reading capacity (pages + selected Surah + selected Juz). */
   capacity: MemberCapacity;
-  /** Lifetime Quran pages already completed; used to match the next loose block. */
+  /**
+   * The different pages read in the member's current personal khatma
+   * (`Person.completedPages`); the planner hands them pages outside it.
+   */
   completedPages: readonly number[];
   /** Disabled members are skipped entirely (no chunk, streak frozen). */
   enabled: boolean;
@@ -64,7 +70,11 @@ export interface DistributionInput {
    * it neither advances the round counter nor rolls over to a new khatma.
    */
   mode?: 'new-round' | 'redistribution';
-  /** New-round admin policy: reliability first, completed-page overlap has zero weight. */
+  /**
+   * New-round admin policy: the reliability grade decides which khatma a
+   * reader draws from, and readers of one khatma share its pages so that each
+   * gets pages new to their personal khatma.
+   */
   prioritizeReliability?: boolean;
 }
 
@@ -200,15 +210,21 @@ interface FrontBlockScore {
   total: number;
 }
 
+/** The pages each reader should not be handed again, by member id. */
+type ReadPages = ReadonlyMap<string, ReadonlySet<number>>;
+
+const NO_PAGES: ReadonlySet<number> = new Set();
+
 /** Consecutiveness and prior coverage of this member's next front loose block. */
 function frontBlockScore(
   member: DistributionMember,
   pool: readonly number[],
+  read: ReadPages,
 ): FrontBlockScore | undefined {
   const count = Math.max(0, Math.floor(member.capacity.pages));
   const block = frontLooseBlock(pool, count);
   if (block.length === 0) return undefined;
-  const completed = new Set(member.completedPages);
+  const completed = read.get(member.id) ?? NO_PAGES;
   let gaps = 0;
   let overlap = 0;
   for (let i = 0; i < block.length; i++) {
@@ -220,22 +236,24 @@ function frontBlockScore(
 
 /**
  * With reliability enabled, highest grade wins, then fewest front-block gaps;
- * completed-page overlap has zero weight. Otherwise match the fewest gaps and
- * then lowest completed-page overlap. `members` is already in
- * warning/rotation order, which breaks equal scores. Unit-only members keep
+ * this decides which khatma each reader draws from, and `orderForNewPages`
+ * then settles who gets which pages of it. Otherwise match the fewest gaps and
+ * then lowest overlap with the reader's personal khatma. `members` is already
+ * in warning/rotation order, which breaks equal scores. Unit-only members keep
  * their existing relative priority because a zero-page loose block cannot be
  * scored.
  */
 function pickFrontBlockMatch(
   members: readonly DistributionMember[],
   pool: readonly number[],
+  read: ReadPages,
   prioritizeReliability = false,
 ): DistributionMember {
   let best = members[0]!;
-  let bestScore = frontBlockScore(best, pool);
+  let bestScore = frontBlockScore(best, pool, read);
   for (let i = 1; i < members.length; i++) {
     const candidate = members[i]!;
-    const candidateScore = frontBlockScore(candidate, pool);
+    const candidateScore = frontBlockScore(candidate, pool, read);
     if (prioritizeReliability) {
       const difference = (candidate.reliabilityScore ?? 0) - (best.reliabilityScore ?? 0);
       if (difference > 0) {
@@ -258,6 +276,163 @@ function pickFrontBlockMatch(
     }
   }
   return best;
+}
+
+/**
+ * How many pages the readers would be handed again if `order` drew from
+ * `pool` one after the other. It follows `takeChunkParts` page for page
+ * without moving the pool, so the search below can try many orders cheaply.
+ * `accept` sees each reader's load (pages 1 and 2 are short and do not count,
+ * as in `takeFrontPages`); when it refuses one, the order is ruled out.
+ */
+function repeatedPages(
+  order: readonly DistributionMember[],
+  pool: readonly number[],
+  read: ReadPages,
+  unitOfPage: PageUnitMaps | undefined,
+  accept: (member: DistributionMember, load: number) => boolean,
+): number {
+  const taken = new Uint8Array(pool.length);
+  let front = 0;
+  let repeats = 0;
+  for (const member of order) {
+    const known = read.get(member.id) ?? NO_PAGES;
+    let load = 0;
+    const take = (index: number) => {
+      const page = pool[index]!;
+      taken[index] = 1;
+      if (page > 2) load++;
+      if (known.has(page)) repeats++;
+    };
+    const count = Math.max(0, Math.floor(member.capacity.pages));
+    while (load < count) {
+      while (front < pool.length && taken[front] === 1) front++;
+      if (front >= pool.length) break;
+      take(front);
+    }
+    const units: Array<[number, Record<number, number> | undefined]> = [
+      [Math.max(0, Math.floor(member.capacity.surahs)), unitOfPage?.surah],
+      [Math.max(0, Math.floor(member.capacity.juz)), unitOfPage?.juz],
+    ];
+    for (const [unitId, ofPage] of units) {
+      if (unitId <= 0 || !ofPage) continue;
+      for (let index = 0; index < pool.length; index++) {
+        if (taken[index] === 0 && ofPage[pool[index]!] === unitId) take(index);
+      }
+    }
+    if (!accept(member, load)) return Infinity;
+  }
+  return repeats;
+}
+
+/** How many times the search may sweep over a khatma's readers. */
+const ORDER_SEARCH_SWEEPS = 6;
+
+/**
+ * Put the readers who draw from one khatma in the order that hands them the
+ * fewest pages they have already read in their personal khatma. The pool is
+ * still sliced from the front; only who gets which slice changes.
+ *
+ * `graded` is the order the reliability grade gives. It stays as it is when it
+ * repeats nothing, and it wins every tie, so a plan only moves away from it
+ * for a real gain. Nobody's load may change: an order in which any reader
+ * would get more or fewer pages than the grade order gives them is ruled out.
+ * That keeps the short last chunk of a drained khatma with the reader the
+ * grades left it to, and a whole surah or juz with the reader it was chosen
+ * for.
+ *
+ * The search is a fixed sequence of trial moves (take the best reader for
+ * each next slice, then swap or move one reader at a time while that helps),
+ * so the same input always gives the same order: the preview and the
+ * transaction that later rebuilds it must agree.
+ */
+function orderForNewPages(
+  graded: readonly DistributionMember[],
+  pool: readonly number[],
+  read: ReadPages,
+  unitOfPage: PageUnitMaps | undefined,
+): DistributionMember[] {
+  if (graded.length < 2) return [...graded];
+  const loads = new Map<string, number>();
+  let best = [...graded];
+  let bestCost = repeatedPages(best, pool, read, unitOfPage, (member, load) => {
+    loads.set(member.id, load);
+    return true;
+  });
+  if (bestCost === 0) return best;
+  const sameLoad = (member: DistributionMember, load: number) =>
+    loads.get(member.id) === load;
+  const cost = (order: readonly DistributionMember[]) =>
+    repeatedPages(order, pool, read, unitOfPage, sameLoad);
+
+  // A first guess: for each next slice, the waiting reader it repeats least
+  // for. A guess that changes a load is dropped.
+  const waiting = [...graded];
+  const guess: DistributionMember[] = [];
+  while (waiting.length > 0) {
+    let pick = 0;
+    let pickCost = Infinity;
+    for (let index = 0; index < waiting.length; index++) {
+      const candidateCost = cost([...guess, waiting[index]!]);
+      if (candidateCost < pickCost) {
+        pick = index;
+        pickCost = candidateCost;
+      }
+    }
+    guess.push(...waiting.splice(pick, 1));
+  }
+  const guessCost = cost(guess);
+  if (guessCost < bestCost) {
+    best = guess;
+    bestCost = guessCost;
+  }
+
+  // Then improve it one move at a time, until a whole sweep changes nothing.
+  for (let sweep = 0; sweep < ORDER_SEARCH_SWEEPS && bestCost > 0; sweep++) {
+    let improved = false;
+    for (let from = 0; from < best.length; from++) {
+      for (let to = 0; to < best.length; to++) {
+        if (from === to) continue;
+        const moves: DistributionMember[][] = [];
+        if (from < to) {
+          const swapped = [...best];
+          [swapped[from], swapped[to]] = [swapped[to]!, swapped[from]!];
+          moves.push(swapped);
+        }
+        const moved = [...best];
+        moved.splice(to, 0, ...moved.splice(from, 1));
+        moves.push(moved);
+        for (const trial of moves) {
+          const trialCost = cost(trial);
+          if (trialCost < bestCost) {
+            best = trial;
+            bestCost = trialCost;
+            improved = true;
+          }
+        }
+      }
+    }
+    if (!improved) break;
+  }
+  return best;
+}
+
+/** Pages a member holds unread across the series: not to be handed out twice. */
+function pendingPagesOf(
+  khatmas: readonly DistributionKhatmaState[],
+  memberId: string,
+): number[] {
+  return khatmas.flatMap((khatma) =>
+    khatma.assignments
+      .filter((assignment) => assignment.memberId === memberId)
+      .flatMap((assignment) =>
+        assignment.rounds
+          .filter(
+            (chunk) => !isChunkReleased(chunk) && !isChunkCompleted(assignment, chunk),
+          )
+          .flatMap((chunk) => chunk.pages),
+      ),
+  );
 }
 
 /** A member's chunk located across the series' khatmas. */
@@ -329,10 +504,15 @@ function currentStreak(
  *    prior chunk (new member) or already released → nothing to settle.
  * 2. ORDER the *ready* members (enabled and not holding a pending chunk): clean
  *    members first, then flagged. Within each tier, match the oldest front pages
- *    to the capacity that introduces the fewest gaps, then to the member with
- *    the least lifetime overlap; rotated roster order breaks ties. With the
- *    new-round reliability policy, grade takes priority over these tiers and
- *    overlap has no weight. Explicit targets constrain which pool can serve a reader.
+ *    to the capacity that introduces the fewest gaps, then to the member who
+ *    has read the fewest of them in their personal khatma; rotated roster
+ *    order breaks ties. With the new-round reliability policy, grade takes
+ *    priority over these tiers and decides which pool serves a reader: the
+ *    higher grades finish the older khatma. The readers of one pool are then
+ *    put in the order that repeats the fewest pages for them
+ *    (`orderForNewPages`); a reader whose personal khatma is complete counts
+ *    as having read nothing. Explicit targets constrain which pool can serve a
+ *    reader.
  * 3. SERVE each matched member their additive {@link MemberCapacity} from the
  *    oldest khatma's pool (via `takeChunk`). Loose pages come from the front so
  *    normal chunks stay consecutive and old holes do not linger. A chunk never
@@ -356,14 +536,6 @@ export function planDistribution(input: DistributionInput): DistributionPlan {
   } = input;
   const advancesRound = mode === 'new-round';
 
-  // Working pool state per khatma, in series order.
-  const pools = khatmas.map((k) => ({
-    id: k.id,
-    seriesNumber: k.seriesNumber,
-    pages: [...k.remainingPages],
-    served: false,
-  }));
-
   const streaks: Record<string, number> = {};
   const blocked = new Set<string>(); // members still holding an unread chunk
 
@@ -385,7 +557,8 @@ export function planDistribution(input: DistributionInput): DistributionPlan {
   // 2. Ready members only: rotate ties; reliability policy spans warning tiers.
   const ready = members.filter((m) => m.enabled && !blocked.has(m.id));
   const servingSeriesNumber =
-    pools.find((p) => p.pages.length > 0)?.seriesNumber ?? newKhatmaSeriesNumber;
+    khatmas.find((k) => k.remainingPages.length > 0)?.seriesNumber ??
+    newKhatmaSeriesNumber;
   const rotatedReady = rotate(ready, Math.max(0, servingSeriesNumber - 1));
   const serveTiers = input.prioritizeReliability
     ? [rotatedReady]
@@ -394,55 +567,125 @@ export function planDistribution(input: DistributionInput): DistributionPlan {
         rotatedReady.filter((m) => streakOf(m.id) > 0),
       ];
 
-  // 3. Serve front chunks from the oldest pool accepted by a waiting reader.
-  const chunks: PlannedChunk[] = [];
-  let rolloverPool: number[] | undefined;
-  let rolloverServed = false;
-  for (const tier of serveTiers) {
-    const waiting = [...tier];
-    while (waiting.length > 0) {
-      const accepts = (member: DistributionMember, id: string | null) =>
-        member.targetKhatmaId === undefined || member.targetKhatmaId === id;
-      const source = pools.find(
-        (p) => p.pages.length > 0 && waiting.some((member) => accepts(member, p.id)),
-      );
-      if (!source) rolloverPool ??= advancesRound ? [...newKhatmaPool] : [];
-      const candidates = waiting.filter((member) => accepts(member, source?.id ?? null));
-      if (candidates.length === 0) break;
-      const member = pickFrontBlockMatch(
-        candidates,
-        source?.pages ?? rolloverPool ?? [],
-        input.prioritizeReliability,
-      );
-      waiting.splice(waiting.indexOf(member), 1);
+  // What each reader has behind them: their current personal khatma, and any
+  // pages they still hold unread.
+  const read: ReadPages = new Map(
+    members.map((member) => [
+      member.id,
+      new Set([
+        ...currentCyclePages(member.completedPages),
+        ...pendingPagesOf(khatmas, member.id),
+      ]),
+    ]),
+  );
 
-      let khatmaId: string | null;
-      let round: number;
-      let parts: ChunkParts;
-      if (source) {
-        const khatma = khatmas.find((k) => k.id === source.id);
-        parts = takeChunkParts(source.pages, member.capacity, unitOfPage);
-        if (parts.pages.length > 0) source.served = true;
-        khatmaId = source.id;
-        round = Math.max(1, (khatma?.roundCount ?? 0) + (advancesRound ? 1 : 0));
-      } else {
-        // Rollover: no waiting reader accepts a nonempty existing pool.
-        parts = takeChunkParts(rolloverPool!, member.capacity, unitOfPage);
-        khatmaId = null;
-        round = 1;
-        if (parts.pages.length > 0) rolloverServed = true;
-      }
-      if (parts.pages.length > 0) {
-        chunks.push({
-          khatmaId,
-          memberId: member.id,
-          round,
-          pages: parts.pages,
-          loosePages: parts.loosePages,
-        });
+  // 3. Serve front chunks from the oldest pool accepted by a waiting reader.
+  type Source = string | null;
+  type Choose = (
+    candidates: DistributionMember[],
+    pool: readonly number[],
+    source: Source,
+  ) => DistributionMember;
+  const serve = (choose: Choose) => {
+    // Working pool state per khatma, in series order.
+    const pools = khatmas.map((k) => ({
+      id: k.id,
+      seriesNumber: k.seriesNumber,
+      pages: [...k.remainingPages],
+      served: false,
+    }));
+    const chunks: PlannedChunk[] = [];
+    /** Who drew from which pool, in the order they were served. */
+    const drew: Array<{ member: DistributionMember; source: Source }> = [];
+    let rolloverPool: number[] | undefined;
+    let rolloverServed = false;
+    for (const tier of serveTiers) {
+      const waiting = [...tier];
+      while (waiting.length > 0) {
+        const accepts = (member: DistributionMember, id: string | null) =>
+          member.targetKhatmaId === undefined || member.targetKhatmaId === id;
+        const source = pools.find(
+          (p) => p.pages.length > 0 && waiting.some((member) => accepts(member, p.id)),
+        );
+        if (!source) rolloverPool ??= advancesRound ? [...newKhatmaPool] : [];
+        const candidates = waiting.filter((member) =>
+          accepts(member, source?.id ?? null),
+        );
+        if (candidates.length === 0) break;
+        const member = choose(
+          candidates,
+          source?.pages ?? rolloverPool ?? [],
+          source?.id ?? null,
+        );
+        waiting.splice(waiting.indexOf(member), 1);
+
+        let khatmaId: string | null;
+        let round: number;
+        let parts: ChunkParts;
+        if (source) {
+          const khatma = khatmas.find((k) => k.id === source.id);
+          parts = takeChunkParts(source.pages, member.capacity, unitOfPage);
+          if (parts.pages.length > 0) source.served = true;
+          khatmaId = source.id;
+          round = Math.max(1, (khatma?.roundCount ?? 0) + (advancesRound ? 1 : 0));
+        } else {
+          // Rollover: no waiting reader accepts a nonempty existing pool.
+          parts = takeChunkParts(rolloverPool!, member.capacity, unitOfPage);
+          khatmaId = null;
+          round = 1;
+          if (parts.pages.length > 0) rolloverServed = true;
+        }
+        if (parts.pages.length > 0) {
+          drew.push({ member, source: khatmaId });
+          chunks.push({
+            khatmaId,
+            memberId: member.id,
+            round,
+            pages: parts.pages,
+            loosePages: parts.loosePages,
+          });
+        }
       }
     }
+    return { pools, chunks, drew, rolloverPool, rolloverServed };
+  };
+
+  const byGrade: Choose = (candidates, pool) =>
+    pickFrontBlockMatch(candidates, pool, read, input.prioritizeReliability);
+  let served = serve(byGrade);
+  if (input.prioritizeReliability) {
+    // The grades have settled who draws from which pool. Within each pool,
+    // serve the same readers again in the order that repeats the fewest pages.
+    const sources = [...new Set(served.drew.map((entry) => entry.source))];
+    const turn = new Map<Source, Map<string, number>>();
+    let reordered = false;
+    for (const source of sources) {
+      const graded = served.drew
+        .filter((entry) => entry.source === source)
+        .map((entry) => entry.member);
+      const pool =
+        source === null
+          ? newKhatmaPool
+          : (khatmas.find((k) => k.id === source)?.remainingPages ?? []);
+      const order = orderForNewPages(graded, pool, read, unitOfPage);
+      if (order.some((member, index) => member !== graded[index])) reordered = true;
+      turn.set(source, new Map(order.map((member, index) => [member.id, index])));
+    }
+    if (reordered) {
+      served = serve((candidates, pool, source) => {
+        const turns = turn.get(source);
+        let next: DistributionMember | undefined;
+        for (const candidate of candidates) {
+          const at = turns?.get(candidate.id);
+          if (at === undefined) continue;
+          if (!next || at < turns!.get(next.id)!) next = candidate;
+        }
+        // A reader the grades had sent elsewhere: back to the grade order.
+        return next ?? byGrade(candidates, pool, source);
+      });
+    }
   }
+  const { pools, chunks, rolloverPool, rolloverServed } = served;
 
   // 4. Completions: pool empty, nothing served this round, all chunks settled.
   const completions: string[] = [];

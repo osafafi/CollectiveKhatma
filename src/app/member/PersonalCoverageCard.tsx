@@ -13,7 +13,6 @@ import {
   type PersonalCoverageInput,
 } from '@/domain/personalCoverage';
 import { QURAN_TOTAL_PAGES } from '@/domain/progress';
-import { TOKENS } from '@/theme/tokens';
 
 const copy = strings.personal;
 
@@ -28,7 +27,7 @@ function ratio(count: number, total: number) {
 
 export function PersonalCoverageCard({ open, onOpenChange, ...input }: Props) {
   const theme = useTheme();
-  const colors = TOKENS[theme.palette.mode];
+  const colors = theme.custom;
   const { memberId, assignments, wirdCompletions, cyclePages, completedCycles } = input;
   const coverage = useMemo(
     () =>
@@ -93,7 +92,7 @@ function CoverageMap({ coverage }: { coverage: ReturnType<typeof personalCoverag
   const { covered, reads, coveredCount, completedCycles } = coverage;
   const [blocks, setBlocks] = useState<JuzBlock[] | 'error' | null>(null);
   const [selected, setSelected] = useState<number>();
-  const colors = TOKENS[useTheme().palette.mode];
+  const colors = useTheme().custom;
 
   useEffect(() => {
     let active = true;

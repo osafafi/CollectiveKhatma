@@ -33,6 +33,11 @@ export interface CustomThemeTokens {
   wird: string;
   wirdSoft: string;
   wirdInk: string;
+  /** The personal coverage map: its own hue, apart from the collective grid. */
+  coverage: string;
+  coverageSoft: string;
+  coverageInk: string;
+  coverageOn: string;
   heroInk: string;
   onEmerald: string;
   cellRem: string;
@@ -114,6 +119,10 @@ export function createKhatmaTheme(
     wird: t.wird,
     wirdSoft: t.wirdSoft,
     wirdInk: t.wirdInk,
+    coverage: t.coverage,
+    coverageSoft: t.coverageSoft,
+    coverageInk: t.coverageInk,
+    coverageOn: t.coverageOn,
     heroInk: t.heroInk,
     onEmerald: t.onEmerald,
     cellRem: t.cellRem,

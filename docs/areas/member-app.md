@@ -220,18 +220,24 @@ Hard rules:
   Hollow means never read, tinted means read before, and solid marks the current
   personal khatma (`completedPages`). Digits count completed khatma chunks and
   Quran Wird logs per page, at least `coverageCycles` plus one for current pages
-  when history is incomplete.
+  when history is incomplete. The set starts again once it holds all 604 pages
+  (`src/domain/coverageCycle.ts`, rule in `docs/areas/distribution.md`); a
+  stored set that is still full shows as one more finished personal khatma and
+  an empty current one. Its plum colours are `theme.custom.coverage*`, kept
+  apart from the emerald and gold of the collective grid.
 - The personal page's Quran summary (`PersonalReadingInsights`) mirrors the
   reference donut layout and keeps its four gradient statistic tiles inside
   the same completion card. The page number, ring percentage and four tile
   totals count up together on entry. It derives every value from existing
   snapshots, with no persisted counters. Lifetime pages read count every credited page, repeats
-  included, and never fall below the roster's unique `completedPages` (which
-  still holds pages from khatmas that no longer list the member). Full khatmas =
+  included, and never fall below what the roster proves: 604 pages for each
+  finished personal khatma plus the pages of the current one (which also covers
+  khatmas that no longer list the member). Full khatmas =
   lifetime pages ÷ 604, rounded down, shown as the counter at the title row's
   far end. The ring and big number show progress toward the next khatma (rounded
-  down, so 603 pages never reads 100%). The top-reader percentage still ranks
-  the roster by unique pages. The tiles show completed group khatmas still
+  down, so 603 pages never reads 100%). The top-reader percentage ranks the
+  roster by finished personal khatmas first, then by the different pages of the
+  current one (`coverageRank`). The tiles show completed group khatmas still
   listing the member, pages completed in the current local calendar month, and
   the current round streak (`جولات متتالية أنجزتها`, rule `roundLedger` /
   `roundStreak` in `src/domain/readingStreak.ts`). The streak counts khatma

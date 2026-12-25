@@ -74,7 +74,8 @@ Represents a global reader in the community roster.
 - `note`: optional string (admin-only distinguishing detail)
 - `emoji`: optional string (person-selected avatar; grid surfaces derive the
   first letter of every name word when absent)
-- `completedPages`: number[] (deduplicated pages read over lifetime; consulted by distribution to prefer new coverage)
+- `completedPages`: number[] (the different pages read in the member's current personal khatma; it starts again once it holds all 604 pages; consulted by distribution to hand out pages new to the reader)
+- `coverageCycles`: optional number (personal khatmas completed: times `completedPages` reached all 604 pages)
 - `pagesPerDay`: number (default copied into new per-khatma capacity)
 - `enabled`: boolean (active/paused flag)
 - `createdAt`: number (epoch ms)
@@ -149,7 +150,7 @@ The distribution logic is split into a pure planning phase and an atomic transac
 - **Pure Plan** (`planDistribution`):
   1. Settles prior rounds. Pending chunks stay with their reader, block a new assignment, and increment `missedStreak`; only an explicit admin release returns them to the sorted pool. Done chunks clear the streak.
   2. Orders active roster members with clean members before flagged members, while rotating first-choice priority by `seriesNumber` on each khatma cycle.
-  3. Serves from the oldest active khatma pool, preferring pages each member has not completed before. Loose pages and whole juz use lifetime coverage; a specifically configured surah remains explicit admin intent.
+  3. Serves consecutive blocks from the front of the oldest active khatma pool. In a new round the reliability grade settles which pool a reader draws from, and the readers of one pool are ordered so that each gets pages new to their personal khatma (`docs/areas/distribution.md`). A specifically configured surah or juz remains explicit admin intent.
   4. If a pool drains, it triggers rollover: khatma N is sealed and N+1 is spawned. A chunk never spans khatmas; the boundary member receives a short chunk from N and the next member starts N+1.
 - **Database Transaction** (`runDistribution`):
   Performs a single Firestore transaction for one selected khatma: reads it and its assignments, checks the same-day idempotency guard, executes `planDistribution`, and applies updates atomically (writing N+1 and its initial assignments if rollover is triggered). Redistribution uses the same transaction but first recalls only the stored `loosePages` portion of pending chunks; unit allocations remain held.

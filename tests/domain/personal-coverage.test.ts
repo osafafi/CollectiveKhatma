@@ -86,6 +86,17 @@ describe('personalCoverage', () => {
     expect(result.reads).toEqual([2, 2, ...Array<number>(601).fill(1), 2]);
   });
 
+  it('shows a stored set that holds every page as a finished personal khatma', () => {
+    // Older app versions only add pages, so the set can sit at 604 until the
+    // member's next finish starts it again.
+    const all = Array.from({ length: 604 }, (_, index) => index + 1);
+    const result = personalCoverage({ ...empty, cyclePages: all, completedCycles: 1 });
+    expect(result.completedCycles).toBe(2);
+    expect(result.coveredCount).toBe(0);
+    expect(result.covered).toEqual(Array<boolean>(604).fill(false));
+    expect(result.reads).toEqual(Array<number>(604).fill(2));
+  });
+
   it.each([-2, NaN, Infinity])('treats %s cycles as zero', (completedCycles) => {
     const result = personalCoverage({ ...empty, completedCycles, cyclePages: [1] });
     expect(result.completedCycles).toBe(0);

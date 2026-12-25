@@ -1,5 +1,6 @@
 import { isChunkCompleted } from '@/domain/chunkStatus';
-import { QURAN_TOTAL_PAGES } from '@/domain/progress';
+import { coverageCycleCount, currentCyclePages } from '@/domain/coverageCycle';
+import { QURAN_TOTAL_PAGES } from '@/domain/quranPages';
 import type { Assignment, WirdCompletion } from '@/domain/types';
 
 export interface PersonalCoverageInput {
@@ -24,8 +25,17 @@ function validPage(page: number) {
   return Number.isInteger(page) && page >= 1 && page <= QURAN_TOTAL_PAGES;
 }
 
+/**
+ * The pages of the personal khatma the member is reading now. A stored set
+ * that holds every page is a finished one (`coverageCycle.ts`): it counts as
+ * a completed personal khatma and the current one is still empty.
+ */
 export function currentCoveragePages(pages: readonly number[]) {
-  return new Set(pages.filter(validPage));
+  return currentCyclePages(pages);
+}
+
+function finishedSet(pages: readonly number[]) {
+  return new Set(pages.filter(validPage)).size >= QURAN_TOTAL_PAGES;
 }
 
 export function personalCoverage({
@@ -35,9 +45,7 @@ export function personalCoverage({
   cyclePages,
   completedCycles = 0,
 }: PersonalCoverageInput): PersonalCoverage {
-  const cycles = Number.isFinite(completedCycles)
-    ? Math.max(0, Math.floor(completedCycles))
-    : 0;
+  const cycles = coverageCycleCount(completedCycles) + (finishedSet(cyclePages) ? 1 : 0);
   const current = currentCoveragePages(cyclePages);
   const covered = Array.from({ length: QURAN_TOTAL_PAGES }, (_, i) => current.has(i + 1));
   const reads = Array<number>(QURAN_TOTAL_PAGES).fill(0);

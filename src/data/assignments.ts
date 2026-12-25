@@ -1,6 +1,5 @@
 import {
   arrayRemove,
-  arrayUnion,
   collection,
   deleteField,
   doc,
@@ -19,6 +18,7 @@ import {
   pendingChunks,
 } from '@/domain/progress';
 import type { Assignment } from '@/domain/types';
+import { readCoverage, recordFinishedPages } from './coverage';
 import { updateDistributionHistory } from './distributionHistory';
 import { db } from './firebase';
 
@@ -77,8 +77,9 @@ export class ReleasedChunkError extends Error {
  * transaction:
  *  - stamps pending rounds through the tapped round with the tap time,
  *  - resets the member's warning on every supplied active khatma in the series,
- *  - unions those pages into the person's lifetime `completedPages` on
- *    `roster/{memberId}`, which drives the personal insight.
+ *  - credits those pages to the person's personal khatma on
+ *    `roster/{memberId}` (`completedPages`, and `coverageCycles` when they
+ *    complete it), which the planner and the personal page read.
  *
  * Idempotent: re-tapping an already-done round is a no-op. Throws
  * {@link ReleasedChunkError} if the chunk was released by a later distribution.
@@ -92,9 +93,11 @@ export function markRoundDone(
 ): Promise<void> {
   const warningKhatmaIds = [...new Set([khatmaId, ...activeSeriesKhatmaIds])];
   const assignmentRefs = warningKhatmaIds.map((id) => assignmentDoc(id, memberId));
-  const personRef = doc(db, 'roster', memberId);
   return runTransaction(db, async (tx) => {
-    const assignmentSnaps = await Promise.all(assignmentRefs.map((ref) => tx.get(ref)));
+    const [coverage, ...assignmentSnaps] = await Promise.all([
+      readCoverage(tx, memberId),
+      ...assignmentRefs.map((ref) => tx.get(ref)),
+    ]);
     const assignmentRef = assignmentDoc(khatmaId, memberId);
     const snap = assignmentSnaps[warningKhatmaIds.indexOf(khatmaId)]!;
     if (!snap.exists()) {
@@ -138,25 +141,23 @@ export function markRoundDone(
         tx.update(assignmentRefs[index]!, { missedStreak: 0 });
       }
     });
-    const completedPages = [
+    recordFinishedPages(tx, memberId, coverage, [
       ...new Set(pending.flatMap((pendingChunk) => pendingChunk.pages)),
-    ];
-    if (completedPages.length > 0) {
-      tx.update(personRef, { completedPages: arrayUnion(...completedPages) });
-    }
+    ]);
   });
 }
 
 /**
  * Admin correction of a mistaken "read" mark (REQUIREMENTS §8) — the inverse
  * of {@link markRoundDone}: clears round `round` and pulls that round's pages
- * back out of the person's lifetime `completedPages`.
+ * back out of the person's personal khatma (`completedPages`).
  *
  * v1 simplification: `completedPages` is a set with no read-count, so if the
  * same page was also completed via another khatma this removal drops it from
- * the lifetime total too. The pages are NOT returned to the khatma pool — the
- * member is still expected to read them (they stay pending until the next
- * distribution settles them).
+ * the set too. A personal khatma that the mistaken mark completed stays
+ * counted (`coverageCycles` is not taken back). The pages are NOT returned to
+ * the khatma pool — the member is still expected to read them (they stay
+ * pending until the next distribution settles them).
  */
 export function clearRoundDone(
   khatmaId: string,

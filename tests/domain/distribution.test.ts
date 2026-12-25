@@ -367,6 +367,209 @@ describe('planDistribution — serving', () => {
   });
 });
 
+describe('planDistribution — new pages for each reader (new round)', () => {
+  const graded = (
+    id: string,
+    grade: number,
+    pages: number,
+    completedPages: number[] = [],
+  ): DistributionMember => ({
+    ...coveredMember(id, pages, completedPages),
+    reliabilityScore: grade,
+  });
+  const newRound = (overrides: Partial<DistributionInput>) =>
+    planDistribution(input({ prioritizeReliability: true, ...overrides }));
+  const repeats = (
+    plan: ReturnType<typeof planDistribution>,
+    members: DistributionMember[],
+  ) =>
+    plan.chunks.reduce((sum, planned) => {
+      const known = new Set(
+        members.find((m) => m.id === planned.memberId)!.completedPages,
+      );
+      return sum + planned.pages.filter((page) => known.has(page)).length;
+    }, 0);
+
+  it('keeps the grade order when nobody would read a page twice', () => {
+    const members = [graded('low', 3, 5), graded('high', 9, 5), graded('mid', 6, 5)];
+    const plan = newRound({ khatmas: [khatma('k1', range(11, 60), 3, [])], members });
+    expect(plan.chunks.map((c) => [c.memberId, c.pages[0]])).toEqual([
+      ['high', 11],
+      ['mid', 16],
+      ['low', 21],
+    ]);
+  });
+
+  it('swaps two readers of one khatma so each gets pages new to them', () => {
+    // By grade alone `high` would get 11–15 again and `low` 16–20 again.
+    const members = [
+      graded('high', 9, 5, range(11, 15)),
+      graded('low', 3, 5, range(16, 20)),
+    ];
+    const plan = newRound({ khatmas: [khatma('k1', range(11, 60), 3, [])], members });
+    expect(chunkFor(plan, 'low')?.pages).toEqual(range(11, 15));
+    expect(chunkFor(plan, 'high')?.pages).toEqual(range(16, 20));
+    expect(repeats(plan, members)).toBe(0);
+    // Nothing else about the round changes.
+    expect(plan.khatmaUpdates).toEqual([
+      { khatmaId: 'k1', remainingPages: range(21, 60), roundCount: 4 },
+    ]);
+  });
+
+  it('finds an order with no repeats among readers of different loads', () => {
+    // Slices of 5, 2 and 3 pages off the front of 3..12. Only one order
+    // gives every reader unread pages: c takes 3–5, a 6–10, b 11–12.
+    const members = [
+      graded('a', 9, 5, [3, 4, 5, 11, 12]),
+      graded('b', 8, 2, range(3, 10)),
+      graded('c', 7, 3, range(6, 12)),
+    ];
+    const plan = newRound({ khatmas: [khatma('k1', range(3, 40), 1, [])], members });
+    expect(chunkFor(plan, 'c')?.pages).toEqual([3, 4, 5]);
+    expect(chunkFor(plan, 'a')?.pages).toEqual(range(6, 10));
+    expect(chunkFor(plan, 'b')?.pages).toEqual([11, 12]);
+    expect(repeats(plan, members)).toBe(0);
+  });
+
+  it('lets the grade, not the pages, decide who finishes the older khatma', () => {
+    // Only one reader fits in k1. `high` has read its pages and `low` has
+    // not, yet the older khatma still goes to the higher grade.
+    const members = [graded('low', 3, 5), graded('high', 9, 5, range(600, 604))];
+    const plan = newRound({
+      khatmas: [
+        khatma('k1', range(600, 604), 40, [], 1),
+        khatma('k2', range(1, 604), 2, [], 2),
+      ],
+      members,
+    });
+    expect(chunkFor(plan, 'high')).toMatchObject({
+      khatmaId: 'k1',
+      pages: range(600, 604),
+    });
+    expect(chunkFor(plan, 'low')).toMatchObject({ khatmaId: 'k2' });
+  });
+
+  it('leaves the short last chunk of a drained khatma with the lowest grade', () => {
+    // 12 pages for three readers of 5: the third gets the 2 that are left.
+    // Serving `low` earlier would spare them a repeat, but would give them a
+    // full chunk and leave the short one to a higher grade: nobody's load
+    // may change. The two full chunks still swap.
+    const members = [
+      graded('high', 9, 5, range(11, 15)),
+      graded('mid', 6, 5, range(16, 20)),
+      graded('low', 3, 5, range(21, 22)),
+    ];
+    const plan = newRound({
+      khatmas: [khatma('k1', range(11, 22), 3, [])],
+      members,
+      newKhatmaPool: [],
+    });
+    expect(chunkFor(plan, 'low')?.pages).toEqual([21, 22]);
+    expect(chunkFor(plan, 'mid')?.pages).toEqual(range(11, 15));
+    expect(chunkFor(plan, 'high')?.pages).toEqual(range(16, 20));
+  });
+
+  it('counts the two short opening pages as free for whoever gets them', () => {
+    // Pages 1 and 2 do not count toward a load, so the reader who opens the
+    // khatma may change: `high` has read its opening, `low` has not.
+    const members = [graded('high', 9, 3, range(1, 5)), graded('low', 3, 3, range(6, 8))];
+    const plan = newRound({ khatmas: [khatma('k1', range(1, 604), 0, [])], members });
+    expect(chunkFor(plan, 'low')?.pages).toEqual(range(1, 5));
+    expect(chunkFor(plan, 'high')?.pages).toEqual(range(6, 8));
+  });
+
+  it('treats a finished personal khatma as a fresh start', () => {
+    // `done` holds all 604 pages: none of them is "already read" any more, so
+    // the grade order stands and `done` is not pushed off the front.
+    const members = [graded('done', 9, 5, range(1, 604)), graded('fresh', 3, 5)];
+    const plan = newRound({ khatmas: [khatma('k1', range(11, 60), 3, [])], members });
+    expect(chunkFor(plan, 'done')?.pages).toEqual(range(11, 15));
+    expect(chunkFor(plan, 'fresh')?.pages).toEqual(range(16, 20));
+  });
+
+  it('does not hand a holding reader pages they still hold from another khatma', () => {
+    const holder: DistributionMember = { ...graded('holder', 9, 3), holdPages: true };
+    const other = graded('other', 3, 3);
+    const plan = newRound({
+      khatmas: [
+        khatma('k1', range(11, 40), 3, [], 1),
+        // Unread pages 11–13 from the series' newer khatma.
+        khatma(
+          'k2',
+          range(50, 60),
+          1,
+          [assignment('holder', [chunk(1, [11, 12, 13])])],
+          2,
+        ),
+      ],
+      members: [holder, other],
+    });
+    expect(chunkFor(plan, 'other')?.pages).toEqual([11, 12, 13]);
+    expect(chunkFor(plan, 'holder')?.pages).toEqual([14, 15, 16]);
+  });
+
+  it('keeps a whole surah with the reader it was chosen for', () => {
+    // Surah 3 is pages 5–7. Served first, `unit` takes 5–6 off the front and
+    // the rest of the surah; they have read 5–6 already. Serving `plain`
+    // first would repeat nothing, but `plain` would take 5–6 as loose pages
+    // and leave `unit` a broken surah and a lighter load, so it is ruled out.
+    const members: DistributionMember[] = [
+      { ...memberCap('unit', cap(2, 3)), reliabilityScore: 9, completedPages: [5, 6] },
+      { ...memberCap('plain', cap(2)), reliabilityScore: 3, completedPages: [8, 9] },
+    ];
+    const plan = newRound({
+      khatmas: [khatma('k1', range(5, 30), 1, [])],
+      members,
+      unitOfPage: units,
+    });
+    expect(chunkFor(plan, 'unit')?.pages).toEqual([5, 6, 7]);
+    expect(chunkFor(plan, 'plain')?.pages).toEqual([8, 9]);
+  });
+
+  it('gives the same plan for the same state, and repeats far less than the grade order', () => {
+    // Twelve readers of 5 or 2 pages who have each read exactly the slice the
+    // grade order hands them: by grade alone every page would be a repeat.
+    const fresh = Array.from({ length: 12 }, (_, index) =>
+      graded(`m${index}`, 10 - index * 0.5, index % 3 === 0 ? 5 : 2),
+    );
+    const pool = range(21, 604);
+    const byGrade = newRound({ khatmas: [khatma('k1', pool, 1, [])], members: fresh });
+    const members = fresh.map((m) => ({
+      ...m,
+      completedPages: chunkFor(byGrade, m.id)!.pages,
+    }));
+    expect(repeats(byGrade, members)).toBe(36);
+
+    const state = { khatmas: [khatma('k1', pool, 1, [])], members };
+    const plan = newRound(state);
+    expect(newRound(state)).toEqual(plan);
+    expect(repeats(plan, members)).toBe(0);
+    // The same pages leave the pool, and every reader keeps their load.
+    expect(plan.khatmaUpdates).toEqual(byGrade.khatmaUpdates);
+    for (const m of members) {
+      expect(chunkFor(plan, m.id)?.pages).toHaveLength(
+        chunkFor(byGrade, m.id)!.pages.length,
+      );
+    }
+  });
+
+  it('only reorders a new round: an adjustment still matches block by block', () => {
+    const members = [
+      graded('high', 9, 5, range(11, 15)),
+      graded('low', 3, 5, range(16, 20)),
+    ];
+    const plan = planDistribution(
+      input({
+        khatmas: [khatma('k1', range(11, 60), 3, [])],
+        members,
+        mode: 'redistribution',
+      }),
+    );
+    expect(chunkFor(plan, 'low')?.pages).toEqual(range(11, 15));
+    expect(chunkFor(plan, 'high')?.pages).toEqual(range(16, 20));
+  });
+});
+
 describe('planDistribution — settling (no auto-reclaim)', () => {
   it('skips an unread member and escalates their warning, keeping their pages', () => {
     const pending = assignment('m1', [chunk(1, [1, 2])]);
