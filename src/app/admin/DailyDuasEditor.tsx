@@ -63,13 +63,7 @@ export function DailyDuasEditor() {
             {items.map((text, index) => (
               <Box
                 key={index}
-                sx={(theme) => ({
-                  p: 2,
-                  border: 1,
-                  borderColor: 'divider',
-                  borderRadius: `${theme.custom.radii.cardSm}px`,
-                  background: theme.custom.cardBg,
-                })}
+                sx={{ py: 2, borderBlockStart: '1px solid', borderColor: 'divider' }}
               >
                 <Stack spacing={2}>
                   <Typography variant="caption" color="text.secondary">
@@ -125,7 +119,7 @@ export function DailyDuasEditor() {
                     </AppButton>
                     <AppButton
                       color="error"
-                      variant="outlined"
+                      variant="text"
                       disabled={disabled}
                       onClick={() => setConfirmation(index)}
                     >
@@ -138,6 +132,7 @@ export function DailyDuasEditor() {
           </Stack>
           <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
             <AppButton
+              variant="outlined"
               disabled={disabled || items.length >= MAX_DAILY_DUAS}
               onClick={() => {
                 change([...items, '']);

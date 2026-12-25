@@ -1,5 +1,5 @@
+import { AppIcon } from '@/components/icons';
 import { useState } from 'react';
-import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
 import { Box, Typography } from '@mui/material';
 import type { ListenerStatus } from '@/app/store';
 import { CollapsibleCard, StatusChip } from '@/components/primitives';
@@ -34,7 +34,7 @@ export function KhatmaReadingLogCard({
           component="span"
           sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.5 }}
         >
-          <ReceiptLongRoundedIcon color="primary" fontSize="small" />
+          <AppIcon name="pages" size={20} />
           <Box component="span">{strings.admin.readingLogHeading}</Box>
         </Box>
       }
@@ -68,7 +68,7 @@ export function KhatmaReadingLogCard({
             <Box
               component="li"
               key={`${entry.memberId}:${entry.round}:${index}`}
-              sx={{ py: 2.5, borderTop: '1px solid', borderColor: 'divider' }}
+              sx={{ py: 2.5, borderBlockStart: '1px solid', borderColor: 'divider' }}
             >
               <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
                 {roster.find((person) => person.id === entry.memberId)?.name ??

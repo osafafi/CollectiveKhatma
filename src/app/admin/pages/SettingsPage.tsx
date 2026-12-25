@@ -42,7 +42,7 @@ export function AdminSettingsPage({
       data-react-surface="admin"
       data-route="settings"
     >
-      <Du3aEditor />
+      <SectionLabel text={strings.admin.readingSection} />
       <ReadingScaleControl
         readingScale={readingScale}
         onReadingScaleChange={onReadingScaleChange}
@@ -51,7 +51,9 @@ export function AdminSettingsPage({
       />
       {/* Deliberate addition over admin mock 5i: admins get the same theme
           toggle so the admin entry is not locked to light mode. */}
-      <AppearanceSettingsCard />
+      <SectionLabel text={strings.admin.appearanceSection} /> <AppearanceSettingsCard />{' '}
+      <SectionLabel text={strings.admin.contentSection} />
+      <Du3aEditor />
       <DailyDuasEditor />
     </Stack>
   );
@@ -89,6 +91,7 @@ function Du3aEditor() {
         <AppTextField
           multiline
           minRows={4}
+          maxRows={10}
           value={text}
           onChange={(event) => {
             setText(event.target.value);
@@ -107,7 +110,7 @@ function Du3aEditor() {
           useFlexGap
           sx={{ alignItems: 'center', flexWrap: 'wrap' }}
         >
-          <AppButton onClick={() => void onSave()} disabled={save.isPending}>
+          <AppButton fullWidth onClick={() => void onSave()} disabled={save.isPending}>
             {strings.admin.save}
           </AppButton>
           {/*
@@ -127,5 +130,17 @@ function Du3aEditor() {
         </Stack>
       </Stack>
     </SurfaceCard>
+  );
+}
+function SectionLabel({ text }: { text: string }) {
+  return (
+    <Typography
+      component="h2"
+      variant="body2"
+      color="text.secondary"
+      sx={{ fontWeight: 800, px: 1 }}
+    >
+      {text}
+    </Typography>
   );
 }

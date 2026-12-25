@@ -1,5 +1,9 @@
-import { Box, Stack } from '@mui/material';
+import { useState } from 'react';
+import { AppIcon } from '@/components/icons';
+import { Box, Stack, Typography } from '@mui/material';
 import {
+  AppButton,
+  StatusChip,
   AppCheckboxField,
   AppSelectField,
   AppTextField,
@@ -42,28 +46,16 @@ export function WirdContentFields({
         options={modeOptions}
         onChange={(value) => onChange({ ...draft, mode: value as WirdMode })}
       />
-      {draft.mode === 'surahs' ? (
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
-          {(surahs ?? []).map((surah) => (
-            <AppCheckboxField
-              key={surah.id}
-              checked={draft.surahIds.has(surah.id)}
-              onChange={(checked) => toggle('surahIds', surah.id, checked)}
-              label={`${toWesternDigits(surah.id)}. ${surah.name}`}
-            />
-          ))}
-        </Box>
-      ) : draft.mode === 'juz' ? (
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
-          {JUZ_NUMBERS.map((juz) => (
-            <AppCheckboxField
-              key={juz}
-              checked={draft.juzIds.has(juz)}
-              onChange={(checked) => toggle('juzIds', juz, checked)}
-              label={`${strings.reader.juz} ${toWesternDigits(juz)}`}
-            />
-          ))}
-        </Box>
+      {draft.mode !== 'dua' ? (
+        <UnitPicker
+          key={draft.mode}
+          isSurah={draft.mode === 'surahs'}
+          surahs={surahs}
+          selected={draft.mode === 'surahs' ? draft.surahIds : draft.juzIds}
+          toggle={(id, checked) =>
+            toggle(draft.mode === 'surahs' ? 'surahIds' : 'juzIds', id, checked)
+          }
+        />
       ) : (
         <AppTextField
           label={strings.admin.wirdDuaLabel}
@@ -72,6 +64,110 @@ export function WirdContentFields({
           minRows={8}
           onChange={(event) => onChange({ ...draft, duaText: event.target.value })}
         />
+      )}
+    </Stack>
+  );
+}
+
+function UnitPicker({
+  isSurah,
+  surahs,
+  selected,
+  toggle,
+}: {
+  isSurah: boolean;
+  surahs: readonly Surah[] | null;
+  selected: ReadonlySet<number>;
+  toggle: (id: number, checked: boolean) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const options = isSurah
+    ? (surahs ?? []).map((s) => ({
+        id: s.id,
+        label: toWesternDigits(s.id) + '. ' + s.name,
+      }))
+    : JUZ_NUMBERS.map((id) => ({
+        id,
+        label: strings.reader.juz + ' ' + toWesternDigits(id),
+      }));
+  const matches = options.filter((o) => o.label.includes(query.trim()));
+  const search = isSurah ? strings.admin.findSurah : strings.admin.findJuz;
+  return (
+    <Stack spacing={2}>
+      {selected.size > 0 && (
+        <Box
+          sx={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 1,
+            maxHeight: 144,
+            overflowY: 'auto',
+          }}
+        >
+          {options
+            .filter((o) => selected.has(o.id))
+            .map((o) => (
+              <StatusChip
+                key={o.id}
+                tone="wird"
+                sx={{ height: 44 }}
+                label={o.label}
+                aria-label={strings.admin.remove + ' ' + o.label}
+                icon={<AppIcon name="close" size={16} />}
+                onClick={() => toggle(o.id, false)}
+              />
+            ))}
+        </Box>
+      )}
+      <AppButton
+        variant="outlined"
+        sx={(theme) => ({
+          color: theme.custom.wirdInk,
+          borderColor: theme.custom.wird,
+          gap: 2,
+        })}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <AppIcon name="search" size={18} />
+        {search}
+        <AppIcon name={open ? 'chevron-up' : 'chevron-down'} size={16} />
+      </AppButton>
+      {open && (
+        <>
+          <AppTextField
+            onFocus={(event) => event.target.scrollIntoView?.({ block: 'center' })}
+            autoFocus
+            type="search"
+            placeholder={search}
+            slotProps={{ htmlInput: { 'aria-label': search } }}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <Stack
+            sx={{
+              maxHeight: '32dvh',
+              overflowY: 'auto',
+              px: 2,
+              '& label': { minHeight: 44 },
+            }}
+          >
+            {matches.map((o) => (
+              <AppCheckboxField
+                key={o.id}
+                checked={selected.has(o.id)}
+                onChange={(checked) => toggle(o.id, checked)}
+                label={o.label}
+              />
+            ))}
+            {!matches.length && (
+              <Typography role="status">
+                {isSurah && !surahs ? strings.common.loading : strings.feedback.empty}
+              </Typography>
+            )}
+          </Stack>
+        </>
       )}
     </Stack>
   );

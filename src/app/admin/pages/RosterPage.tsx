@@ -86,10 +86,11 @@ export function AdminRosterPage() {
       <SurfaceCard appear={0}>
         <AppTextField
           type="search"
-          label={strings.admin.searchPlaceholder}
+          placeholder={strings.admin.searchPlaceholder}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           slotProps={{
+            htmlInput: { 'aria-label': strings.admin.searchPlaceholder },
             input: {
               startAdornment: (
                 <InputAdornment position="start">

@@ -1,4 +1,4 @@
-import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
+import { AppIcon } from '@/components/icons';
 import { Link, Stack, Typography } from '@mui/material';
 import { adminHash } from '@/app/routing/routes';
 import { SurfaceCard } from '@/components/primitives';
@@ -12,9 +12,15 @@ export function KhatmaBackLink() {
       underline="always"
       variant="body2"
       color="text.secondary"
-      sx={{ alignSelf: 'start', display: 'inline-flex', alignItems: 'center', gap: 1 }}
+      sx={{
+        minHeight: 44,
+        alignSelf: 'start',
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 1,
+      }}
     >
-      <ChevronRightRoundedIcon fontSize="inherit" />
+      <AppIcon name="chevron-right" size={20} />
       {strings.admin.navKhatmas}
     </Link>
   );
@@ -29,6 +35,30 @@ export function MissingKhatmaState({ hasSeries }: { hasSeries: boolean }) {
           {hasSeries ? strings.admin.noActive : strings.common.loading}
         </Typography>
       </SurfaceCard>
+    </Stack>
+  );
+}
+
+export function DetailLayout({
+  route,
+  children,
+}: {
+  route: 'khatma' | 'wird';
+  children: React.ReactNode;
+}) {
+  return (
+    <Stack
+      component="section"
+      spacing={4}
+      data-react-surface="admin"
+      data-route={route}
+      sx={{
+        fontVariantNumeric: 'tabular-nums',
+        '& .MuiInputBase-root': { minHeight: 44 },
+      }}
+    >
+      <KhatmaBackLink />
+      {children}
     </Stack>
   );
 }

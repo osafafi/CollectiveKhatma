@@ -10,7 +10,6 @@ import {
   selectRoster,
   selectRosterListener,
   useAppSelector,
-  useAssignmentsSubscription,
 } from '@/app/store';
 import { AdminRouteLink } from '@/app/routing/RouteLink';
 import { DonutChart, QuranPageGrid, SegmentBar } from '@/components/charts';
@@ -25,11 +24,11 @@ import { toWesternDigits } from '@/content/quran/symbols';
 import { warningLevel } from '@/domain/distribution';
 
 import { currentChunk, khatmaProgress, roundReaderRecords } from '@/domain/progress';
-import { activeSeriesGroups, seriesTitle, type SeriesGroup } from '@/domain/series';
+import { activeSeriesGroups, seriesTitle } from '@/domain/series';
 import type { Assignment, Khatma, Person } from '@/domain/types';
 import { isKhatma, isWird } from '@/domain/wird';
-import { useQuranScopeMaps, type QuranScopeMaps } from '@/app/admin/useQuranScopeMaps';
-import { DistributionPlannerDialog } from '@/app/admin/distribution/DistributionPlannerDialog';
+import { useQuranScopeMaps } from '@/app/admin/useQuranScopeMaps';
+import { SeriesControls, HistorySubscription } from '../distribution/SeriesControls';
 
 const labels = strings.admin;
 function jump(id: string) {
@@ -241,75 +240,6 @@ export function AdminHomePage() {
   );
 }
 
-function SeriesControls({
-  group,
-  allKhatmas,
-  scopeMaps,
-}: {
-  group: SeriesGroup;
-  allKhatmas: readonly Khatma[];
-  scopeMaps: QuranScopeMaps | null;
-}) {
-  const roster = useAppSelector(selectRoster);
-  const memberIds = new Set(group.active.flatMap((khatma) => khatma.memberIds));
-  const needsHistory = roster.some(
-    (person) => memberIds.has(person.id) && person.distributionGrade === undefined,
-  );
-  const assignmentScope = needsHistory ? allKhatmas : group.active;
-  const assignmentsByKhatma = useAppSelector(
-    (state) =>
-      Object.fromEntries(
-        assignmentScope.map((khatma) => [
-          khatma.id,
-          selectAssignmentsForKhatma(state, khatma.id),
-        ]),
-      ),
-    shallowEqual,
-  );
-  const assignmentsReady = useAppSelector((state) =>
-    group.active.every(
-      (khatma) => selectAssignmentsListener(state, khatma.id)?.status === 'ready',
-    ),
-  );
-  const historyReady = useAppSelector((state) =>
-    assignmentScope.every(
-      (khatma) => selectAssignmentsListener(state, khatma.id)?.status === 'ready',
-    ),
-  );
-  // The planner owns its triggers. Flatten only its inline launcher, leaving the portal alone.
-  return (
-    <Box
-      sx={{
-        '& > section': { p: 0, border: 0, bgcolor: 'transparent' },
-        '& > section > .MuiStack-root > p:nth-of-type(-n+2):not([role])': {
-          display: 'none',
-        },
-        '& > section > .MuiStack-root > .MuiStack-root': {
-          mt: 0,
-          justifyContent: 'center',
-          gap: 1,
-        },
-        '& .MuiButton-outlined': {
-          borderColor: 'transparent',
-          color: 'text.secondary',
-          minHeight: 44,
-        },
-        '& .MuiButton-contained': { minHeight: 48 },
-      }}
-    >
-      <DistributionPlannerDialog
-        group={group}
-        allKhatmas={allKhatmas}
-        roster={roster}
-        assignmentsByKhatma={assignmentsByKhatma}
-        assignmentsReady={assignmentsReady}
-        historyReady={historyReady}
-        scopeMaps={scopeMaps}
-      />
-    </Box>
-  );
-}
-
 type Health = ReturnType<typeof roundReaderRecords> & {
   khatma: Khatma;
   title: string;
@@ -455,8 +385,4 @@ function HealthRow({
       </Box>
     </Stack>
   );
-}
-function HistorySubscription({ khatmaId }: { khatmaId: string }) {
-  useAssignmentsSubscription(khatmaId);
-  return null;
 }

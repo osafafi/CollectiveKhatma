@@ -276,6 +276,21 @@ describe('admin Home dashboard', () => {
     ).toBeNull();
   });
 
+  it('emphasizes preparation only once everyone in the series has read', () => {
+    const harness = renderAdmin({
+      data: {
+        roster: [amina],
+        khatmas: [makeKhatma('k1')],
+        assignments: { k1: [makeAssignment(amina.id, [round(1, [1])])] },
+      },
+    });
+    const launcher = screen.getByRole('button', { name: strings.admin.prepareNextRound });
+    expect(launcher).toHaveClass('MuiButton-outlined');
+    harness.subscriptions
+      .assignment('k1')
+      .emit([makeAssignment(amina.id, [round(1, [1])], { 1: 100 })]);
+    expect(launcher).toHaveClass('MuiButton-contained');
+  });
   it('previews, confirms atomically, and reports the committed run', async () => {
     const pending = deferred<DistributionOutcome>();
     const commitDistributionRun = vi.fn<WriteOperations['commitDistributionRun']>(

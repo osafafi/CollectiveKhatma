@@ -15,7 +15,7 @@ import {
   renderWithAppProviders,
   type RenderWithAppProvidersOptions,
 } from '../support/reactTestHarness';
-import { alpha } from '@mui/material/styles';
+import { todayIso } from '@/app/admin/todayIso';
 import { TOKENS } from '@/theme/tokens';
 
 // The create form loads Surah names for capacity selects; mock the Quran loaders
@@ -168,7 +168,9 @@ describe('admin Khatmas list/create', () => {
     expect(links[0]).toHaveAttribute('href', '#/khatmas/act');
     expect(links[1]).toHaveAttribute('href', '#/khatmas/ended-latest');
 
-    expect(within(links[0]!).getByText(strings.admin.statusActive)).toBeVisible();
+    expect(within(links[0]!).queryByText(strings.admin.statusActive)).toBeNull();
+    expect(links[0]).toHaveTextContent(strings.admin.roundWord + ' 1');
+    expect(links[0]).toHaveTextContent(strings.admin.waitingCount);
     expect(within(links[1]!).getByText(strings.admin.statusCompleted)).toBeVisible();
     // Completed always reads 100%; the fresh active khatma reads 0%.
     expect(within(links[1]!).getByText('100٪')).toBeVisible();
@@ -203,11 +205,8 @@ describe('admin Khatmas list/create', () => {
     expect(within(wirdLink).getByText(`${wird.seriesName} 1`)).toHaveStyle({
       whiteSpace: 'nowrap',
     });
-    const status = within(wirdLink)
-      .getByText(strings.admin.statusActive)
-      .closest('.MuiChip-root')!;
-    expect(status.parentElement).toHaveStyle({ flexDirection: 'column' });
-
+    expect(wirdLink).toHaveTextContent('13 ' + strings.member.wirdDaysCompleted);
+    expect(wirdLink).not.toHaveTextContent(strings.admin.statusActive);
     await user.click(wirds);
     expect(wirdSection).not.toHaveAttribute('open');
     expect(khatmaSection).toHaveAttribute('open');
@@ -233,6 +232,24 @@ describe('admin Khatmas list/create', () => {
     );
   });
 
+  it('shows Western scope digits and selects or clears the roster including paused people', async () => {
+    const { user } = renderKhatmas({
+      roster: [amina, { ...maryam, enabled: false }],
+      khatmas: [],
+    });
+    await user.click(screen.getByRole('button', { name: strings.admin.createNewButton }));
+    expect(screen.getByText(/من 1 إلى 604/)).toBeVisible();
+    expect(screen.getByLabelText(strings.admin.createdDateLabel)).toHaveValue(todayIso());
+    await user.click(screen.getByRole('button', { name: strings.admin.selectEveryone }));
+    expect(screen.getByText(/2 \/ 2/)).toBeVisible();
+    expect(screen.getByRole('checkbox', { name: /Maryam/ })).toBeChecked();
+    expect(
+      screen.getByRole('checkbox', { name: /Maryam/ }).closest('label'),
+    ).toHaveTextContent(strings.admin.disabledBadge);
+    await user.click(screen.getByRole('button', { name: strings.admin.clearSelection }));
+    expect(screen.getByText(/0 \/ 2/)).toBeVisible();
+    expect(screen.getByRole('checkbox', { name: amina.name })).not.toBeChecked();
+  });
   it('validates a blank name and an empty member selection before writing', async () => {
     const { user, operations } = renderKhatmas({ roster: [amina], khatmas: [] });
     await user.click(screen.getByRole('button', { name: strings.admin.createNewButton }));
@@ -267,6 +284,7 @@ describe('admin Khatmas list/create', () => {
       'أهل القرآن',
     );
     await user.click(screen.getByRole('checkbox', { name: amina.name }));
+    await user.click(screen.getByRole('button', { name: /Amina/, expanded: false }));
     await user.click(screen.getByRole('combobox', { name: strings.admin.capacityJuz }));
     await user.click(
       within(screen.getByRole('listbox')).getByRole('option', {
@@ -339,10 +357,11 @@ describe('admin Khatmas list/create', () => {
       }),
     );
     expect(
-      screen.getByRole('region', { name: strings.admin.createWirdHeading }),
-    ).toHaveStyle({
-      borderColor: alpha(TOKENS.light.wird, 0.42),
-    });
+      screen.getByRole('dialog', { name: strings.admin.createWirdHeading }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: strings.admin.createWirdHeading }),
+    ).toHaveStyle({ backgroundImage: TOKENS.light.wirdHeroGrad });
     await user.type(
       screen.getByLabelText(strings.admin.wirdNamePlaceholder),
       'ورد الملك',
@@ -353,11 +372,18 @@ describe('admin Khatmas list/create', () => {
     await user.click(
       within(screen.getByRole('listbox')).getByRole('option', { name: amina.name }),
     );
+    const picker = screen.getByRole('button', { name: strings.admin.findSurah });
+    expect(picker).toHaveAttribute('aria-expanded', 'false');
+    await user.click(picker);
+    await user.type(screen.getByRole('searchbox'), 'فاتحة');
+    expect(screen.queryByRole('checkbox', { name: /البقرة/ })).toBeNull();
     await user.click(
       await screen.findByRole('checkbox', {
         name: `${toWesternDigits(1)}. ${SURAHS[0]!.name}`,
       }),
     );
+    await user.click(picker);
+    expect(screen.getByRole('button', { name: /الفاتحة/ })).toBeVisible();
     await user.click(
       screen.getByRole('button', { name: strings.admin.createWirdButton }),
     );

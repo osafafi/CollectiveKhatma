@@ -124,6 +124,7 @@ describe('admin form-draft stability under live snapshots', () => {
       assignments: { k: [makeAssignment(amina.id)] },
     });
 
+    await user.click(screen.getByText(strings.admin.editKhatmaHeading));
     const nameField = screen.getByLabelText(strings.admin.seriesNamePlaceholder);
     await user.clear(nameField);
     await user.type(nameField, 'أهل الذكر');

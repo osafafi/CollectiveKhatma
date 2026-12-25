@@ -183,11 +183,32 @@ describe('admin Khatma detail', () => {
     expect(screen.getByRole('heading', { name: 'أهل القرآن 1' })).toBeVisible();
     expect(screen.getByText(strings.admin.statusActive)).toBeVisible();
     expect(
-      screen.getByText(new RegExp(`${strings.admin.lastDistribution}: 2026-07-10`)),
+      screen.getByText(new RegExp(`${strings.admin.lastDistribution}: \u20662026-07-10`)),
     ).toBeVisible();
     expect(
       screen.getByRole('button', { name: strings.admin.pageMapHeading }),
     ).toBeVisible();
+  });
+
+  it('keeps held ranges exact and gates detail preparation on legacy history', async () => {
+    const { user, subscriptions } = renderDetail('k', {
+      roster: [amina],
+      khatmas: [makeKhatma('k'), makeKhatma('past', { status: 'completed' })],
+      assignments: { k: [makeAssignment(amina.id, [round(1, [1, 2]), round(2, [5])])] },
+    });
+    const row = screen.getByRole('button', { name: /Amina/, expanded: false });
+    expect(row).toHaveTextContent('1–2، 5');
+    expect(row).toHaveTextContent(strings.admin.chunkPending);
+    expect(screen.queryByRole('switch')).toBeNull();
+    const prepare = screen.getByRole('button', { name: strings.admin.prepareNextRound });
+    expect(prepare).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: strings.admin.adjustCurrentRound }),
+    ).toBeEnabled();
+    subscriptions.assignment('past').emit([]);
+    await waitFor(() => expect(prepare).toBeEnabled());
+    await user.click(prepare);
+    expect(screen.getByRole('dialog')).toBeVisible();
   });
 
   it('saves edits through renameSeries + updateKhatma and shows the saved status', async () => {
@@ -197,6 +218,7 @@ describe('admin Khatma detail', () => {
       assignments: { k: [makeAssignment(amina.id)] },
     });
 
+    await user.click(screen.getByText(strings.admin.editKhatmaHeading));
     const nameField = screen.getByLabelText(strings.admin.seriesNamePlaceholder);
     await user.clear(nameField);
     await user.type(nameField, 'أهل الذكر');
@@ -214,6 +236,7 @@ describe('admin Khatma detail', () => {
       khatmas: [makeKhatma('k')],
       assignments: { k: [makeAssignment(amina.id)] },
     });
+    await user.click(screen.getByText(strings.admin.editKhatmaHeading));
     await user.click(
       screen.getByRole('button', { name: strings.admin.chooseSeriesImage }),
     );
@@ -241,10 +264,9 @@ describe('admin Khatma detail', () => {
       khatmas: [makeKhatma('k')],
       assignments: { k: [makeAssignment(amina.id, [round(1, [1, 2])])] },
     });
+    await user.click(screen.getByRole('button', { name: /Amina/, expanded: false }));
 
-    await user.click(
-      screen.getByRole('button', { name: new RegExp(strings.admin.chunkPending) }),
-    );
+    await user.click(screen.getByRole('button', { name: strings.admin.markDone }));
     expect(operations.markRoundDone).toHaveBeenCalledWith('k', 'p1', 1, ['k']);
   });
 
@@ -254,6 +276,8 @@ describe('admin Khatma detail', () => {
       khatmas: [makeKhatma('k')],
       assignments: { k: [makeAssignment(amina.id)] },
     });
+    await user.click(screen.getByRole('button', { name: /Amina/, expanded: false }));
+
     const holdSwitch = screen.getByRole('switch', {
       name: `${strings.personal.holdPages}: ${amina.name}`,
     });
@@ -271,6 +295,7 @@ describe('admin Khatma detail', () => {
       khatmas: [makeKhatma('k')],
       assignments: { k: [makeAssignment(amina.id, [round(1, [1, 2])], {}, 1)] },
     });
+    await user.click(screen.getByRole('button', { name: /Amina/, expanded: false }));
 
     await user.click(screen.getByRole('button', { name: strings.admin.clearWarning }));
     expect(operations.clearWarning).toHaveBeenCalledWith(['k'], 'p1');
@@ -282,6 +307,7 @@ describe('admin Khatma detail', () => {
       khatmas: [makeKhatma('k')],
       assignments: { k: [makeAssignment(amina.id, [round(1, [1, 2])])] },
     });
+    await user.click(screen.getByRole('button', { name: /Amina/, expanded: false }));
 
     await user.click(screen.getByRole('button', { name: strings.admin.returnToPool }));
     await user.click(screen.getByRole('button', { name: strings.common.confirm }));
@@ -294,6 +320,7 @@ describe('admin Khatma detail', () => {
       khatmas: [makeKhatma('k')],
       assignments: { k: [makeAssignment(amina.id, [round(1, [1, 2])])] },
     });
+    await user.click(screen.getByRole('button', { name: /Amina/, expanded: false }));
 
     await user.click(screen.getByRole('combobox', { name: strings.admin.capacityJuz }));
     await user.click(
@@ -321,6 +348,7 @@ describe('admin Khatma detail', () => {
         k: [makeAssignment(amina.id, [round(1, [1, 2, 3])], { 1: finishedAt })],
       },
     });
+    await user.click(screen.getByRole('button', { name: /Amina/, expanded: false }));
 
     await user.click(
       screen.getByRole('combobox', { name: strings.admin.capacitySurahs }),
@@ -438,10 +466,11 @@ describe('admin Khatma detail', () => {
     expect(
       separator.compareDocumentPosition(addMember) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    await user.click(pausedName);
     expect(pausedName).toHaveStyle({ textDecoration: 'line-through' });
 
     await user.click(
-      within(pausedName.parentElement!).getByRole('button', {
+      screen.getByRole('button', {
         name: strings.admin.enable,
       }),
     );

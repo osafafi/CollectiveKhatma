@@ -43,8 +43,10 @@ Hard rules:
   The row tooltip shows the longest streak in rounds. Grades below
   5 use a red badge, 5 through 8 use orange, and 8 through 10 use a gold
   badge with a star.
-- Each admin roster member stays in one bounded row split into two responsive
-  subrows: rename, remove, and score above; name, capacity, and activation below.
-  The lower subrow stacks its fields on phones and uses one line from `sm` up.
+- Roster search uses a placeholder and accessible name alongside the search
+  icon. Search combines with all, active and paused filters. Each row shows
+  avatar, name, state and grade. Expand it for capacity, activation, rename
+  and confirmed removal. Khatma detail uses separate expandable rows for
+  progress and per-khatma controls, including the global hold preference.
 
 Update this doc when person fields, identity, pause, or avatar flow changes.
