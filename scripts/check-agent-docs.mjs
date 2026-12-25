@@ -13,6 +13,7 @@ const requiredFiles = [
   'docs/areas/people.md',
   'docs/areas/quran-data.md',
   'docs/areas/shared-ui.md',
+  'docs/screens.md',
   '.agents/skills/ship-ranqur-change/SKILL.md',
 ];
 const routeShellLimits = {
@@ -67,11 +68,43 @@ for (const file of markdownFiles) {
   }
 }
 
+await checkScreenIndex();
+
 if (errors.length > 0) {
   console.error(errors.join('\n'));
   process.exitCode = 1;
 } else {
   console.log(`Agent docs OK (${markdownFiles.length} Markdown files checked).`);
+}
+
+/**
+ * `docs/screens.md` maps each screen to its files. Every file or folder it
+ * names must exist, so the index cannot rot: a path is looked up from the repo
+ * root, from `src/`, from either app's folder, and beside the other files
+ * named in the same table row (rows shorten sibling files to their name).
+ */
+async function checkScreenIndex() {
+  const file = resolve(root, 'docs/screens.md');
+  if (!(await exists(file))) return;
+  const bases = ['', 'src', 'src/app/member', 'src/app/admin'];
+  for (const row of (await readFile(file, 'utf8')).split(/\r?\n/)) {
+    if (!row.startsWith('|')) continue;
+    const siblings = [];
+    for (const [, token] of row.matchAll(/`([^`]+)`/g)) {
+      if (!/\.(?:tsx?|mjs|rules)$|\/$/.test(token)) continue;
+      const path = token.replace(/\/$/, '');
+      let found = null;
+      for (const base of [...bases, ...siblings]) {
+        const candidate = resolve(root, base, path);
+        if (await exists(candidate)) {
+          found = candidate;
+          break;
+        }
+      }
+      if (!found) errors.push(`Screen index names a missing path: ${token}`);
+      else siblings.push(relative(root, token.endsWith('/') ? found : dirname(found)));
+    }
+  }
 }
 
 async function findMarkdown(directory) {
