@@ -136,6 +136,15 @@ export const strings = {
     completionRounds: 'الجولات',
     reciterLead: 'يقرأ دعاء ختم القرآن',
     pausedNote: 'أنت في استراحة من الختمة حاليًا، لا توجد صفحات مطلوبة منك',
+    pausedShort: 'أنت في استراحة حاليًا',
+    // Home ("today"): the hero's summary pills and the featured card.
+    todayPagesWaiting: 'بانتظارك',
+    todayWirdWaiting: 'ورد اليوم',
+    todayAllDone: 'أتممت قراءة اليوم، تقبّل الله',
+    nextReadingEyebrow: 'قراءتك التالية',
+    resumeEyebrow: 'تابع من حيث توقفت',
+    // Before "2 من 5": pages turned past on this device.
+    readSoFar: 'قرأت',
   },
   personal: {
     heading: 'صفحتي الشخصية',

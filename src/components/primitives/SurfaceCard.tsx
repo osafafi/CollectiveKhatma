@@ -10,6 +10,7 @@ import {
 } from '@mui/material';
 import { alpha, type SxProps, type Theme } from '@mui/material/styles';
 import { appearSx } from './appearSx';
+import { BookmarkRibbon, type BookmarkRibbonTone } from './BookmarkRibbon';
 import { mergeSx } from './mergeSx';
 
 export interface SurfaceCardProps {
@@ -39,6 +40,8 @@ export interface SurfaceCardProps {
   appear?: number;
   /** Optional gold accent or blue daily Wird border and tint. */
   tone?: 'default' | 'gold' | 'wird';
+  /** Hangs the silk bookmark over the card's top edge: the member's place. */
+  ribbon?: BookmarkRibbonTone;
   sx?: SxProps<Theme>;
 }
 
@@ -64,6 +67,7 @@ export function SurfaceCard({
   headingComponent = 'h2',
   appear,
   tone = 'default',
+  ribbon,
   sx,
 }: SurfaceCardProps) {
   const generatedId = useId();
@@ -107,12 +111,13 @@ export function SurfaceCard({
       aria-labelledby={titleId}
       sx={mergeSx(
         mergeSx(
-          mergeSx({ overflow: 'hidden' }, appearSx(appear)),
+          mergeSx({ position: 'relative', overflow: 'hidden' }, appearSx(appear)),
           tone === 'wird' ? wirdToneSx : tone === 'gold' ? goldToneSx : undefined,
         ),
         sx,
       )}
     >
+      {ribbon ? <BookmarkRibbon tone={ribbon} /> : null}
       {href ? (
         <>
           <CardActionArea href={href} aria-label={linkLabel}>
