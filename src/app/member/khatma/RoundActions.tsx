@@ -74,7 +74,7 @@ export function RoundActions({
       <ReadPagesButton hero seriesId={khatmaId} resumePage={resumePage} />
       <AppButton
         hero
-        gold
+        roundFinish
         aria-busy={finish.isPending}
         startIcon={<AppIcon name="check" />}
         disabled={finish.isPending}

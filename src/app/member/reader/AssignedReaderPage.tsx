@@ -467,7 +467,7 @@ function FinishFooter({
     <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 4 }}>
       <AppButton
         hero
-        gold
+        roundFinish
         aria-busy={finish.isPending}
         startIcon={<AppIcon name="check" />}
         disabled={finish.isPending}

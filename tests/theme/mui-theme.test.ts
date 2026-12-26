@@ -137,6 +137,16 @@ describe('MUI theme — token mapping', () => {
     expect(contrastRatio(rgb(t.goldInk), rgb(t.goldSoft))).toBeGreaterThanOrEqual(4.5);
   });
 
+  it.each(MODES)('keeps the %s round finish label and gold edge legible', (mode) => {
+    const { roundFinishGrad, heroInk, gold } = createKhatmaTheme(mode).custom;
+    const stops = roundFinishGrad.match(/#[0-9a-f]{6}/gi) ?? [];
+    expect(stops).toHaveLength(2);
+    for (const stop of stops) {
+      expect(contrastRatio(rgb(heroInk), rgb(stop))).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(rgb(gold), rgb(stop))).toBeGreaterThanOrEqual(3);
+    }
+  });
+
   it.each(MODES)('keeps %s text legible on gold cards', (mode) => {
     const t = TOKENS[mode];
     const stops = (gradient: string) =>

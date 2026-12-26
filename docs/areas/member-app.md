@@ -195,9 +195,10 @@ Hard rules:
 - `SeriesLandingHero` gives khatmas and Wirds a compact emerald or blue hero.
   A round right-arrow link returns to the list. The numbered title beside
   the artwork uses at most two lines, with round or Wird details below.
-  The round card pairs equal-size emerald reading and gold finish actions and
-  wears the bookmark ribbon (gold once the round is done); the Wird card
-  wears a blue one and its finish is gold too.
+  The round card pairs equal-size emerald reading and blue finish actions
+  and wears the bookmark ribbon (gold once the round is done). The finish
+  button has a 2px gold border on both the card and the assigned reader.
+  The Wird card wears a blue ribbon and its finish button is filled gold.
 - `MemberHero` greets members on the list and personal page and shows the
   Settings title with the member name. The khatmas list shows a read-only
   "previous" disclosure of completed khatmas the member took part in. It is

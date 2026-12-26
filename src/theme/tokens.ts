@@ -75,8 +75,9 @@ export interface ColorTokens {
   ribbonGrad: string;
   ribbonWirdGrad: string;
   ribbonGoldGrad: string;
-  /** Filled gold for the finish action. */
+  /** Gold achievements and the cooler, gold-edged page completion action. */
   goldBtnGrad: string;
+  roundFinishGrad: string;
   /**
    * The recited ayah's gold glow, top → bottom stop of a vertical gradient
    * over the reader background (ink and the active marker contrast-guarded).
@@ -152,6 +153,7 @@ export const TOKENS: Record<ThemeMode, ColorTokens> = {
     ribbonWirdGrad: 'linear-gradient(180deg,#3477b9 0%,#1b4f82 100%)',
     ribbonGoldGrad: 'linear-gradient(180deg,#e9c269 0%,#c08f2b 100%)',
     goldBtnGrad: 'linear-gradient(135deg,#f3d589 0%,#deb352 100%)',
+    roundFinishGrad: 'linear-gradient(135deg,#15568a 0%,#213e7a 100%)',
     ayahGlowTop: 'rgba(211,163,68,.14)',
     ayahGlowBottom: 'rgba(211,163,68,.36)',
     pageEdgePaper: '#fcf8ed',
@@ -216,6 +218,7 @@ export const TOKENS: Record<ThemeMode, ColorTokens> = {
     ribbonWirdGrad: 'linear-gradient(180deg,#91c5ff 0%,#4a86c6 100%)',
     ribbonGoldGrad: 'linear-gradient(180deg,#f7dc96 0%,#c79a3a 100%)',
     goldBtnGrad: 'linear-gradient(135deg,#f6d88a 0%,#dcae4b 100%)',
+    roundFinishGrad: 'linear-gradient(135deg,#266ba6 0%,#35529a 100%)',
     ayahGlowTop: 'rgba(242,203,115,.10)',
     ayahGlowBottom: 'rgba(242,203,115,.24)',
     pageEdgePaper: '#1b2826',

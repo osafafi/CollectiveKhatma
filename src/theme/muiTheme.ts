@@ -70,6 +70,7 @@ export interface CustomThemeTokens {
   ribbonWirdGrad: string;
   ribbonGoldGrad: string;
   goldBtnGrad: string;
+  roundFinishGrad: string;
   ayahGlowTop: string;
   ayahGlowBottom: string;
   pageEdgePaper: string;
@@ -154,6 +155,7 @@ export function createKhatmaTheme(
     ribbonWirdGrad: t.ribbonWirdGrad,
     ribbonGoldGrad: t.ribbonGoldGrad,
     goldBtnGrad: t.goldBtnGrad,
+    roundFinishGrad: t.roundFinishGrad,
     ayahGlowTop: t.ayahGlowTop,
     ayahGlowBottom: t.ayahGlowBottom,
     pageEdgePaper: t.pageEdgePaper,

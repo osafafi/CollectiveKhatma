@@ -56,10 +56,12 @@ Component recipes:
   and one decorative sweep. The mushaf placeholder uses 15 lines at the
   reading column's scaled font size and 2.5em line pitch.
 
-- `AppButton gold` is the filled achievement action: the gold gradient
-  (`goldBtnGrad`) with dark gold ink and a soft gold shadow. Pair with `hero`
-  for the full-width large action. Every "finish" (round, Wird) is gold; every
-  "read" is emerald. Disabled actions retain the gold treatment at the theme's
+- `AppButton roundFinish` uses a blue gradient (`roundFinishGrad`), light
+  `heroInk` and a 2px gold border for assigned pages. Both modes guard the
+  label at 4.5:1 and the border against the fill at 3:1. Reading stays emerald.
+  `AppButton gold` uses the gold gradient (`goldBtnGrad`), dark ink and a soft
+  gold shadow for Wird and admin completion. Pair either with `hero` for a
+  full-width large action. Disabled actions retain their colours at the theme's
   disabled opacity.
 - Every icon is an `AppIcon` (`src/components/icons/`): one component, one
   glyph table, no icon package and no inline SVG in components. Glyphs are
