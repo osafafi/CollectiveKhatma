@@ -198,7 +198,8 @@ Hard rules:
   The round card pairs equal-size emerald reading and blue finish actions
   and wears the bookmark ribbon (gold once the round is done). The finish
   button has a 2px gold border on both the card and the assigned reader.
-  The Wird card wears a blue ribbon and its finish button is filled gold.
+  The Wird card wears a blue ribbon; its card and reader use the same blue,
+  gold-edged finish button.
 - `MemberHero` greets members on the list and personal page and shows the
   Settings title with the member name. The khatmas list shows a read-only
   "previous" disclosure of completed khatmas the member took part in. It is

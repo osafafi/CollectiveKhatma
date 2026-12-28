@@ -6,7 +6,7 @@ export interface AppButtonProps extends ButtonProps {
   hero?: boolean;
   /** Filled gold achievement action. */
   gold?: boolean;
-  /** Blue action with a gold border for finishing assigned pages. */
+  /** Blue action with a gold border for finishing assigned pages or a Wird. */
   roundFinish?: boolean;
   /** Underlined low-emphasis treatment used by legacy link-style actions. */
   quiet?: boolean;

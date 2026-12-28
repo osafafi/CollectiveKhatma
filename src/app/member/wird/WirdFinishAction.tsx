@@ -81,7 +81,7 @@ function WirdDayFinishAction({
       ) : null}
       <AppButton
         hero
-        gold
+        roundFinish
         startIcon={<AppIcon name="check" />}
         disabled={finish.isPending}
         onClick={finish.run}

@@ -258,9 +258,13 @@ describe('member khatma routes', () => {
     expect(duaText).toBeVisible();
     expect(duaText).toHaveClass('quran-text');
     expect(duaText).not.toHaveClass('MuiTypography-root');
-    await user.click(
-      screen.getByRole('button', { name: strings.member.wirdFinishedToday }),
-    );
+    const finish = screen.getByRole('button', { name: strings.member.wirdFinishedToday });
+    expect(finish).toHaveStyle({
+      color: TOKENS.light.heroInk,
+      backgroundImage: TOKENS.light.roundFinishGrad,
+      border: `2px solid ${TOKENS.light.gold}`,
+    });
+    await user.click(finish);
 
     await waitFor(() => expect(completeWirdDay).toHaveBeenCalledTimes(1));
     expect(completeWirdDay.mock.calls[0]![0]).toMatchObject({

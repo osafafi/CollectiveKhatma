@@ -57,10 +57,11 @@ Component recipes:
   reading column's scaled font size and 2.5em line pitch.
 
 - `AppButton roundFinish` uses a blue gradient (`roundFinishGrad`), light
-  `heroInk` and a 2px gold border for assigned pages. Both modes guard the
-  label at 4.5:1 and the border against the fill at 3:1. Reading stays emerald.
+  `heroInk` and a 2px gold border to finish assigned pages or a Wird. Both
+  modes guard the label at 4.5:1 and the border against the fill at 3:1.
+  Reading stays emerald.
   `AppButton gold` uses the gold gradient (`goldBtnGrad`), dark ink and a soft
-  gold shadow for Wird and admin completion. Pair either with `hero` for a
+  gold shadow for admin completion. Pair either with `hero` for a
   full-width large action. Disabled actions retain their colours at the theme's
   disabled opacity.
 - Every icon is an `AppIcon` (`src/components/icons/`): one component, one
